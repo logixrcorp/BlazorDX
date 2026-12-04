@@ -1,0 +1,63 @@
+@page "/filter-url"
+@rendermode InteractiveWebAssembly
+@using System.Globalization
+@using BlazorDX.Components
+@inject FilterState filters
+@inject IList<FilterBookmark> bookmarks
+
+<PageMeta Title="Blazor shareable filter URLs demo"
+          Description="DxFilterUrl keeps slicer filters in the address bar, so a reload or a shared link restores the view. DxFilterBookmarks saves named views." />
+
+<h1>Shareable filters</h1>
+
+<p class="dx-demo-meta">
+    These slicers write an app-level <code>FilterState</code> (registered with
+    <code>AddScoped&lt;FilterState&gt;()</code>), and <code>DxFilterUrl</code> keeps it in the
+    address bar: copy the URL or reload, and the same view comes back. Save the view as a bookmark
+    and restore it later, or follow a region's link to its orders, a second page that reads the
+    filters back from the link. Its Region slicer is this same state, so a region ticked there is
+    ticked here.
+</p>
+
+<DxFilterScope State="filters">
+    <DxFilterUrl Fields="SaleRow.Keys.Keys" />
+    <DxFilterBar />
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(15rem, 1fr)); gap:16px; align-items:start">
+        <DxSlicer Field="Region" Items="SaleRow.Regions" />
+        <DxSlicer Field="Product" Items="SaleRow.Products" Mode="SlicerMode.Dropdown" />
+        <DxSlicer Field="Amount" Items="amounts" Mode="SlicerMode.NumberRange" />
+        <DxFilterBookmarks Bookmarks="bookmarks" />
+    </div>
+
+    <h2 style="margin-top:32px">Revenue by region</h2>
+    <div style="max-inline-size:420px">
+        <DxBarChart Points="RegionBars" Width="420" Height="240"
+                    Highlight='filters.Highlight(Rows, SaleRow.Keys, "Region")' Selected='filters.Values("Region")'
+                    OnPointSelected='e => filters.Toggle("Region", e)' />
+    </div>
+
+    <h2 style="margin-top:32px">Drill through to the orders</h2>
+    <ul class="dx-filterurl-drill">
+        @foreach (string region in SaleRow.Regions)
+        {
+            <li>
+                <a href="@DxFilterUrl.Link("/filter-url/orders", filters, "Region", region)">@region orders</a>
+                (@filters.Apply(SaleRow.Sample, SaleRow.Keys, except: "Region").Count(o => o.Region == region))
+            </li>
+        }
+    </ul>
+</DxFilterScope>
+
+@code {
+    private static readonly string[] amounts =
+        [.. SaleRow.Sample.Select(o => o.Amount).Distinct().Order().Select(a => a.ToString(CultureInfo.InvariantCulture))];
+
+    // The orders the other slicers allow.
+    private IReadOnlyList<SaleRow> Rows => filters.Apply(SaleRow.Sample, SaleRow.Keys, except: "Region");
+
+    // Every region stays, summed over those orders; the chart fades the regions not selected and
+    // outlines and presses the selected ones (DX-19), so the selection never shows by colour alone.
+    private IReadOnlyList<ChartPoint> RegionBars =>
+        [.. SaleRow.Regions.Select(r => new ChartPoint(Category: r, Y: Rows.Where(o => o.Region == r).Sum(o => o.Amount)))];
+}

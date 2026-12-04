@@ -14,7 +14,7 @@ namespace BlazorDX.Components.Tests;
 /// grid captures / restores column order, sort, and filters while raising
 /// <c>OnStateChanged</c> on every layout mutation so a host can auto-save.
 /// </summary>
-public sealed class GridStateTests : TestContext
+public sealed class GridStateTests : AsyncBunitContext
 {
     public GridStateTests()
     {
@@ -30,7 +30,7 @@ public sealed class GridStateTests : TestContext
     ];
 
     private IRenderedComponent<DxDataGrid<WidgetRow>> Render(EventCallback<GridState> onChanged = default) =>
-        RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.ShowFilterMenu, true)

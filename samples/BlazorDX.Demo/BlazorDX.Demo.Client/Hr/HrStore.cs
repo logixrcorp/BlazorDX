@@ -23,7 +23,7 @@ public sealed class HrStore
 
     public Employee? Get(int id) => _employees.FirstOrDefault(e => e.Id == id);
 
-    public string ManagerName(Employee e) => e.ManagerId is int m ? Get(m)?.Name ?? "—" : "—";
+    public string ManagerName(Employee e) => e.ManagerId is int m ? Get(m)?.Name ?? "None" : "None";
 
     public IReadOnlyList<EmployeeRow> DirectoryRows() =>
         _employees.Select(e => e.ToRow(ManagerName(e))).ToList();

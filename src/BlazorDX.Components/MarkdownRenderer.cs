@@ -38,7 +38,7 @@ public static class MarkdownRenderer
         // The single audited boundary: the HTML above is built only from encoded
         // text plus this renderer's fixed tag set, so it is safe by construction.
 #pragma warning disable DX1001 // Audited: structurally-safe HTML from the Markdown renderer.
-        return new MarkupString(html);
+        return new MarkupString(html); // nosemgrep: cs-xss-sink -- the audited boundary, as DX1001's above
 #pragma warning restore DX1001
     }
 

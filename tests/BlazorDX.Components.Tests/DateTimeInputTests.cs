@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>DxTimePicker (native time input) and DxDateRangePicker (two composed DatePickers).</summary>
-public sealed class DateTimeInputTests : TestContext
+public sealed class DateTimeInputTests : AsyncBunitContext
 {
     public DateTimeInputTests()
     {
@@ -21,7 +21,7 @@ public sealed class DateTimeInputTests : TestContext
     public void TimePicker_renders_a_time_input_and_parses_input()
     {
         TimeOnly? captured = null;
-        IRenderedComponent<DxTimePicker> picker = RenderComponent<DxTimePicker>(p => p
+        IRenderedComponent<DxTimePicker> picker = Render<DxTimePicker>(p => p
             .Add(t => t.Value, new TimeOnly(9, 30))
             .Add(t => t.ValueChanged, EventCallback.Factory.Create<TimeOnly?>(this, v => captured = v)));
 
@@ -36,7 +36,7 @@ public sealed class DateTimeInputTests : TestContext
     [Fact]
     public void DateRangePicker_composes_two_date_pickers()
     {
-        IRenderedComponent<DxDateRangePicker> range = RenderComponent<DxDateRangePicker>(p => p
+        IRenderedComponent<DxDateRangePicker> range = Render<DxDateRangePicker>(p => p
             .Add(r => r.Start, new DateOnly(2026, 6, 10))
             .Add(r => r.End, new DateOnly(2026, 6, 20)));
 
@@ -48,7 +48,7 @@ public sealed class DateTimeInputTests : TestContext
     public async Task Picking_a_start_after_the_end_pushes_the_end_out()
     {
         DateOnly? start = null, end = null;
-        IRenderedComponent<DxDateRangePicker> range = RenderComponent<DxDateRangePicker>(p => p
+        IRenderedComponent<DxDateRangePicker> range = Render<DxDateRangePicker>(p => p
             .Add(r => r.Start, new DateOnly(2026, 6, 10))
             .Add(r => r.End, new DateOnly(2026, 6, 20))
             .Add(r => r.StartChanged, EventCallback.Factory.Create<DateOnly?>(this, v => start = v))
@@ -65,7 +65,7 @@ public sealed class DateTimeInputTests : TestContext
     public async Task Picking_an_end_before_the_start_is_clamped()
     {
         DateOnly? end = null;
-        IRenderedComponent<DxDateRangePicker> range = RenderComponent<DxDateRangePicker>(p => p
+        IRenderedComponent<DxDateRangePicker> range = Render<DxDateRangePicker>(p => p
             .Add(r => r.Start, new DateOnly(2026, 6, 10))
             .Add(r => r.End, new DateOnly(2026, 6, 20))
             .Add(r => r.EndChanged, EventCallback.Factory.Create<DateOnly?>(this, v => end = v)));

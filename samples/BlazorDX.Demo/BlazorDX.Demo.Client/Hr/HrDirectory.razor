@@ -1,39 +1,34 @@
 @page "/hr/directory"
-@layout HrLayout
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 @using BlazorDX.Primitives.Grid
 @inject HrStore Store
 @inject NavigationManager Nav
 
-<PageTitle>PeopleHub — Directory</PageTitle>
+<PageMeta Title="PeopleHub employee directory demo"
+          Description="A BlazorDX DataGrid of sample employees with sorting, filtering, column choice and CSV or Excel export. Select a row to open a profile." />
 
-<div class="hr-page">
-    <div class="hr-head">
-        <div>
-            <h1>Employee directory</h1>
-            <p>BlazorDX DataGrid: sort, filter, choose columns, export to CSV / Excel. Select a row to open the profile.</p>
-        </div>
-    </div>
+<HrNav />
+<h1>Employee directory</h1>
+<p class="dx-demo-meta">BlazorDX DataGrid: sort, filter, choose columns, export to CSV / Excel. Select a row to open the profile.</p>
 
-    <DxDataGrid TRow="EmployeeRow"
-                Items="rows"
-                Accessor="accessor"
-                Selectable="true"
-                Filterable="true"
-                ShowColumnChooser="true"
-                ShowFilterMenu="true"
-                ShowExport="true"
-                ExportFileName="employees.csv"
-                ShowExcelExport="true"
-                ExcelFileName="employees.xlsx"
-                ShowClipboard="true"
-                KeyboardNavigation="true"
-                PinnedColumns="1"
-                SelectionChanged="OnSelectionChanged"
-                RowHeight="34"
-                ViewportHeight="540" />
-</div>
+<DxDataGrid TRow="EmployeeRow"
+            Items="rows"
+            Accessor="accessor"
+            Selectable="true"
+            Filterable="true"
+            ShowColumnChooser="true"
+            ShowFilterMenu="true"
+            ShowExport="true"
+            ExportFileName="employees.csv"
+            ShowExcelExport="true"
+            ExcelFileName="employees.xlsx"
+            ShowClipboard="true"
+            KeyboardNavigation="true"
+            PinnedColumns="1"
+            SelectionChanged="OnSelectionChanged"
+            RowHeight="34"
+            ViewportHeight="540" />
 
 @code {
     private readonly EmployeeRowGridAccessor accessor = new();

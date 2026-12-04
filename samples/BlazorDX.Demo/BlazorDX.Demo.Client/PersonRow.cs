@@ -10,7 +10,7 @@ namespace BlazorDX.Demo.Client;
 [GridRow]
 public sealed class PersonRow
 {
-    [GridColumn("ID", Order = 0)]
+    [GridColumn("ID", Order = 0, Align = GridColumnAlign.Start)]
     public int Id { get; set; }
 
     [GridColumn("Name", Order = 1)]
@@ -19,9 +19,9 @@ public sealed class PersonRow
     [GridColumn("City", Order = 2)]
     public string City { get; set; } = string.Empty;
 
-    [GridColumn("Score", Order = 3)]
+    [GridColumn("Score", Order = 3, Format = "N2")]
     public double Score { get; set; }
 
-    [GridColumn("Visits", Order = 4)]
+    [GridColumn("Visits", Order = 4, Format = "N0")]
     public int Visits { get; set; }
 }

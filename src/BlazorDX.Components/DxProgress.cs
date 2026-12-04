@@ -19,7 +19,7 @@ public sealed class DxProgress : ComponentBase
     private double Clamped => Math.Clamp(Value ?? 0, 0, 100);
 
     /// <summary>
-    /// Accessible name for the progress bar. Defaults to a generic localized label — a
+    /// Accessible name for the progress bar. Defaults to a generic localized label, because a
     /// progressbar with no name tells a screen-reader user a percentage and not what it measures.
     /// </summary>
     [Parameter] public string? AriaLabel { get; set; }
@@ -40,7 +40,8 @@ public sealed class DxProgress : ComponentBase
         builder.AddAttribute(4, "aria-valuemax", 100);
         if (!Indeterminate)
         {
-            builder.AddAttribute(5, "aria-valuenow", Clamped);
+            // Invariant: "42,5" from a comma-decimal culture is not a valid ARIA number.
+            builder.AddAttribute(5, "aria-valuenow", Clamped.ToString(CultureInfo.InvariantCulture));
         }
 
         builder.OpenElement(6, "div");

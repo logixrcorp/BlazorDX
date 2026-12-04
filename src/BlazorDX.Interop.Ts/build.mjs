@@ -23,6 +23,7 @@ const entryPoints = [
   resolve(here, "src", "scheduler.ts"),
   resolve(here, "src", "docviewer.ts"),
   resolve(here, "src", "chart-zoom.ts"),
+  resolve(here, "src", "export.ts"),
 ];
 
 await build({

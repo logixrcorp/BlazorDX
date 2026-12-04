@@ -3,20 +3,23 @@
 @using BlazorDX.Components
 @using BlazorDX.Primitives.Barcodes.Qr
 
-<PageTitle>Barcodes & QR</PageTitle>
+<PageMeta Title="Blazor barcode and QR code demo"
+          Description="EAN-13, Code 128 and QR codes (versions 1 to 4) from C# encoders with no external library, rendered as SVG." />
 
 <h1>BlazorDX Barcodes & QR</h1>
 
 <p class="dx-demo-meta">
-    Pure-C# encoders (no external library): EAN-13, Code 128, and QR (versions 1–4).
-    The encoders are verified against published reference vectors — the Reed-Solomon
-    and data codewords match the standard's "HELLO WORLD" worked example, and every
-    symbol round-trips through an independent decoder. Rendered as crisp SVG.
+    C# encoders with no external library: EAN-13, Code 128 (set B), and QR versions 1 to 4
+    at all 4 error-correction levels, drawn as SVG. Unit tests check the EAN-13 symbol for
+    5901234123457 and the QR data and Reed-Solomon codewords for "HELLO WORLD" at version
+    1-M against published worked examples. Code 128 is checked against a published
+    check-symbol example, and its output is decoded back to the input text by a decoder
+    that reads the encoder's own pattern table.
 </p>
 
 <div style="display:flex; gap:12px; align-items:center; margin-bottom:20px; flex-wrap:wrap">
     <label class="dx-demo-meta" style="margin:0">Text to encode:
-        <input @bind="text" @bind:event="oninput" style="margin-left:8px; padding:4px 8px; min-width:280px" />
+        <input @bind="text" @bind:event="oninput" class="dx-demo-input" />
     </label>
     <label class="dx-demo-meta" style="margin:0">QR EC level:
         <select @bind="level" style="margin-left:8px; padding:4px">

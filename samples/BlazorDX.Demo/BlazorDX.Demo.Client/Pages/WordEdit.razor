@@ -4,7 +4,8 @@
 @using BlazorDX.Documents
 @using BlazorDX.Security
 
-<PageTitle>Word editor</PageTitle>
+<PageMeta Title="Blazor Word editor demo"
+          Description="Edit a .docx document in the BlazorDX rich text editor. Each edit passes the app sanitizer and is written back to .docx bytes." />
 
 <h1>BlazorDX Word Editor</h1>
 
@@ -12,9 +13,9 @@
     A <strong>round-trip <code>.docx</code> editor</strong>: the editable sibling of
     <code>DxWordViewer</code>. A <code>WordDocument</code> is bridged to clean semantic
     HTML by <code>WordHtml.ToHtml</code> and seeded into the <em>same</em>
-    <code>DxRichTextEditor</code> surface used on the Rich Text page — its labeled
-    toolbar, formatting commands, keyboard handling, and injected sanitizer are reused,
-    not rebuilt. On every edit the HTML is read back, routed through the
+    <code>DxRichTextEditor</code> surface used on the Rich Text page, reusing its labeled
+    toolbar, formatting commands, keyboard handling and injected sanitizer. On every edit the
+    HTML is read back, routed through the
     <strong>injected allow-list sanitizer</strong>, parsed by <code>WordHtml.FromHtml</code>
     into a model, and serialized to <code>.docx</code> bytes via <code>DocxWriter.Write</code>.
 </p>
@@ -22,9 +23,9 @@
 <p class="dx-demo-meta">
     There is no new <code>contentEditable</code> and no <code>MarkupString</code>: the
     sanitizer plus <code>FromHtml</code>'s allow-listed tag subset are the safety net.
-    Edit the heading or list below — the status line tracks unsaved changes and shows a live
-    word / character / paragraph count, and the byte count proves a real <code>.docx</code>
-    is produced on each edit.
+    Edit the heading or list below. The status line tracks unsaved changes and counts words,
+    characters and paragraphs as you type, and the byte count below the editor updates each time
+    a new <code>.docx</code> is written.
 </p>
 
 <p class="dx-demo-meta">
@@ -32,22 +33,22 @@
     (with match count, case toggle, and <strong>‹ ›</strong> next/previous navigation that
     selects each match), and <strong>Undo / Redo</strong>. The formatting toolbar adds
     <strong>strikethrough</strong>, <strong>Insert link</strong>, <strong>alignment</strong>, and
-    <strong>text color / highlight</strong> — and <strong>underline, strikethrough, hyperlinks,
-    alignment, and color all round-trip</strong> to <code>.docx</code> (links keep only
-    http/https/mailto). Select a word and click <kbd>🔗</kbd> to add a link.
-    <strong>Keyboard shortcuts</strong> work too — <kbd>Ctrl/⌘+B/I/U</kbd>,
-    <kbd>Ctrl/⌘+K</kbd> (link), and <kbd>Ctrl/⌘+Z</kbd> / <kbd>Ctrl/⌘+Y</kbd>
-    (undo / redo) — and in the model-driven core they edit the document model directly, so the
-    browser's own contentEditable shortcuts never bypass it.
+    <strong>text color / highlight</strong>. Underline, strikethrough, hyperlinks, alignment
+    and color <strong>round-trip</strong> to <code>.docx</code> (links keep only
+    http/https/mailto). Select a word and click the link button to add a link.
+    <strong>Keyboard shortcuts</strong>: <kbd>Ctrl/⌘+B/I/U</kbd>, <kbd>Ctrl/⌘+K</kbd> (link),
+    and <kbd>Ctrl/⌘+Z</kbd> / <kbd>Ctrl/⌘+Y</kbd> (undo / redo). In the model-driven core they
+    edit the document model directly, so the browser's own contentEditable shortcuts never
+    bypass it.
 </p>
 
 <p class="dx-demo-meta">
     <label>
         <input type="checkbox" @bind="legacyCore" />
-        Use the <strong>legacy <code>execCommand</code> core</strong>. Off by default: the editor
-        now runs on the <strong>model-driven core</strong> (ADR-0015) — every toolbar command and
-        keyboard shortcut edits the <code>WordDocument</code> directly and re-renders from the
-        model, with no <code>execCommand</code>. Tick this to compare the deprecated path.
+        Use the <strong>legacy <code>execCommand</code> core</strong>. It is off by default, and
+        the editor runs on the <strong>model-driven core</strong> (ADR-0015), where every toolbar
+        command and keyboard shortcut edits the <code>WordDocument</code> directly and re-renders
+        from the model, with no <code>execCommand</code>. Tick this to compare the deprecated path.
     </label>
 </p>
 
@@ -67,7 +68,7 @@
     }
     else
     {
-        <span>No edits yet — the seeded document is shown above.</span>
+        <span>No edits yet. The sample document is shown above.</span>
     }
 </p>
 
@@ -106,30 +107,30 @@
     private static WordDocument BuildSample() =>
         new(
         [
-            new WordHeading(1, [new WordRun("Quarterly Report")]),
+            new WordHeading(2, [new WordRun("Quarterly Report")]),
             new WordParagraph(
             [
-                new WordRun("Prepared for the editorial review. Edit this document — it is "),
-                new WordRun("fully editable", Bold: true),
-                new WordRun(" and saves back to a real .docx file."),
+                new WordRun("Prepared for the editorial review. Every part of this document is "),
+                new WordRun("editable", Bold: true),
+                new WordRun(", and each edit is written out as .docx bytes."),
             ]),
 
-            new WordHeading(2, [new WordRun("Highlights")]),
+            new WordHeading(3, [new WordRun("Highlights")]),
             new WordList(false,
             [
                 [new WordRun("Engagement held "), new WordRun("steady", Bold: true), new WordRun(" across all surfaces.")],
-                [new WordRun("Support volume fell by a fifth quarter over quarter.")],
-                [new WordRun("Two accessibility audits passed with zero serious findings.")],
+                [new WordRun("Support volume fell 20% quarter over quarter.")],
+                [new WordRun("The onboarding guide was rewritten for new customers.")],
             ]),
 
-            new WordHeading(2, [new WordRun("Next steps")]),
+            new WordHeading(3, [new WordRun("Next steps")]),
             new WordList(true,
             [
                 [new WordRun("Ship the editable document surface.")],
                 [new WordRun("Run a full screen-reader pass before release.")],
             ]),
 
-            new WordHeading(2, [new WordRun("Team roster")]),
+            new WordHeading(3, [new WordRun("Team roster")]),
             new WordTable(
             [
                 new WordTableRow(

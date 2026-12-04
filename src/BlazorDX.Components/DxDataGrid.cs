@@ -37,6 +37,16 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
     /// <summary>Optional extra CSS classes appended to the grid container.</summary>
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// Conditional formatting by column index: data bars, colour scales, icon sets and thresholds
+    /// (see <see cref="ConditionalFormat"/>). The range is each column's lowest and highest value
+    /// over <c>Items</c>; in remote mode set <see cref="ConditionalFormat.Min"/> and <c>Max</c>.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<int, ConditionalFormat>? ConditionalFormats { get; set; }
+
+    private ConditionalFormatter? formatter;
+    private Dictionary<int, (double Min, double Max)> formatRanges = [];
+
     private int dragColumn = -1;
     private bool chooserOpen;
     private int openMenuColumn = -1;
@@ -130,6 +140,11 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         string columnTemplate = BuildColumnTemplate();
+
+        // ponytail: the ranges are rescanned on every render, O(rows x formatted columns); cache them
+        // per Items when a profiler says so (an in-grid edit must then invalidate them).
+        formatRanges = ConditionalFormats?.Keys.ToDictionary(
+            column => column, column => ConditionalFormatter.Range(Items.Select(row => Accessor.GetCellValue(row, column)))) ?? [];
 
         if (ShowExport || ShowExcelExport || ShowPdfExport || ShowColumnChooser || ShowClipboard)
         {
@@ -285,6 +300,10 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
         return IsLastPinned(displayPosition) ? " dx-grid-pinned dx-grid-pin-edge" : " dx-grid-pinned";
     }
 
+    // The column with the expand buttons keeps to the start, where they line up.
+    private string AlignClass(int actual) =>
+        HasDetail && actual == ColumnOrder.First(column => !IsColumnHidden(column)) ? string.Empty : Columns[actual].AlignClass();
+
     // The leading selection column pins to the very left when any columns are frozen.
     private string SelectPinStyle() => ShowSelection && HasPinnedColumns ? "position:sticky;left:0;" : string.Empty;
 
@@ -314,7 +333,7 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
             }
 
             builder.OpenElement(66, "div");
-            builder.AddAttribute(67, "class", $"dx-grid-filter-cell{PinClass(display)}");
+            builder.AddAttribute(67, "class", $"dx-grid-filter-cell{PinClass(display)}{AlignClass(actual)}");
             builder.AddAttribute(68, "role", "gridcell");
             builder.AddAttribute(78, "style", PinStyle(display));
 
@@ -360,12 +379,12 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
             }
 
             builder.OpenElement(36, "div");
-            builder.AddAttribute(37, "class", $"dx-grid-foot-cell{PinClass(display)}");
+            builder.AddAttribute(37, "class", $"dx-grid-foot-cell{PinClass(display)}{AlignClass(actual)}");
             builder.AddAttribute(38, "role", "gridcell");
             builder.AddAttribute(98, "style", PinStyle(display));
             if (AggregationKind(actual) is GridAggregateKind kind)
             {
-                builder.AddContent(39, FormatAggregate(kind, AggregateFor(actual)));
+                builder.AddContent(39, FormatAggregate(actual, kind, AggregateFor(actual)));
             }
 
             builder.CloseElement();
@@ -374,7 +393,7 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
         builder.CloseElement();
     }
 
-    private static string FormatAggregate(GridAggregateKind kind, GridAggregate aggregate)
+    private string FormatAggregate(int column, GridAggregateKind kind, GridAggregate aggregate)
     {
         double value = aggregate.Value(kind);
         if (double.IsNaN(value))
@@ -392,11 +411,7 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
             _ => string.Empty,
         };
 
-        string formatted = kind == GridAggregateKind.Count
-            ? value.ToString("N0", CultureInfo.InvariantCulture)
-            : value.ToString("0.##", CultureInfo.InvariantCulture);
-
-        return $"{label} {formatted}";
+        return $"{label} {Columns[column].Aggregate(kind, value)}";
     }
 
     private void BuildHeader(RenderTreeBuilder builder, string columnTemplate)
@@ -439,7 +454,7 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
             // No SetKey: keep header nodes position-stable so reordering updates
             // content in place rather than moving keyed nodes.
             builder.OpenElement(10, "div");
-            builder.AddAttribute(11, "class", $"dx-grid-th{PinClass(capturedDisplay)}");
+            builder.AddAttribute(11, "class", $"dx-grid-th{PinClass(capturedDisplay)}{AlignClass(actual)}");
             builder.AddAttribute(12, "style", PinStyle(capturedDisplay));
             builder.AddAttribute(13, "role", "columnheader");
             builder.AddAttribute(14, "aria-sort", AriaSortFor(actual));
@@ -656,14 +671,17 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
             bool editable = CanEdit(actual);
             bool active = IsActiveCell(rowIndex, display);
             int capturedDisplay = display;
+            CellLook? look = editing ? null : LookFor(row, actual);
 
             builder.OpenElement(100, "div");
             builder.AddAttribute(101, "class",
                 (editable ? "dx-grid-cell dx-grid-cell-editable" : "dx-grid-cell")
                 + PinClass(display)
-                + (active ? " dx-grid-cell-active" : string.Empty));
+                + AlignClass(actual)
+                + (active ? " dx-grid-cell-active" : string.Empty)
+                + look?.Class);
             builder.AddAttribute(102, "role", "gridcell");
-            builder.AddAttribute(106, "style", PinStyle(display));
+            builder.AddAttribute(106, "style", PinStyle(display) + look?.Style);
             if (active)
             {
                 builder.AddAttribute(119, "id", ActiveCellId);   // aria-activedescendant target
@@ -698,6 +716,10 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
             {
                 BuildCellEditor(builder, row, actual);
             }
+            else if (look is { } formatted)
+            {
+                ConditionalFormatter.Content(builder, 105, CellText(row, actual), formatted);
+            }
             else
             {
                 builder.AddContent(105, CellText(row, actual));
@@ -709,6 +731,11 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
 
         builder.CloseElement();
     }
+
+    private CellLook? LookFor(TRow row, int column) =>
+        ConditionalFormats is not null && ConditionalFormats.TryGetValue(column, out ConditionalFormat? format)
+            ? (formatter ??= new(Services)).Look(format, Accessor.GetCellValue(row, column), formatRanges[column], Columns[column])
+            : null;
 
     // A skeleton row shown while a remote window is being fetched.
     private void BuildLoadingRow(RenderTreeBuilder builder, string columnTemplate)
@@ -831,7 +858,7 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
             }
 
             builder.OpenElement(57, "span");
-            builder.AddContent(58, $"{Columns[columnIndex].Header} {FormatAggregate(kind, GroupAggregate(groupIndex, columnIndex))}");
+            builder.AddContent(58, $"{Columns[columnIndex].Header} {FormatAggregate(columnIndex, kind, GroupAggregate(groupIndex, columnIndex))}");
             builder.CloseElement();
         }
 

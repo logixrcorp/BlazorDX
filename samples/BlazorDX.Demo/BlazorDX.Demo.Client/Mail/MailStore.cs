@@ -4,7 +4,7 @@ namespace BlazorDX.Demo.Client.Mail;
 /// <param name="Kind">The folder.</param>
 /// <param name="Label">Display name.</param>
 /// <param name="Icon">Emoji glyph for the rail.</param>
-public sealed record MailFolderInfo(MailFolderKind Kind, string Label, string Icon);
+public sealed record MailFolderInfo(MailFolderKind Kind, string Label);
 
 /// <summary>
 /// In-memory mailbox for the email-client demo: seeded messages across folders, plus read/star/move
@@ -20,12 +20,12 @@ public sealed class MailStore
 
     public IReadOnlyList<MailFolderInfo> Folders { get; } =
     [
-        new(MailFolderKind.Inbox, "Inbox", "📥"),
-        new(MailFolderKind.Starred, "Starred", "★"),
-        new(MailFolderKind.Sent, "Sent", "📤"),
-        new(MailFolderKind.Drafts, "Drafts", "📝"),
-        new(MailFolderKind.Archive, "Archive", "🗄"),
-        new(MailFolderKind.Trash, "Trash", "🗑"),
+        new(MailFolderKind.Inbox, "Inbox"),
+        new(MailFolderKind.Starred, "Starred"),
+        new(MailFolderKind.Sent, "Sent"),
+        new(MailFolderKind.Drafts, "Drafts"),
+        new(MailFolderKind.Archive, "Archive"),
+        new(MailFolderKind.Trash, "Trash"),
     ];
 
     // ---- queries -----------------------------------------------------------
@@ -116,7 +116,7 @@ public sealed class MailStore
         Add("Dana Ortiz", "dana@contoso.com", "Q3 planning notes",
             "<p>Hi,</p><p>Sharing the <strong>Q3 planning</strong> summary ahead of Thursday:</p>" +
             "<ul><li>Lock the roadmap by the 15th</li><li>Two new hires in platform</li><li>Budget review with finance</li></ul>" +
-            "<p>Let me know if you want to add anything.</p><p>— Dana</p>",
+            "<p>Let me know if you want to add anything.</p><p>Dana</p>",
             2, MailFolderKind.Inbox, unread: true, starred: true, "Work", "Planning");
         Add("GitHub", "noreply@github.com", "[BlazorDX] CI passed on main",
             "<p>The <strong>CI</strong> workflow succeeded for commit <code>4bf26e8</code>.</p>" +
@@ -135,7 +135,7 @@ public sealed class MailStore
             "<p>Drafted the ADR for the model-driven editor. Comments welcome.</p>",
             120, MailFolderKind.Archive, unread: false, starred: false, "Dev");
         Add("You", "you@blazordx.com", "Re: Q3 planning notes",
-            "<p>Looks great — I'll add the hiring timeline before Thursday.</p>",
+            "<p>Looks great. I'll add the hiring timeline before Thursday.</p>",
             1, MailFolderKind.Sent, unread: false, starred: false);
         Add("You", "you@blazordx.com", "Welcome packet (draft)",
             "<p>Draft welcome packet for new hires. Still needs the benefits section.</p>",

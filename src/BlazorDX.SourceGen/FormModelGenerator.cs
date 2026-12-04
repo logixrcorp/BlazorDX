@@ -13,7 +13,9 @@ namespace BlazorDX.SourceGen;
 /// Emits a reflection-free <c>IFormModel&lt;TModel&gt;</c> for every type annotated
 /// with <c>[DxFormModel]</c>: the field metadata, typed get/set, and validation a
 /// <c>DxForm</c> renders, and that <c>FormTool</c> projects into an AI tool. Generated,
-/// so the form layer stays trim- and Native-AOT-safe.
+/// so the form layer stays trim- and Native-AOT-safe, except that a model implementing
+/// <c>IValidatableObject</c> gets a <c>new ValidationContext(model)</c>, a constructor .NET
+/// marks <c>[RequiresUnreferencedCode]</c>.
 /// </summary>
 [Generator]
 public sealed class FormModelGenerator : IIncrementalGenerator
@@ -109,12 +111,15 @@ public sealed class FormModelGenerator : IIncrementalGenerator
             string choices = f.Choices.IsDefaultOrEmpty
                 ? "null"
                 : "new string[] { " + string.Join(", ", f.Choices.Select(Literal)) + " }";
+            string choiceLabels = f.ChoiceLabels.IsDefaultOrEmpty
+                ? "null"
+                : "new string[] { " + string.Join(", ", f.ChoiceLabels.Select(Literal)) + " }";
             s.AppendLine(
                 $"        new {Ns}.FormFieldInfo({Literal(f.PropertyName)}, {Literal(f.Label)}, {Literal(f.Description)}, " +
                 $"{Ns}.FormFieldKind.{f.Kind}, {Bool(f.Required)}, {NDouble(f.Min)}, {NDouble(f.Max)}, " +
                 $"{NInt(f.MaxLength)}, {Literal(f.Pattern)}, {Literal(f.Placeholder)}, {choices}, {Bool(f.Sensitive)}, " +
                 $"{Literal(f.DependsOn)}, {Literal(f.DependsOnValue)}, {Ns}.FormFieldDependsOnOperator.{f.DependsOnOperator}, " +
-                $"{NType(f.NestedTypeFqn)}, {NKind(f.ArrayElementKind)}),");
+                $"{NType(f.NestedTypeFqn)}, {NKind(f.ArrayElementKind)}) {{ ChoiceLabels = {choiceLabels} }},");
         }
 
         s.AppendLine("    };");
@@ -208,6 +213,13 @@ public sealed class FormModelGenerator : IIncrementalGenerator
 
     private static void EmitValidate(StringBuilder s, FormModelDef model)
     {
+        if (model.Validatable)
+        {
+            // ValidationContext reads a [Display] name by reflection, only for an error's text, and falls back to the member's name.
+            s.AppendLine(
+                "    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage(\"Trimming\", \"IL2026\", Justification = \"Reflection only finds a display name for an error's text.\")]");
+        }
+
         s.AppendLine(
             $"    public global::System.Collections.Generic.IReadOnlyList<{Ns}.FormValidationError> Validate({model.TypeName} model)");
         s.AppendLine("    {");

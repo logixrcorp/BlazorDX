@@ -13,7 +13,7 @@ namespace BlazorDX.Components.Tests;
 /// the component level (not just its layout primitive — see ChartLayoutPrimitivesTests) to prove
 /// the flatten/render/selection wiring is correct.
 /// </summary>
-public sealed class DxTier2ChartsTests : TestContext
+public sealed class DxTier2ChartsTests : AsyncBunitContext
 {
     public DxTier2ChartsTests()
     {
@@ -32,7 +32,7 @@ public sealed class DxTier2ChartsTests : TestContext
     [Fact]
     public void Treemap_renders_one_cell_per_leaf()
     {
-        IRenderedComponent<DxTreemap> chart = RenderComponent<DxTreemap>(p => p.Add(c => c.Root, SampleTree()));
+        IRenderedComponent<DxTreemap> chart = Render<DxTreemap>(p => p.Add(c => c.Root, SampleTree()));
 
         Assert.Equal(3, chart.FindAll("rect.dx-treemap-cell").Count);   // Search, Social, Mobile
     }
@@ -41,7 +41,7 @@ public sealed class DxTier2ChartsTests : TestContext
     public void Treemap_click_reports_the_node_and_its_breadcrumb_path()
     {
         ChartTreeNodeEventArgs? selected = null;
-        IRenderedComponent<DxTreemap> chart = RenderComponent<DxTreemap>(p => p
+        IRenderedComponent<DxTreemap> chart = Render<DxTreemap>(p => p
             .Add(c => c.Root, SampleTree())
             .Add(c => c.OnNodeSelected, e => selected = e));
 
@@ -55,7 +55,7 @@ public sealed class DxTier2ChartsTests : TestContext
     [Fact]
     public void Treemap_with_no_children_renders_no_cells()
     {
-        IRenderedComponent<DxTreemap> chart = RenderComponent<DxTreemap>(p => p.Add(c => c.Root, new ChartTreeNode("Empty")));
+        IRenderedComponent<DxTreemap> chart = Render<DxTreemap>(p => p.Add(c => c.Root, new ChartTreeNode("Empty")));
         Assert.Empty(chart.FindAll("rect.dx-treemap-cell"));
     }
 
@@ -64,7 +64,7 @@ public sealed class DxTier2ChartsTests : TestContext
     [Fact]
     public void Sunburst_renders_one_arc_per_node_including_branches()
     {
-        IRenderedComponent<DxSunburst> chart = RenderComponent<DxSunburst>(p => p.Add(c => c.Root, SampleTree()));
+        IRenderedComponent<DxSunburst> chart = Render<DxSunburst>(p => p.Add(c => c.Root, SampleTree()));
 
         // Web, Mobile (depth 1) + Search, Social (depth 2) = 4 arcs; Mobile is also a leaf.
         Assert.Equal(4, chart.FindAll("path.dx-sunburst-arc").Count);
@@ -74,7 +74,7 @@ public sealed class DxTier2ChartsTests : TestContext
     public void Sunburst_click_reports_the_node()
     {
         ChartTreeNodeEventArgs? selected = null;
-        IRenderedComponent<DxSunburst> chart = RenderComponent<DxSunburst>(p => p
+        IRenderedComponent<DxSunburst> chart = Render<DxSunburst>(p => p
             .Add(c => c.Root, SampleTree())
             .Add(c => c.OnNodeSelected, e => selected = e));
 
@@ -95,7 +95,7 @@ public sealed class DxTier2ChartsTests : TestContext
     [Fact]
     public void BoxPlot_renders_one_box_per_group_with_whiskers_and_median()
     {
-        IRenderedComponent<DxBoxPlot> chart = RenderComponent<DxBoxPlot>(p => p.Add(c => c.Groups, SampleGroups()));
+        IRenderedComponent<DxBoxPlot> chart = Render<DxBoxPlot>(p => p.Add(c => c.Groups, SampleGroups()));
 
         Assert.Equal(2, chart.FindAll("rect.dx-boxplot-box").Count);
         Assert.Equal(2, chart.FindAll("line.dx-boxplot-median").Count);
@@ -106,7 +106,7 @@ public sealed class DxTier2ChartsTests : TestContext
     public void BoxPlot_flags_a_far_outlier_as_a_dot_not_inside_the_whisker()
     {
         List<BoxPlotGroup> groups = [new("Skewed", [1, 2, 3, 4, 5, 6, 7, 500])];
-        IRenderedComponent<DxBoxPlot> chart = RenderComponent<DxBoxPlot>(p => p.Add(c => c.Groups, groups));
+        IRenderedComponent<DxBoxPlot> chart = Render<DxBoxPlot>(p => p.Add(c => c.Groups, groups));
 
         Assert.Single(chart.FindAll("circle.dx-boxplot-outlier"));
     }
@@ -114,7 +114,7 @@ public sealed class DxTier2ChartsTests : TestContext
     [Fact]
     public void BoxPlot_Violin_draws_a_density_silhouette_per_group()
     {
-        IRenderedComponent<DxBoxPlot> chart = RenderComponent<DxBoxPlot>(p => p
+        IRenderedComponent<DxBoxPlot> chart = Render<DxBoxPlot>(p => p
             .Add(c => c.Groups, SampleGroups())
             .Add(c => c.Violin, true));
 
@@ -125,7 +125,7 @@ public sealed class DxTier2ChartsTests : TestContext
     public void BoxPlot_empty_group_is_skipped_without_throwing()
     {
         List<BoxPlotGroup> groups = [new("Empty", [])];
-        IRenderedComponent<DxBoxPlot> chart = RenderComponent<DxBoxPlot>(p => p.Add(c => c.Groups, groups));
+        IRenderedComponent<DxBoxPlot> chart = Render<DxBoxPlot>(p => p.Add(c => c.Groups, groups));
 
         Assert.Empty(chart.FindAll("rect.dx-boxplot-box"));
         Assert.Single(chart.FindAll("text.dx-bar-label"));   // the group's label still renders
@@ -143,7 +143,7 @@ public sealed class DxTier2ChartsTests : TestContext
     public void Sankey_renders_one_rect_per_node_and_one_path_per_link()
     {
         (List<SankeyNode> nodes, List<SankeyLink> links) = SampleFlow();
-        IRenderedComponent<DxSankeyChart> chart = RenderComponent<DxSankeyChart>(p => p
+        IRenderedComponent<DxSankeyChart> chart = Render<DxSankeyChart>(p => p
             .Add(c => c.Nodes, nodes)
             .Add(c => c.Links, links));
 
@@ -156,7 +156,7 @@ public sealed class DxTier2ChartsTests : TestContext
     {
         (List<SankeyNode> nodes, List<SankeyLink> links) = SampleFlow();
         SankeyNode? selected = null;
-        IRenderedComponent<DxSankeyChart> chart = RenderComponent<DxSankeyChart>(p => p
+        IRenderedComponent<DxSankeyChart> chart = Render<DxSankeyChart>(p => p
             .Add(c => c.Nodes, nodes)
             .Add(c => c.Links, links)
             .Add(c => c.OnNodeSelected, e => selected = e));
@@ -171,7 +171,7 @@ public sealed class DxTier2ChartsTests : TestContext
     public void Sankey_stays_non_interactive_with_no_tabindex_when_no_handler_wired()
     {
         (List<SankeyNode> nodes, List<SankeyLink> links) = SampleFlow();
-        IRenderedComponent<DxSankeyChart> chart = RenderComponent<DxSankeyChart>(p => p
+        IRenderedComponent<DxSankeyChart> chart = Render<DxSankeyChart>(p => p
             .Add(c => c.Nodes, nodes)
             .Add(c => c.Links, links));
 

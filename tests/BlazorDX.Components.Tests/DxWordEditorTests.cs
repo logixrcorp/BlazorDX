@@ -18,7 +18,7 @@ namespace BlazorDX.Components.Tests;
 /// (the no-op interop returns ""), so the load/save conversion the component uses is tested
 /// directly; the live-edit path is covered by the /word-edit axe E2E.
 /// </summary>
-public sealed class DxWordEditorTests : TestContext
+public sealed class DxWordEditorTests : AsyncBunitContext
 {
     public DxWordEditorTests()
     {
@@ -123,7 +123,7 @@ public sealed class DxWordEditorTests : TestContext
     [Fact]
     public void Renders_seeded_content_over_a_rich_text_editor()
     {
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument())
             .Add(e => e.Label, "Report body"));
 
@@ -141,7 +141,7 @@ public sealed class DxWordEditorTests : TestContext
     [Fact]
     public void Rich_text_toolbar_is_present_and_labeled()
     {
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument()));
 
         IElement toolbar = editor.Find(".dx-rte-toolbar");
@@ -149,7 +149,7 @@ public sealed class DxWordEditorTests : TestContext
         Assert.Equal("Formatting", toolbar.GetAttribute("aria-label"));
 
         // The reused formatting tools (B/I/U/S, super/sub, heading, lists, align ×4, link, clear) are labeled.
-        IRefreshableElementCollection<IElement> tools = editor.FindAll(".dx-rte-tool");
+        IReadOnlyList<IElement> tools = editor.FindAll(".dx-rte-tool");
         Assert.Equal(17, tools.Count);
         Assert.All(tools, t => Assert.False(string.IsNullOrEmpty(t.GetAttribute("aria-label"))));
     }
@@ -157,7 +157,7 @@ public sealed class DxWordEditorTests : TestContext
     [Fact]
     public void Status_line_announces_saved_state_and_is_a_live_region()
     {
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument()));
 
         IElement status = editor.Find(".dx-word-editor-status");
@@ -169,7 +169,7 @@ public sealed class DxWordEditorTests : TestContext
     [Fact]
     public void Status_line_can_be_hidden()
     {
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument())
             .Add(e => e.ShowStatus, false));
 
@@ -179,7 +179,7 @@ public sealed class DxWordEditorTests : TestContext
     [Fact]
     public void GetDocxBytes_serializes_the_current_document()
     {
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument()));
 
         byte[] bytes = editor.Instance.GetDocxBytes();
@@ -195,7 +195,7 @@ public sealed class DxWordEditorTests : TestContext
         WordDocument? emitted = null;
         byte[]? savedBytes = null;
 
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument())
             .Add(e => e.Sanitizer, new HtmlSanitizer(html => html)) // pass-through for the test
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => emitted = d))
@@ -221,11 +221,11 @@ public sealed class DxWordEditorTests : TestContext
     [Fact]
     public void Toolbar_shows_a_download_button_by_default()
     {
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument()));
 
         Assert.Single(editor.FindAll(".dx-word-toolbar")); // the document toolbar (rte has its own)
-        Assert.Single(editor.FindAll("[aria-label='Download the document as a .docx file']"));
+        Assert.Single(editor.FindAll("[title='Download the document as a .docx file']"));
     }
 
     [Fact]
@@ -233,10 +233,10 @@ public sealed class DxWordEditorTests : TestContext
     {
         // NullGridDomInterop makes the file save a no-op; this asserts the click path
         // (DocxWriter.Write -> bridge) doesn't throw.
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument()));
 
-        editor.Find("[aria-label='Download the document as a .docx file']").Click();
+        editor.Find("[title='Download the document as a .docx file']").Click();
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public sealed class DxWordEditorTests : TestContext
         // SampleDocument: 2 headings + 1 paragraph = 3 "paragraphs"; the paragraph reads
         // "This quarter was strong and steady." = 6 words. Characters/words also include the
         // headings, lists, and table cells.
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument()));
 
         string status = editor.Find(".dx-word-editor-status").TextContent;
@@ -327,11 +327,11 @@ public sealed class DxWordEditorTests : TestContext
     [Fact]
     public void Find_bar_toggles_and_counts_matches()
     {
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument()));
 
         Assert.Empty(editor.FindAll(".dx-word-findbar"));
-        editor.Find("[aria-label='Find and replace']").Click();
+        editor.Find("[title='Find and replace']").Click();
         Assert.Single(editor.FindAll(".dx-word-findbar"));
 
         editor.Find(".dx-word-find-input").Input("Overview"); // the "Overview" heading
@@ -342,11 +342,11 @@ public sealed class DxWordEditorTests : TestContext
     public void Replace_all_rewrites_the_document_and_raises_change()
     {
         WordDocument? changed = null;
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument())
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
 
-        editor.Find("[aria-label='Find and replace']").Click();
+        editor.Find("[title='Find and replace']").Click();
         editor.Find(".dx-word-find-input").Input("quarter");
         editor.Find(".dx-word-replace-input").Input("period");
         editor.FindAll(".dx-word-find-btn").Single(b => b.TextContent.Contains("Replace all")).Click();
@@ -362,9 +362,9 @@ public sealed class DxWordEditorTests : TestContext
     [Fact]
     public void Find_bar_has_previous_next_match_navigation()
     {
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument()));
-        editor.Find("[aria-label='Find and replace']").Click();
+        editor.Find("[title='Find and replace']").Click();
 
         Assert.Single(editor.FindAll("[aria-label='Previous match']"));
         Assert.Single(editor.FindAll("[aria-label='Next match']"));
@@ -378,9 +378,9 @@ public sealed class DxWordEditorTests : TestContext
     [Fact]
     public void Match_case_makes_the_search_case_sensitive()
     {
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument()));
-        editor.Find("[aria-label='Find and replace']").Click();
+        editor.Find("[title='Find and replace']").Click();
 
         editor.Find(".dx-word-find-input").Input("overview");           // lower-case
         Assert.Contains("1 match", editor.Find(".dx-word-find-count").TextContent);
@@ -500,7 +500,7 @@ public sealed class DxWordEditorTests : TestContext
     public void Undo_and_redo_restore_prior_editor_states()
     {
         WordDocument? changed = null;
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument())
             .Add(e => e.Sanitizer, new HtmlSanitizer(h => h))
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
@@ -513,11 +513,11 @@ public sealed class DxWordEditorTests : TestContext
         Assert.True(editor.Instance.CanUndo);
 
         // Undo returns to the original document; redo re-applies the edit.
-        editor.Find("[aria-label='Undo']").Click();
+        editor.Find("[title='Undo']").Click();
         Assert.Equal("Quarterly Report", Text(changed!.Blocks.OfType<WordHeading>().First().Runs));
         Assert.True(editor.Instance.CanRedo);
 
-        editor.Find("[aria-label='Redo']").Click();
+        editor.Find("[title='Redo']").Click();
         Assert.Equal("Edited Title", Text(changed!.Blocks.OfType<WordHeading>().First().Runs));
     }
 
@@ -529,7 +529,7 @@ public sealed class DxWordEditorTests : TestContext
         Services.AddScoped<IRichTextInterop>(_ => fake);
 
         WordDocument? changed = null;
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument()) // table: 2 rows × 2 cols
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
 
@@ -537,16 +537,16 @@ public sealed class DxWordEditorTests : TestContext
         // reflects that single op applied to the 2×2 sample table.
         static WordTable T(WordDocument? d) => d!.Blocks.OfType<WordTable>().Single();
 
-        editor.Find("[aria-label='Insert table row']").Click();
+        editor.Find("[title='Insert table row']").Click();
         Assert.Equal(3, T(changed).Rows.Count); // 2 rows -> 3
 
-        editor.Find("[aria-label='Delete table row']").Click();
+        editor.Find("[title='Delete table row']").Click();
         Assert.Single(T(changed).Rows); // 2 rows -> 1
 
-        editor.Find("[aria-label='Insert table column']").Click();
+        editor.Find("[title='Insert table column']").Click();
         Assert.All(T(changed).Rows, r => Assert.Equal(3, r.Cells.Count)); // 2 cols -> 3
 
-        editor.Find("[aria-label='Delete table column']").Click();
+        editor.Find("[title='Delete table column']").Click();
         Assert.All(T(changed).Rows, r => Assert.Single(r.Cells)); // 2 cols -> 1
     }
 
@@ -559,7 +559,7 @@ public sealed class DxWordEditorTests : TestContext
 
         WordDocument? changed = null;
         WordDocument doc = new([new WordParagraph([new WordRun("Hello world")])]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.EditingCore, EditingCore.ModelDriven)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
@@ -576,7 +576,7 @@ public sealed class DxWordEditorTests : TestContext
         // Toggling a range that is already fully bold clears it and coalesces back to one run.
         WordDocument? cleared = null;
         WordDocument boldDoc = new([new WordParagraph([new WordRun("Hello", Bold: true), new WordRun(" world")])]);
-        IRenderedComponent<DxWordEditor> editor2 = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor2 = Render<DxWordEditor>(p => p
             .Add(e => e.Document, boldDoc)
             .Add(e => e.EditingCore, EditingCore.ModelDriven)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => cleared = d)));
@@ -597,7 +597,7 @@ public sealed class DxWordEditorTests : TestContext
 
         WordDocument? changed = null;
         WordDocument doc = new([new WordParagraph([new WordRun("Hello world")])]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.EditingCore, EditingCore.ModelDriven)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
@@ -609,13 +609,13 @@ public sealed class DxWordEditorTests : TestContext
         Assert.True(editor.Instance.CanUndo);
 
         // Undo restores the prior model state in place (no re-mount) — the run is plain again.
-        editor.Find("[aria-label='Undo']").Click();
+        editor.Find("[title='Undo']").Click();
         Assert.All(P(changed).Runs, r => Assert.False(r.Bold));
         Assert.True(editor.Instance.CanRedo);
 
         // Redo re-applies the model state AND restores the selection captured with the edit.
         fake.ClearRestored();
-        editor.Find("[aria-label='Redo']").Click();
+        editor.Find("[title='Redo']").Click();
         Assert.True(P(changed).Runs[0].Bold);
         Assert.Equal((0, 0, 5), fake.RestoredSelection);
     }
@@ -633,7 +633,7 @@ public sealed class DxWordEditorTests : TestContext
             new WordHeading(1, [new WordRun("Title")]),    // container 0
             new WordParagraph([new WordRun("Body text")]), // container 1
         ]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.EditingCore, EditingCore.ModelDriven)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
@@ -656,7 +656,7 @@ public sealed class DxWordEditorTests : TestContext
         [
             new WordParagraph([new WordRun("Hello", Bold: true, Italic: true, Color: "#ff0000"), new WordRun(" world")]),
         ]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.EditingCore, EditingCore.ModelDriven)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
@@ -680,7 +680,7 @@ public sealed class DxWordEditorTests : TestContext
 
         WordDocument? changed = null;
         WordDocument doc = new([new WordParagraph([new WordRun("Section")], WordAlignment.Center)]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.EditingCore, EditingCore.ModelDriven)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
@@ -695,7 +695,7 @@ public sealed class DxWordEditorTests : TestContext
         // A fresh heading document toggles back to a paragraph.
         WordDocument? back = null;
         WordDocument headingDoc = new([new WordHeading(2, [new WordRun("Section")], WordAlignment.Center)]);
-        IRenderedComponent<DxWordEditor> editor2 = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor2 = Render<DxWordEditor>(p => p
             .Add(e => e.Document, headingDoc)
             .Add(e => e.EditingCore, EditingCore.ModelDriven)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => back = d)));
@@ -715,7 +715,7 @@ public sealed class DxWordEditorTests : TestContext
 
         WordDocument? changed = null;
         WordDocument doc = new([new WordParagraph([new WordRun("Hello world")])]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.EditingCore, EditingCore.ModelDriven)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
@@ -742,7 +742,7 @@ public sealed class DxWordEditorTests : TestContext
             new WordList(false, [[new WordRun("First")]]), // container 0 (one item)
             new WordParagraph([new WordRun("Second")]),    // container 1
         ]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.EditingCore, EditingCore.ModelDriven)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
@@ -768,7 +768,7 @@ public sealed class DxWordEditorTests : TestContext
         [
             new WordList(false, [[new WordRun("A")], [new WordRun("B")], [new WordRun("C")]]),
         ]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.EditingCore, EditingCore.ModelDriven)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
@@ -790,7 +790,7 @@ public sealed class DxWordEditorTests : TestContext
 
         WordDocument? changed = null;
         WordDocument doc = new([new WordParagraph([new WordRun("Hello world")])]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.EditingCore, EditingCore.ModelDriven)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
@@ -812,7 +812,7 @@ public sealed class DxWordEditorTests : TestContext
 
         WordDocument? changed = null;
         WordDocument doc = new([new WordParagraph([new WordRun("Hello world")])]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.EditingCore, EditingCore.ModelDriven)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
@@ -850,11 +850,11 @@ public sealed class DxWordEditorTests : TestContext
             new WordHeading(1, [new WordRun("Title")]),  // container 0 (caret here)
             new WordParagraph([new WordRun("Body")]),    // container 1
         ]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
 
-        editor.Find("[aria-label='Insert an image']").Click();
+        editor.Find("[title='Insert an image']").Click();
 
         editor.WaitForAssertion(() =>
         {
@@ -874,13 +874,13 @@ public sealed class DxWordEditorTests : TestContext
 
         WordDocument? changed = null;
         WordDocument doc = new([new WordParagraph([new WordRun("Hello world")])]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc) // model-driven is the default core now
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
 
         static WordRun First(WordDocument? d) => d!.Blocks.OfType<WordParagraph>().Single().Runs[0];
 
-        editor.Find("[aria-label='Superscript']").Click();
+        editor.Find("[title='Superscript x²']").Click();
         Assert.Equal(WordVerticalAlign.Superscript, First(changed).VerticalAlign);
         Assert.Equal("Hello", First(changed).Text);
 
@@ -898,7 +898,7 @@ public sealed class DxWordEditorTests : TestContext
         Services.AddScoped<IRichTextInterop>(_ => fake);
 
         WordDocument? changed = null;
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, new WordDocument([new WordParagraph([new WordRun("Title text")], WordAlignment.Center)]))
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
 
@@ -910,7 +910,7 @@ public sealed class DxWordEditorTests : TestContext
 
         // Heading -> Normal on a fresh heading document.
         WordDocument? back = null;
-        IRenderedComponent<DxWordEditor> editor2 = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor2 = Render<DxWordEditor>(p => p
             .Add(e => e.Document, new WordDocument([new WordHeading(2, [new WordRun("Title text")])]))
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => back = d)));
 
@@ -926,7 +926,7 @@ public sealed class DxWordEditorTests : TestContext
         Services.AddScoped<IRichTextInterop>(_ => fake);
 
         WordDocument? changed = null;
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, new WordDocument([new WordParagraph([new WordRun("Body")])]))
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
 
@@ -945,7 +945,7 @@ public sealed class DxWordEditorTests : TestContext
         Services.AddScoped<IRichTextInterop>(_ => fake);
 
         WordDocument? changed = null;
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, SampleDocument()) // contains a 2x2 table
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
 

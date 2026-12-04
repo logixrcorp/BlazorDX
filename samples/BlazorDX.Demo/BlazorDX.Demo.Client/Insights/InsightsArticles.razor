@@ -1,17 +1,18 @@
 @page "/insights/articles"
 @rendermode InteractiveWebAssembly
 
-<PageTitle>Articles — Insights</PageTitle>
+<PageMeta Title="Insights articles"
+          Description="The BlazorDX Insights articles list. No articles are published yet." NoIndex="@InsightsCatalog.IsEmpty" />
 
 <div class="dx-editorial">
     <header class="dx-editorial-hero">
         <span class="dx-editorial-kicker">Insights / Articles</span>
         <h1 class="dx-editorial-title">Articles</h1>
         <p class="dx-editorial-subtitle">
-            Long-form, deeply-researched pieces — each one a single feature's architecture, told straight.
+            Long-form pieces, each on a single feature's design.
         </p>
     </header>
 
     <InsightsCardGrid Entries="InsightsCatalog.ByCategory(InsightCategory.Article)"
-                       EmptyMessage="No articles yet — check back soon." />
+                       EmptyMessage="No articles are published yet." />
 </div>

@@ -28,4 +28,18 @@
   <Import Project="$(MSBuildThisFileDirectory)..\..\build\Rust.targets" />
   <Import Project="$(MSBuildThisFileDirectory)..\..\build\TypeScript.targets" />
 
+  <!-- A first build reads wwwroot before the two targets above fill it, so the new files are added here.
+       Without this, a package made from a clean checkout had no JavaScript and no dx_grid.wasm (DX-41). -->
+  <Target Name="DxIncludeBuiltAssets" BeforeTargets="BeforeBuild" DependsOnTargets="DxBuildRustWasm;DxBuildTypeScript">
+    <ItemGroup>
+      <_DxBuiltAsset Include="wwwroot\dx\**" Exclude="@(Content)" />
+      <Content Include="@(_DxBuiltAsset)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- dx_grid.wasm holds compiled Rust library code, whose licence asks for its notice. -->
+  <ItemGroup>
+    <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
 </Project>

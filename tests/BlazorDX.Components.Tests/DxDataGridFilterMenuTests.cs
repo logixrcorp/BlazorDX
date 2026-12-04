@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Excel-style per-column distinct-value filter menu.</summary>
-public sealed class DxDataGridFilterMenuTests : TestContext
+public sealed class DxDataGridFilterMenuTests : AsyncBunitContext
 {
     public DxDataGridFilterMenuTests()
     {
@@ -25,7 +25,7 @@ public sealed class DxDataGridFilterMenuTests : TestContext
     ];
 
     private IRenderedComponent<DxDataGrid<WidgetRow>> Render() =>
-        RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.ShowFilterMenu, true));

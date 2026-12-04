@@ -114,6 +114,7 @@ public class ComboBoxPrimitive<TValue> : ComponentBase, IAsyncDisposable
             case "ArrowUp": Roving.MovePrevious(); break;
             case "Home": Roving.MoveFirst(); break;
             case "End": Roving.MoveLast(); break;
+            case "Tab" when IsOpen: Close(); break;   // never prevented: focus moves on and the list closes
             case "Enter":
                 if (IsOpen)
                 {

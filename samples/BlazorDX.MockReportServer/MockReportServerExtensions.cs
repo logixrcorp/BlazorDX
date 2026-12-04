@@ -81,6 +81,31 @@ public static class MockReportServerExtensions
     }
 
     /// <summary>
+    /// The address an app reaches its own in-process mocks on: the first http URL in
+    /// <c>urls</c> (ASPNETCORE_URLS or <c>--urls</c>), else the first of <c>http_ports</c>
+    /// (ASPNETCORE_HTTP_PORTS), else Kestrel's default port 5000. A wildcard host
+    /// (<c>+</c>, <c>*</c>, <c>0.0.0.0</c>, <c>[::]</c>) becomes <c>localhost</c>.
+    /// </summary>
+    public static string SelfBaseUrl(Microsoft.Extensions.Configuration.IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        const StringSplitOptions Split = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
+
+        string[] urls = (configuration["urls"] ?? string.Empty).Split(';', Split);
+        if (urls.Length == 0)
+        {
+            string[] ports = (configuration["http_ports"] ?? string.Empty).Split(';', Split);
+            return "http://localhost:" + (ports.Length > 0 ? ports[0] : "5000");
+        }
+
+        // ponytail: Kestrel endpoints set in appsettings (Kestrel:Endpoints) are not read; set Reporting:ServerUrl then.
+        BindingAddress address = BindingAddress.Parse(
+            urls.FirstOrDefault(u => u.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) ?? urls[0]);
+        string host = address.Host is "+" or "*" or "0.0.0.0" or "[::]" ? "localhost" : address.Host;
+        return $"{address.Scheme}://{host}:{address.Port.ToString(CultureInfo.InvariantCulture)}";
+    }
+
+    /// <summary>
     /// Dispatches the REST v2.0 catch-all tail. Recognises
     /// <c>reports</c> (catalog listing), <c>reports(path)</c> (report probe), and
     /// <c>reports(path)/parameterdefinitions</c> (parameter metadata).

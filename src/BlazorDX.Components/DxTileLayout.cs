@@ -54,9 +54,11 @@ public sealed class DxTileLayout : TileLayoutPrimitive
         builder.AddEventPreventDefaultAttribute(9, "ondragover", true);
         builder.AddAttribute(10, "ondrop", EventCallback.Factory.Create(this, () => OnDropAsync(captured)));
 
-        // Header doubles as the drag handle and the keyboard reorder target.
+        // Header doubles as the drag handle and the keyboard reorder target. A group, so it may
+        // carry its name; not a button, which may not hold the move buttons (nested-interactive).
         builder.OpenElement(11, "div");
         builder.AddAttribute(12, "class", "dx-tile-header");
+        builder.AddAttribute(48, "role", "group");
         builder.AddAttribute(13, "draggable", "true");
         builder.AddAttribute(14, "tabindex", IsActive(position) ? "0" : "-1");
         builder.AddAttribute(15, "title", S["DragAltArrowReorder", "Drag, or Alt+Arrow, to reorder"]);

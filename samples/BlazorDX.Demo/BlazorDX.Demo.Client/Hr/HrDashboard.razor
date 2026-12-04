@@ -1,51 +1,45 @@
 @page "/hr"
-@layout HrLayout
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 @inject HrStore Store
 
-<PageTitle>PeopleHub — Dashboard</PageTitle>
+<PageMeta Title="PeopleHub HR dashboard demo"
+          Description="The dashboard of PeopleHub, a sample HR app built with BlazorDX. Its 4 SVG charts show headcount by department and type, monthly hires and average tenure." />
 
-<div class="hr-page">
-    <div class="hr-head">
-        <div>
-            <h1>People dashboard</h1>
-            <p>Headcount, hiring, and time-off at a glance — every chart is a BlazorDX SVG component.</p>
-        </div>
-        <a class="hr-btn hr-btn-primary" href="/hr/directory">Open directory →</a>
-    </div>
+<HrNav />
+<h1>People dashboard</h1>
+<p class="dx-demo-meta">Headcount, hiring and time off. Every chart is a BlazorDX SVG component.</p>
 
-    <div class="hr-stats">
-        <div class="hr-stat"><span class="hr-stat-n">@Store.Headcount</span><span class="hr-stat-l">Headcount</span></div>
-        <div class="hr-stat"><span class="hr-stat-n">@Store.OnboardingCount</span><span class="hr-stat-l">Onboarding</span></div>
-        <div class="hr-stat"><span class="hr-stat-n">@Store.OnLeaveCount</span><span class="hr-stat-l">On leave</span></div>
-        <div class="hr-stat hr-stat-cta"><span class="hr-stat-n">@Store.PendingLeaveCount</span><span class="hr-stat-l">Pending approvals</span></div>
-    </div>
+<dl class="app-stats">
+    <div><dt>Headcount</dt><dd>@Store.Headcount</dd></div>
+    <div><dt>Onboarding</dt><dd>@Store.OnboardingCount</dd></div>
+    <div><dt>On leave</dt><dd>@Store.OnLeaveCount</dd></div>
+    <div><dt>Pending approvals</dt><dd>@Store.PendingLeaveCount</dd></div>
+</dl>
 
-    <div class="hr-cards">
-        <section class="hr-card hr-card-wide">
-            <h2>Headcount by department</h2>
-            <DxBarChart Points="byDept" Width="640" Height="240" />
-        </section>
-
-        <section class="hr-card">
-            <h2>By employment type</h2>
-            <DxPieChart Points="byType" Donut="true" />
-        </section>
-
-        <section class="hr-card">
-            <h2>Hires (last 6 months)</h2>
-            <DxBarChart Points="hires" Width="360" Height="220" />
-        </section>
-
-        <section class="hr-card hr-card-gauge">
-            <h2>Average tenure</h2>
-            <DxRadialGauge Value="@Store.AverageTenureYears" Max="10" Label="years" Color="#2563eb" Format="0.0" />
-        </section>
-    </div>
+<div class="app-cols">
+    <section>
+        <h2>Headcount by department</h2>
+        <DxBarChart Points="byDept" Width="440" Height="200" />
+    </section>
+    <section>
+        <h2>Hires in the last 6 months</h2>
+        <DxBarChart Points="hires" Width="440" Height="200" />
+    </section>
+    <section>
+        <h2>By employment type</h2>
+        <DxPieChart Points="byType" Donut="true" />
+    </section>
+    <section>
+        <h2>Average tenure</h2>
+        <DxRadialGauge Value="@Store.AverageTenureYears" Max="10" Label="years" Format="0.0" />
+    </section>
 </div>
 
 @code {
+    // Darkest first, for the largest share.
+    private static readonly string[] Shades = ["var(--dx-accent)", "color-mix(in srgb, var(--dx-accent) 60%, white)", "var(--dx-text)", "var(--dx-text-muted)"];
+
     private IReadOnlyList<ChartPoint> byDept = [];
     private IReadOnlyList<ChartPoint> byType = [];
     private IReadOnlyList<ChartPoint> hires = [];
@@ -53,7 +47,7 @@
     protected override void OnInitialized()
     {
         byDept = Store.HeadcountByDepartment().Select(d => new ChartPoint(Category: d.Label, Y: d.Count)).ToList();
-        byType = Store.HeadcountByType().Select(t => new ChartPoint(Category: t.Label, Y: t.Count)).ToList();
+        byType = Store.HeadcountByType().Select((t, i) => new ChartPoint(Category: t.Label, Y: t.Count, Color: Shades[i % Shades.Length])).ToList();
         hires = Store.HiresLastSixMonths().Select(h => new ChartPoint(Category: h.Label, Y: h.Count)).ToList();
     }
 }

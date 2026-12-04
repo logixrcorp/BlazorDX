@@ -1,0 +1,28 @@
+@namespace BlazorDX.Demo.Client
+
+@*
+    The docs pages' frame: the sidebar, then the page. The pages render statically; only the
+    sidebar (its search box) is interactive. On a narrow screen the sidebar folds behind a
+    checkbox and its label, so the page's heading is in the first screen.
+    The toggle works before WebAssembly loads and keeps its state when the sidebar becomes
+    interactive, because it sits outside the sidebar's island; enhanced navigation unchecks it,
+    so a newly opened page starts with the sidebar folded.
+*@
+<div class="dx-docs">
+    <div class="dx-docs-side">
+        <input type="checkbox" id="dx-docs-side-toggle" class="dx-nav-checkbox" />
+        <label for="dx-docs-side-toggle" class="dx-docs-side-toggle">Show components and guides</label>
+        <DocsSidebar @rendermode="InteractiveWebAssembly" Active="@Active" />
+    </div>
+    <div class="dx-docs-main">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    /// <summary>The sidebar entry to highlight: a component slug, "guide-{slug}", or empty for the overview.</summary>
+    [Parameter] public string Active { get; set; } = string.Empty;
+
+    /// <summary>The page.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

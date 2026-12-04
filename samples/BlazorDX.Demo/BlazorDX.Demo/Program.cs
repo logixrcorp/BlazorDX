@@ -1,12 +1,20 @@
+using System.Security.Cryptography;
 using System.Text.Encodings.Web;
+using System.Xml.Linq;
 using BlazorDX.Compute;
 using BlazorDX.Demo;
 using BlazorDX.Demo.Client;
+using BlazorDX.Demo.Client.Docs;
+using BlazorDX.Demo.Client.Hr;
+using BlazorDX.Demo.Client.Insights;
+using BlazorDX.Demo.Client.Pages;
+using BlazorDX.Demo.Client.TicketDesk;
 using BlazorDX.Demo.Components;
 using BlazorDX.Integrations.PowerBI;
 using BlazorDX.Integrations.Reporting;
 using BlazorDX.MockReportServer;
 using BlazorDX.Primitives.Forms;
+using Microsoft.AspNetCore.Components.Endpoints;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 
@@ -61,6 +69,13 @@ builder.Services.AddScoped<BlazorDX.Components.ToastService>();
 // TicketDesk demo data — Scoped, registered server-side too so /app pages prerender.
 builder.Services.AddScoped<BlazorDX.Demo.Client.TicketDesk.TicketStore>();
 
+// True when Blazor's enhanced navigation sent the request. /app/record/{id} answers 404 for an
+// unknown id to any other request; a record created in the browser is unknown to the server.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddCascadingValue("EnhancedNavigation", sp =>
+    sp.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request.Headers.Accept.ToString()
+        .Contains("blazor-enhanced-nav=on", StringComparison.Ordinal) == true);
+
 // ContentVault (ECM) + Mailbox example-app data — also server-side so /ecm and /mail prerender.
 builder.Services.AddScoped<BlazorDX.Demo.Client.Ecm.EcmStore>();
 builder.Services.AddScoped<BlazorDX.Demo.Client.Mail.MailStore>();
@@ -71,16 +86,21 @@ builder.Services.AddScoped<BlazorDX.Demo.Client.DemoDiagnosticsLog>();
 builder.Services.AddScoped<BlazorDX.Primitives.Diagnostics.IDxDiagnostics>(
     sp => sp.GetRequiredService<BlazorDX.Demo.Client.DemoDiagnosticsLog>());
 
+// The /filter-url pages' app-level filters and bookmarks (DX-22) — also server-side so they prerender.
+builder.Services.AddScoped<BlazorDX.Components.FilterState>();
+builder.Services.AddScoped<IList<BlazorDX.Components.FilterBookmark>>(_ => new List<BlazorDX.Components.FilterBookmark>());
+
 // SSRS reporting (ADR 0010): wire the URL-Access render client + REST parameter
 // source against the mock SSRS server mounted in-process below. The server-side
-// HttpClient base address is absolute (loopback); the DxReportViewer's browser-
-// facing iframe/export URLs are relative (/ReportServer), so they load same-origin
-// regardless of host/scheme. Credentials would live here, server-side only — the
-// mock is open, so none are set.
+// HttpClient base address is absolute: by default this app's own address (8080 in
+// the container, the launch profile's port under dotnet run). The DxReportViewer's
+// browser-facing iframe and export URLs are relative (/ReportServer), so they load
+// same-origin. Credentials would live here, server-side only; the mock is open.
+string selfBase = MockReportServerExtensions.SelfBaseUrl(builder.Configuration);
 string reportServerBase =
-    builder.Configuration["Reporting:ServerUrl"] ?? "http://localhost:5296/ReportServer";
+    builder.Configuration["Reporting:ServerUrl"] ?? selfBase + "/ReportServer";
 string reportRestBase =
-    builder.Configuration["Reporting:RestUrl"] ?? "http://localhost:5296/reports";
+    builder.Configuration["Reporting:RestUrl"] ?? selfBase + "/reports";
 builder.Services.AddBlazorDXReporting(o =>
 {
     o.ServerUrl = reportServerBase;
@@ -95,7 +115,7 @@ builder.Services.AddBlazorDXReporting(o =>
 // origin so the service's /v1.0/myorg/... REST calls hit the in-process mock.
 const string PowerBiWorkspaceId = "ws-demo-0001";
 string powerBiApiBase =
-    builder.Configuration["PowerBI:ApiBaseUrl"] ?? "http://localhost:5296";
+    builder.Configuration["PowerBI:ApiBaseUrl"] ?? selfBase;
 builder.Services.AddBlazorDXPowerBi(o =>
 {
     o.ApiBaseUrl = powerBiApiBase;
@@ -105,6 +125,17 @@ builder.Services.AddBlazorDXPowerBi(o =>
 // Used (Production / PowerBI:PlaygroundSample) to fetch the Power BI playground sample config.
 builder.Services.AddHttpClient();
 
+// The app sends HSTS, not Cloudflare (Cloudflare's own 403 and 404 pages carry none). A year, subdomains included.
+builder.Services.AddHsts(o =>
+{
+    o.MaxAge = TimeSpan.FromDays(365);
+    o.IncludeSubDomains = true;
+});
+
+// The docs pages' parameter descriptions, read from the libraries' XML docs on first use (DX-28).
+builder.Services.AddKeyedSingleton<IReadOnlyDictionary<string, string>>(
+    "api-docs", (_, _) => ApiDocs.Load(AppContext.BaseDirectory));
+
 var app = builder.Build();
 
 // Must run before UseHttpsRedirection so the forwarded https scheme is applied first.
@@ -113,16 +144,50 @@ if (behindProxy)
     app.UseForwardedHeaders();
 }
 
+// The strictest CSP the whole showcase passes (see docs/csp.md for what each source is for).
+const string csp =
+    "default-src 'self'; " +
+    "script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net https://static.cloudflareinsights.com; " +
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+    "font-src 'self' https://fonts.gstatic.com; " +
+    "img-src 'self' data: blob: https://avatars.githubusercontent.com; " +
+    "connect-src 'self'; " +
+    "frame-src 'self' data: https://app.powerbi.com https://playground.powerbi.com; " +
+    "object-src data:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+
 // Header-only security hardening applied to every response (incl. static assets):
-// stop MIME sniffing, limit referrer leakage, and gate powerful browser features off.
+// stop MIME sniffing, limit referrer leakage, gate powerful browser features off, and
+// restrict what a page may load or run.
 app.Use(async (context, next) =>
 {
     var headers = context.Response.Headers;
+    // A fresh nonce per response: the one inline script (the import map) is the only one allowed to run.
+    string nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
+    context.Items["csp-nonce"] = nonce;
+    headers["Content-Security-Policy"] = csp.Replace("{nonce}", nonce);
     headers["X-Content-Type-Options"] = "nosniff";
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     headers["Permissions-Policy"] =
         "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
     await next();
+});
+
+// Blazor's enhanced navigation patches the next page into the current one and runs no <script> that
+// page adds, so a link to an htmx page left htmx out. Without the "blazor-enhanced-nav: allow" header
+// Blazor loads the page in full, which covers every link to these pages at once (DX-30).
+string[] htmxPages = ["/htmx", "/htmx/doc", "/reports"];
+app.Use((context, next) =>
+{
+    if (htmxPages.Contains(context.Request.Path.Value?.TrimEnd('/'), StringComparer.OrdinalIgnoreCase))
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.Remove("blazor-enhanced-nav");
+            return Task.CompletedTask;
+        });
+    }
+
+    return next();
 });
 
 // Configure the HTTP request pipeline.
@@ -133,7 +198,6 @@ if (app.Environment.IsDevelopment())
 else
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
@@ -204,7 +268,19 @@ app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
     .AddInteractiveWebAssemblyRenderMode()
-    .AddAdditionalAssemblies(typeof(BlazorDX.Demo.Client._Imports).Assembly);
+    .AddAdditionalAssemblies(typeof(BlazorDX.Demo.Client._Imports).Assembly)
+    // A page answers HEAD as it answers GET; Kestrel sends no body. Pages map GET and POST only, so HEAD was a 405.
+    .Add(page =>
+    {
+        if (page.Metadata.OfType<ComponentTypeMetadata>().Any())
+        {
+            page.Metadata.Add(new HttpMethodMetadata([HttpMethods.Get, HttpMethods.Head, HttpMethods.Post]));
+        }
+    });
+
+// Built from the route table and the data the pages read, so a new page is listed without an edit here.
+app.MapMethods("/sitemap.xml", [HttpMethods.Get, HttpMethods.Head], (EndpointDataSource routes, TicketStore tickets, HrStore people) =>
+    Results.Text(Sitemap.Build(routes.Endpoints, tickets, people), "application/xml; charset=utf-8"));
 
 // Endpoint backing the HTMX tier demo: returns an HTML fragment that htmx swaps
 // into the page. Antiforgery is disabled here only to keep the demo self-contained.
@@ -381,5 +457,33 @@ internal static class PlaygroundSample
         }
 
         return null;
+    }
+}
+
+/// <summary>/sitemap.xml: every page a search engine should index, at its canonical https://blazordx.com URL.</summary>
+internal static class Sitemap
+{
+    // The error pages and the screen-reader audit kit are not for search engines (DX-26 marks them
+    // noindex). Insights stays out while InsightsCatalog.IsEmpty, which also makes its pages noindex.
+    private static readonly string[] Unlisted = ["/not-found", "/Error", "/audit"];
+
+    public static string Build(IEnumerable<Endpoint> endpoints, TicketStore tickets, HrStore people)
+    {
+        // ponytail: a page with a route parameter needs its line below; the record type views
+        // (/app/records/{TypeName}) are filters of /app/records, noindex, and stay out.
+        IEnumerable<string> paths = endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<ComponentTypeMetadata>() is not null && e.RoutePattern.Parameters.Count == 0)
+            .Select(e => "/" + e.RoutePattern.RawText!.Trim('/'))
+            .Where(p => !Unlisted.Contains(p) && (!InsightsCatalog.IsEmpty || !p.StartsWith("/insights", StringComparison.Ordinal)))
+            .Concat(ComponentCatalog.Entries.Select(e => $"/docs/{e.Slug}"))
+            .Concat(DocsGuide.Guides.Select(g => $"/docs/guide/{g.Slug}"))
+            .Concat(InsightsCatalog.Entries.Select(e => e.Route))
+            .Concat(tickets.All().Select(t => $"/app/record/{t.Id}"))
+            .Concat(people.All().Select(e => $"/hr/employee/{e.Id}"));
+
+        XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
+        XElement urlset = new(ns + "urlset", paths.Distinct().Order(StringComparer.Ordinal)
+            .Select(p => new XElement(ns + "url", new XElement(ns + "loc", "https://blazordx.com" + p))));
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + urlset;
     }
 }

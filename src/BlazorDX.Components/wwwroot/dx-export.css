@@ -1,0 +1,79 @@
+/* rtl-clean — converted to logical properties; physical usages that remain carry
+   an rtl-exempt reason. See docs/localization.md. */
+/* DxChartExport and DxPrintRegion. The buttons are .dx-btn (dx-display.css). */
+
+.dx-chartexport-actions,
+.dx-printregion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+/* Visually-hidden live region announcing an export's result — the same scoped technique as
+   .dx-chart-sr (no shared sr-only utility in this codebase). */
+.dx-export-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* DxChartExport's "Show as table": the chart's points under it. A numeric cell is dir="ltr", so
+   its text-align: end is the right edge on either page direction and its sign stays in front. */
+.dx-charttable {
+  border-collapse: collapse;
+  margin-block: 8px;
+  font-size: 13px;
+}
+
+.dx-charttable caption {
+  text-align: start;
+  font-weight: 600;
+  padding-block-end: 4px;
+}
+
+.dx-charttable th,
+.dx-charttable td {
+  padding-block: 3px;
+  padding-inline: 10px;
+  border-block-end: 1px solid var(--dx-border, #e2e8f0);
+  text-align: start;
+}
+
+.dx-charttable td {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  .dx-chartexport-actions,
+  .dx-printregion-actions {
+    display: none;
+  }
+
+  .dx-printregion {
+    print-color-adjust: exact;
+  }
+
+  /* While DxPrintRegion prints, export.js marks the region data-dx-print-target and each of its
+     ancestors data-dx-print-path. Every other child of an ancestor is hidden, so only the region
+     and what sits inside it print, and the ancestors drop their layout and scroll clipping so the
+     region fills the page and runs onto as many pages as it needs. Attribute selectors only (no
+     :has()), so Firefox before 121 and Safari before 15.4 print the region alone too. */
+  [data-dx-print-path] > :not([data-dx-print-path]):not([data-dx-print-target]) {
+    display: none !important;
+  }
+
+  [data-dx-print-path] {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+}

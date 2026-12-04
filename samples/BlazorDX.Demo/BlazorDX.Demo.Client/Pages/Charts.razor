@@ -2,37 +2,40 @@
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 
-<PageTitle>Chart</PageTitle>
+<PageMeta Title="Blazor charts demo"
+          Description="BlazorDX charts on one page, including line, bar, pie, treemap, Sankey and word cloud charts, each rendered as SVG." />
 
 <h1>BlazorDX Line Chart</h1>
 
 <p class="dx-demo-meta">
     A @points.Length.ToString("N0")-point series drawn as a single SVG polyline,
-    LTTB-downsampled by the Rust/wasm kernel to keep the shape with only a few
-    hundred points. The caption shows the active compute backend. Zoomable: scroll
-    to zoom, drag to pan, or focus the chart and use the arrow keys / +/- / Home.
+    LTTB-downsampled by the compute backend to 400 points chosen to keep its shape. The
+    caption names the backend, Rust/WebAssembly or managed C#. Scroll to zoom and drag to pan.
+    With the chart focused, Shift+Left/Right pans, + and - zoom, Shift+Home resets, and the arrow
+    keys alone move between points.
 </p>
 
 <DxLineChart Points="lineData" Threshold="400" Width="720" Height="240" Zoomable="true" />
 
 <h2 style="margin-top:32px">Area chart</h2>
-<p class="dx-demo-meta">A filled series, also Rust-downsampled. Also zoomable.</p>
+<p class="dx-demo-meta">A filled series, downsampled and zoomable like the line chart.</p>
 <DxAreaChart Points="areaData" Threshold="300" Width="720" Height="200" Zoomable="true" />
 
 <h2 style="margin-top:32px">Bar chart (interactive)</h2>
 <p class="dx-demo-meta">
-    Wiring <code>OnPointSelected</code> turns the chart into a keyboard-navigable widget — click a
-    bar, or Tab to it and use arrow keys + Enter/Space. Selected: <strong>@selectedBar</strong>.
+    With <code>OnPointSelected</code> wired, each bar can be selected. Click a bar, or Tab to it
+    and use the arrow keys and Enter or Space. Selected: <strong>@selectedBar</strong>.
 </p>
 <DxBarChart Points="bars" Width="720" Height="240" OnPointSelected="OnBarSelected" />
 
-<h2 style="margin-top:32px">Dynamic chart switching — <code>DxGraph</code></h2>
+<h2 style="margin-top:32px">Switch chart type with <code>DxGraph</code></h2>
 <p class="dx-demo-meta">
-    One component, one <code>Points</code> binding, a runtime <code>Kind</code> switch — the same
-    series re-renders through whichever underlying chart <code>Kind</code> names, no markup change.
-    <code>DxGraph</code> covers the 18 kinds whose data reduces to <code>ChartPoint</code>,
-    <code>ChartTreeNode</code>, or a bare scalar/sample list — see its own doc comment for why the
-    other 7 chart types (different data shapes entirely) stay as their own named components.
+    <code>DxGraph</code> takes one <code>Points</code> binding and a <code>Kind</code> you can change
+    at run time. The same series re-renders as whichever chart <code>Kind</code> names, with no
+    markup change. It covers the 18 kinds whose data is <code>ChartPoint</code>,
+    <code>ChartTreeNode</code>, or plain numbers. Bullet, box plot, Sankey, network, parallel
+    coordinates, word cloud and chord charts each need their own data record, so they stay separate
+    components (its doc comment explains why).
 </p>
 <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap">
     @foreach (GraphKind kind in graphKinds)
@@ -42,28 +45,28 @@
 </div>
 <DxGraph Kind="graphKind" Points="graphPoints" Width="720" Height="260" />
 
-<h2 style="margin-top:32px">Bind an existing type — <code>[ChartRow]</code></h2>
+<h2 style="margin-top:32px">Bind an existing type with <code>[ChartRow]</code></h2>
 <p class="dx-demo-meta">
-    No manual mapping: annotate a domain type's properties with <code>[ChartValue(ChartField.…)]</code>
-    once, and <code>rows.ToChartPoints()</code> — a <c>BlazorDX.SourceGen</c>-generated extension,
-    zero reflection — projects it for any chart. See <code>SalesRecord</code> below.
+    Mark a domain type's properties with <code>[ChartValue(ChartField.…)]</code> once, and
+    <code>rows.ToChartPoints()</code>, an extension that <code>BlazorDX.SourceGen</code> generates at
+    compile time, maps the rows for any chart. See <code>SalesRecord</code> below.
     <code>ToChartPoints()</code> also sets <code>ChartPoint.Tag</code> to the original row, so a
-    selection handler gets the real <code>SalesRecord</code> back instead of re-correlating
-    <code>Category</code> to find it. Selected: <strong>@selectedSale</strong>.
+    selection handler gets the <code>SalesRecord</code> itself back and does not have to look it up
+    by <code>Category</code>. Selected: <strong>@selectedSale</strong>.
 </p>
 <DxBarChart Points="salesPoints" Width="720" Height="220" OnPointSelected="OnSaleSelected" />
 
 <h2 style="margin-top:32px">Histogram (Rust binning)</h2>
 <p class="dx-demo-meta">
-    @sample.Length.ToString("N0") normally-distributed samples binned into 16 buckets
-    by the compute backend — the caption names it.
+    @sample.Length.ToString("N0") normally distributed samples binned into 16 buckets
+    by the compute backend, which the caption names.
 </p>
 <DxHistogram Values="sample" Bins="16" Width="720" Height="220" />
 
 <h2 style="margin-top:32px">Pie &amp; donut (legend toggle)</h2>
 <p class="dx-demo-meta">
-    The legend is always click/keyboard-operable — toggle an entry to hide or restore that slice,
-    redistributing the circle over what remains. Legend: <strong>@legendStatus</strong>.
+    Each legend entry is a toggle button you can click or press. Turning one off hides its slice,
+    and the circle is shared out again over the slices that remain. Legend: <strong>@legendStatus</strong>.
 </p>
 <div style="display:flex; gap:32px; flex-wrap:wrap">
     <DxPieChart Points="slices" OnLegendToggled="OnPieLegendToggled" />
@@ -71,13 +74,11 @@
 </div>
 
 <h2 style="margin-top:32px">Sparklines</h2>
-<table style="border-collapse:collapse">
-    <tr>
-        <td style="padding:6px 14px">Revenue</td>
-        <td style="padding:6px 14px"><DxSparkline Points="spark" /></td>
-        <td style="padding:6px 14px"><DxSparkline Points="spark" Variant="bar" /></td>
-    </tr>
-</table>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px">
+    Revenue
+    <DxSparkline Points="spark" />
+    <DxSparkline Points="spark" Variant="bar" />
+</div>
 
 <h2 style="margin-top:32px">Scatter</h2>
 <DxScatterChart Points="scatter" Width="720" Height="260" />
@@ -122,19 +123,19 @@
 <DxWaterfallChart Points="waterfallPoints" Width="640" Height="260" Gradient="true" />
 
 <h2 style="margin-top:32px">Bubble</h2>
-<p class="dx-demo-meta">A scatter plot with a third dimension — <code>Y2</code> — encoded as radius.</p>
+<p class="dx-demo-meta">A scatter plot whose third value, <code>Y2</code>, sets each bubble's radius.</p>
 <DxBubbleChart Points="bubblePoints" Width="640" Height="300" />
 
 <h2 style="margin-top:32px">Heatmap</h2>
 <p class="dx-demo-meta">
-    <code>Series</code> is the row, <code>Category</code> is the column, <code>Y</code> is the
-    value — intensity is a fill-opacity scale on the chart's own accent color, so it stays
-    theme-safe.
+    <code>Series</code> is the row, <code>Category</code> is the column and <code>Y</code> is the
+    value. Intensity is a fill-opacity scale on the chart's accent color, so it follows the
+    theme.
 </p>
 <DxHeatmap Points="heatmapPoints" Width="640" Height="220" ShowValues="true" />
 
 <h2 style="margin-top:32px">Bullet</h2>
-<p class="dx-demo-meta">A KPI vs. target vs. qualitative range bands — Stephen Few's bullet-graph design.</p>
+<p class="dx-demo-meta">Stephen Few's bullet graph shows a measure against its target and qualitative range bands.</p>
 <DxBulletChart Points="bulletPoints" Width="640" RowHeight="44" />
 
 <h2 style="margin-top:32px">Treemap</h2>
@@ -145,13 +146,13 @@
 <DxTreemap Root="treemapRoot" Width="640" Height="280" OnNodeSelected="OnTreemapNodeSelected" />
 
 <h2 style="margin-top:32px">Sunburst</h2>
-<p class="dx-demo-meta">The same <code>ChartTreeNode</code> tree — every node draws as its own ring, not just leaves.</p>
+<p class="dx-demo-meta">The same <code>ChartTreeNode</code> tree. Each level draws as a ring, with inner nodes as well as leaves.</p>
 <DxSunburst Root="treemapRoot" Size="320" />
 
 <h2 style="margin-top:32px">Box &amp; violin plot</h2>
 <p class="dx-demo-meta">
-    Q1/median/Q3 box, whiskers, and outliers beyond 1.5&times; IQR — with a density silhouette
-    behind each box.
+    A Q1, median and Q3 box with whiskers, outliers beyond 1.5&times; IQR, and a density
+    silhouette behind each box.
 </p>
 <DxBoxPlot Groups="boxPlotGroups" Width="640" Height="280" Violin="true" />
 
@@ -161,9 +162,9 @@
 
 <h2 style="margin-top:32px">Network graph (interactive)</h2>
 <p class="dx-demo-meta">
-    Force-directed — connected nodes cluster, unconnected ones drift apart. Each node is
-    independently focusable (natural tab order, not roving tabindex — a 2D layout doesn't reduce
-    to one linear index). Click a node, or Tab to it and press Enter/Space. Selected: <strong>@networkSelection</strong>.
+    A force-directed layout pulls connected nodes together and pushes unconnected ones apart.
+    Each node is its own tab stop in natural order. Roving tabindex would need one linear order,
+    which a 2D layout lacks. Click a node, or Tab to it and press Enter or Space. Selected: <strong>@networkSelection</strong>.
 </p>
 <DxNetworkGraph Nodes="networkNodes" Edges="networkEdges" Width="640" Height="360" OnNodeSelected="OnNetworkNodeSelected" />
 
@@ -171,9 +172,12 @@
 <p class="dx-demo-meta">One axis per dimension; each row is a polyline crossing every axis at its own value.</p>
 <DxParallelCoordinates Axes="parallelAxes" Rows="parallelRows" Width="640" Height="280" />
 
-<h2 style="margin-top:32px">Word cloud</h2>
-<p class="dx-demo-meta">Spiral-packed, sized by weight.</p>
-<DxWordCloud Words="wordCloudWords" Width="640" Height="300" />
+<h2 style="margin-top:32px">Word cloud (interactive)</h2>
+<p class="dx-demo-meta">
+    Spiral-packed, sized by weight. With <code>OnWordSelected</code> each word is a button: click it,
+    or Tab to it and press Enter/Space. Selected: <strong>@wordSelection</strong>.
+</p>
+<DxWordCloud Words="wordCloudWords" Width="640" Height="300" OnWordSelected="w => wordSelection = w.Text" />
 
 <h2 style="margin-top:32px">Chord diagram</h2>
 <p class="dx-demo-meta">Nodes as arcs sized by total flow; ribbons connect a proportional slice of each endpoint.</p>
@@ -444,6 +448,8 @@
     private string networkSelection = "(none)";
 
     private void OnNetworkNodeSelected(GraphNode node) => networkSelection = node.Label;
+
+    private string wordSelection = "(none)";
 
     private readonly IReadOnlyList<string> parallelAxes = ["Speed", "Power", "Range", "Efficiency"];
 

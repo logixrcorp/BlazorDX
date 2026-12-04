@@ -6,7 +6,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Timeline layout, clamping, progress, and selection for the Gantt chart.</summary>
-public sealed class DxGanttTests : TestContext
+public sealed class DxGanttTests : AsyncBunitContext
 {
     private static readonly DateOnly Start = new(2026, 6, 15);
 
@@ -14,7 +14,7 @@ public sealed class DxGanttTests : TestContext
         new(name, Start.AddDays(startOffset), Start.AddDays(endOffset), progress);
 
     private IRenderedComponent<DxGantt> Render(params GanttTask[] tasks) =>
-        RenderComponent<DxGantt>(parameters => parameters
+        Render<DxGantt>(parameters => parameters
             .Add(g => g.RangeStart, Start)
             .Add(g => g.DayCount, 10)
             .Add(g => g.DayWidth, 20)
@@ -82,7 +82,7 @@ public sealed class DxGanttTests : TestContext
     public void Clicking_a_bar_raises_selection()
     {
         GanttTask? selected = null;
-        IRenderedComponent<DxGantt> gantt = RenderComponent<DxGantt>(parameters => parameters
+        IRenderedComponent<DxGantt> gantt = Render<DxGantt>(parameters => parameters
             .Add(g => g.RangeStart, Start)
             .Add(g => g.DayCount, 10)
             .Add(g => g.Tasks, new[] { Task(1, 3, 0.5, "Pick me") })

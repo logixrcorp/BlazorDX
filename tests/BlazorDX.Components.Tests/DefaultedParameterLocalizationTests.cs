@@ -26,12 +26,12 @@ namespace BlazorDX.Components.Tests;
 /// with no accessible name, and the component still looks correct on screen.
 /// </para>
 /// </remarks>
-public sealed class DefaultedParameterLocalizationTests : TestContext
+public sealed class DefaultedParameterLocalizationTests : AsyncBunitContext
 {
     [Fact]
     public void An_unset_parameter_falls_back_to_English_with_no_localizer()
     {
-        IRenderedComponent<DxSpinner> spinner = RenderComponent<DxSpinner>();
+        IRenderedComponent<DxSpinner> spinner = Render<DxSpinner>();
 
         Assert.Equal("Loading", spinner.Find("[aria-label]").GetAttribute("aria-label"));
     }
@@ -43,7 +43,7 @@ public sealed class DefaultedParameterLocalizationTests : TestContext
         // hardcoded literal that happens to match the English".
         Services.AddSingleton<IStringLocalizer<DxSpinner>>(new FakeStringLocalizer<DxSpinner>());
 
-        IRenderedComponent<DxSpinner> spinner = RenderComponent<DxSpinner>();
+        IRenderedComponent<DxSpinner> spinner = Render<DxSpinner>();
 
         Assert.Equal("§§LOADING§§", spinner.Find("[aria-label]").GetAttribute("aria-label"));
     }
@@ -55,7 +55,7 @@ public sealed class DefaultedParameterLocalizationTests : TestContext
         // difference, localizer registered or not.
         Services.AddSingleton<IStringLocalizer<DxSpinner>>(new FakeStringLocalizer<DxSpinner>());
 
-        IRenderedComponent<DxSpinner> spinner = RenderComponent<DxSpinner>(p => p
+        IRenderedComponent<DxSpinner> spinner = Render<DxSpinner>(p => p
             .Add(c => c.Label, "Fetching orders"));
 
         Assert.Equal("Fetching orders", spinner.Find("[aria-label]").GetAttribute("aria-label"));
@@ -69,7 +69,7 @@ public sealed class DefaultedParameterLocalizationTests : TestContext
         // failure rather than a cosmetic one.
         Services.AddSingleton<IStringLocalizer<DxSkipLink>>(new FakeStringLocalizer<DxSkipLink>());
 
-        IRenderedComponent<DxSkipLink> link = RenderComponent<DxSkipLink>();
+        IRenderedComponent<DxSkipLink> link = Render<DxSkipLink>();
 
         Assert.Contains("§§SKIPTOMAINCONTENT§§", link.Markup);
     }
@@ -81,7 +81,7 @@ public sealed class DefaultedParameterLocalizationTests : TestContext
             new FakeStringLocalizer<DxEditorialNewsletterSignup>());
 
         IRenderedComponent<DxEditorialNewsletterSignup> signup =
-            RenderComponent<DxEditorialNewsletterSignup>(p => p.Add(c => c.Heading, "Stay in touch"));
+            Render<DxEditorialNewsletterSignup>(p => p.Add(c => c.Heading, "Stay in touch"));
 
         // One supplied, one defaulted: the supplied value must not suppress the other's fallback.
         Assert.Contains("Stay in touch", signup.Markup);

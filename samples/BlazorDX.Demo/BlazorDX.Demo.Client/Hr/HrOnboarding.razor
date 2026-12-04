@@ -1,29 +1,24 @@
 @page "/hr/onboarding"
-@layout HrLayout
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 @inject HrStore Store
 
-<PageTitle>PeopleHub — Onboarding</PageTitle>
+<PageMeta Title="PeopleHub onboarding board demo"
+          Description="New hires move across onboarding stages on a BlazorDX Kanban board, by drag and drop or with Ctrl and the arrow keys." />
 
-<div class="hr-page">
-    <div class="hr-head">
-        <div>
-            <h1>Onboarding</h1>
-            <p>New hires move across stages on a BlazorDX Kanban board — drag a card or use
-               Ctrl+←/→. Status: <strong>@status</strong>.</p>
-        </div>
-    </div>
+<HrNav />
+<h1>Onboarding</h1>
+<p class="dx-demo-meta">New hires move across stages on a BlazorDX Kanban board. Drag a card, or focus it and
+   press Ctrl+←/→. Status: <strong>@status</strong>.</p>
 
-    @if (columns.Sum(c => c.Cards.Count) == 0)
-    {
-        <p class="hr-empty">No one is currently onboarding.</p>
-    }
-    else
-    {
-        <DxKanban Columns="columns" OnChange="OnBoardChange" />
-    }
-</div>
+@if (columns.Sum(c => c.Cards.Count) == 0)
+{
+    <p class="dx-demo-meta">No one is currently onboarding.</p>
+}
+else
+{
+    <DxKanban Columns="columns" OnChange="OnBoardChange" />
+}
 
 @code {
     private static readonly OnboardingStage[] StageOrder =

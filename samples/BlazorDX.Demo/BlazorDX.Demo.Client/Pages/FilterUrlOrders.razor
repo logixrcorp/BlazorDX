@@ -1,0 +1,36 @@
+@page "/filter-url/orders"
+@rendermode InteractiveWebAssembly
+@using BlazorDX.Components
+@inject FilterState filters
+
+<PageMeta Title="Filtered orders drill-through demo"
+          Description="The drill-through page of the shareable filters demo. DxFilterUrl reads the filters from the link, and a grid lists the matching orders." />
+
+<h1>Filtered orders</h1>
+
+<p class="dx-demo-meta">
+    The drill-through page of Shareable filters: its <code>DxFilterUrl</code> reads the filters from
+    the link that opened it. The Region slicer below writes the same app-level <code>FilterState</code>
+    as that page's, so the two pages' slicers stay in sync.
+</p>
+
+<DxFilterScope State="filters">
+    <DxFilterUrl Fields="SaleRow.Keys.Keys" />
+    <DxFilterBar />
+    <p><a href="@DxFilterUrl.Link("/filter-url", filters)">Back to Shareable filters</a></p>
+
+    <div style="max-inline-size:20rem">
+        <DxSlicer Field="Region" Items="SaleRow.Regions" />
+    </div>
+
+    <h2 style="margin-top:32px">Orders</h2>
+    <p class="dx-demo-meta">Showing @Rows.Count of @SaleRow.Sample.Count orders.</p>
+    @* A new grid for each filter: DxDataGrid keeps its sort by row index. *@
+    <DxDataGrid @key="filters.ToQuery()" TRow="SaleRow" Items="Rows" Accessor="accessor" RowHeight="32" ViewportHeight="320" />
+</DxFilterScope>
+
+@code {
+    private readonly SaleRowGridAccessor accessor = new();
+
+    private IReadOnlyList<SaleRow> Rows => filters.Apply(SaleRow.Sample, SaleRow.Keys);
+}

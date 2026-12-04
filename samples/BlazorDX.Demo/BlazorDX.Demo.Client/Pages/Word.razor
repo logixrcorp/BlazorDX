@@ -2,58 +2,67 @@
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Documents
 
-<PageTitle>Word viewer</PageTitle>
+<PageMeta Title="Blazor Word document viewer demo"
+          Description="DxWordViewer renders a .docx file as semantic HTML headings, lists and tables. The file is parsed in C# with no third-party library." />
 
 <h1>BlazorDX Word Viewer</h1>
 
 <p class="dx-demo-meta">
-    A read-only, accessible word-processing document viewer. A <code>.docx</code> is
-    parsed by a hand-rolled, dependency-free <code>DocxReader</code> (the sibling of
-    the spreadsheet's <code>XlsxReader</code> — <code>System.IO.Compression</code> +
-    <code>XmlReader</code>, no third-party library, no reflection) into an immutable
-    <code>WordDocument</code> model. <code>DxWordViewer</code> then renders that model
-    <strong>directly to the render tree as real semantic elements</strong>:
-    <code>&lt;h1&gt;</code>–<code>&lt;h6&gt;</code>, <code>&lt;p&gt;</code>,
-    <code>&lt;strong&gt;</code>/<code>&lt;em&gt;</code>, <code>&lt;ul&gt;</code>/<code>&lt;ol&gt;</code>,
-    and <code>&lt;table&gt;</code> with <code>&lt;th scope&gt;</code>. There is no
-    <code>MarkupString</code>; every run of text is HTML-encoded, so output is both
-    XSS-safe and the most accessible form for assistive technology.
+    A read-only viewer for <code>.docx</code> files. <code>DocxReader</code>, the sibling of the
+    spreadsheet's <code>XlsxReader</code>, reads the file with <code>System.IO.Compression</code>
+    and <code>XmlReader</code> into an immutable <code>WordDocument</code> model, using no
+    third-party library and no reflection. <code>DxWordViewer</code> renders that model
+    <strong>straight to the render tree as semantic elements</strong>:
+    <code>&lt;h1&gt;</code> to <code>&lt;h6&gt;</code>, <code>&lt;p&gt;</code>,
+    <code>&lt;strong&gt;</code> and <code>&lt;em&gt;</code>, lists, links, images, and
+    <code>&lt;table&gt;</code> with <code>&lt;th scope&gt;</code>. There is no
+    <code>MarkupString</code>, and every run of text is HTML-encoded.
 </p>
 
 <p class="dx-demo-meta">
-    The result is a genuine heading outline (WCAG 1.3.1 / 2.4.6), lists exposed as
-    lists, and a reading order that matches the document (WCAG 1.3.2).
-    <strong>Deferred</strong> (later phases): images and drawings, footnotes,
-    hyperlink targets, nested list levels (flattened), and run color/size beyond
-    bold/italic.
+    Headings form an outline (WCAG 1.3.1 and 2.4.6), lists are exposed as lists, and the
+    reading order matches the document (WCAG 1.3.2). <strong>Not read yet</strong>: footnotes
+    and endnotes, comments, fields, and vertically merged table cells. Whether a list is numbered
+    or bulleted is guessed from its numbering id, because <code>word/numbering.xml</code> is not
+    read.
 </p>
 
 <DxWordViewer Document="document" Label="Quarterly cognitive-load report" />
 
+<h2>Usage</h2>
+<CodeBlock Code="@Usage" />
+
 @code {
+    private const string Usage = """
+        <DxWordViewer Document="document" Label="Quarterly report" />
+        <DxWordEditor @bind-Document="document" Sanitizer="sanitizer" />
+
+        @code { private WordDocument document = DocxReader.Read(bytes); }
+        """;
+
     private readonly WordDocument document = BuildSample();
 
     private static WordDocument BuildSample() =>
         new(
         [
-            new WordHeading(1, [new WordRun("Quarterly Report")]),
+            new WordHeading(2, [new WordRun("Quarterly Report")]),
             new WordParagraph(
             [
-                new WordRun("Prepared for the editorial review. This document is rendered "),
+                new WordRun("Prepared for the editorial review. The viewer renders this document "),
                 new WordRun("entirely", Italic: true),
-                new WordRun(" from a parsed semantic model — no raw HTML strings."),
+                new WordRun(" from a WordDocument model built in C#, with no raw HTML strings."),
             ]),
 
-            new WordHeading(2, [new WordRun("Highlights")]),
+            new WordHeading(3, [new WordRun("Highlights")]),
             new WordParagraph([new WordRun("The headline outcomes for the period were as follows.")]),
             new WordList(false,
             [
                 [new WordRun("Engagement held "), new WordRun("steady", Bold: true), new WordRun(" across all surfaces.")],
-                [new WordRun("Support volume fell by a fifth quarter over quarter.")],
-                [new WordRun("Two accessibility audits passed with zero serious findings.")],
+                [new WordRun("Support volume fell 20% quarter over quarter.")],
+                [new WordRun("The onboarding guide was rewritten for new customers.")],
             ]),
 
-            new WordHeading(2, [new WordRun("Next steps")]),
+            new WordHeading(3, [new WordRun("Next steps")]),
             new WordParagraph([new WordRun("The team agreed on the following ordered plan.")]),
             new WordList(true,
             [
@@ -62,7 +71,7 @@
                 [new WordRun("Run a full screen-reader pass before release.")],
             ]),
 
-            new WordHeading(2, [new WordRun("Team roster")]),
+            new WordHeading(3, [new WordRun("Team roster")]),
             new WordTable(
             [
                 new WordTableRow(

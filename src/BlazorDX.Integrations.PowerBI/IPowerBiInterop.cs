@@ -23,7 +23,9 @@ public interface IPowerBiInterop
     /// Embeds the report described by <paramref name="configJson"/> into the DOM
     /// element with id <paramref name="elementId"/>. The wrapper lazy-loads the real
     /// Power BI SDK from a CDN if a <c>window.powerbi</c> service is not already
-    /// present, then calls <c>powerbi.embed(...)</c>.
+    /// present, then calls <c>powerbi.embed(...)</c>. Completes when the report has
+    /// rendered, and faults if the report raises an error first, so the caller knows
+    /// when to clear its loading state.
     /// </summary>
     /// <param name="elementId">The id of the container the Power BI iframe renders into.</param>
     /// <param name="configJson">

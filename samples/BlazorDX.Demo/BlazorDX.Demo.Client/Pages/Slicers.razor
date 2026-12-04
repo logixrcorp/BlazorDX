@@ -1,0 +1,93 @@
+@page "/slicers"
+@rendermode InteractiveWebAssembly
+@using System.Globalization
+@using BlazorDX.Components
+
+<PageMeta Title="Blazor slicers demo"
+          Description="4 DxSlicers (a searchable list, a dropdown, a date range and an amount range) filter a bar chart and a grid through one shared FilterState." />
+
+<h1>BlazorDX slicers</h1>
+
+<p class="dx-demo-meta">
+    Four <code>DxSlicer</code>s, a bar chart and a grid share one <code>FilterState</code> through a
+    <code>DxFilterScope</code>. Tick regions in the list (search it, Select all, Clear), pick products
+    in the dropdown, or set an order-date or amount range: the chart and the grid narrow to the orders
+    that match every slicer. Selecting a bar writes the same Region field, so the list ticks with it,
+    and removing a filter bar chip clears its slicer.
+</p>
+
+<DxFilterScope State="filters">
+    <DxFilterBar />
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(15rem, 1fr)); gap:16px; align-items:start">
+        <DxSlicer Field="Region" Items="Regions" />
+        <DxSlicer Field="Product" Items="Products" Mode="SlicerMode.Dropdown" />
+        <DxSlicer Field="Date" Label="Order date" Items="dates" Mode="SlicerMode.DateRange" />
+        <DxSlicer Field="Amount" Items="amounts" Mode="SlicerMode.NumberRange" />
+    </div>
+
+    <h2 style="margin-top:32px">Revenue by region</h2>
+    <div style="max-inline-size:420px">
+        <DxBarChart Points="RegionBars" Width="420" Height="240"
+                    OnPointSelected='e => filters.Toggle("Region", e)' />
+    </div>
+
+    <h2 style="margin-top:32px">Orders</h2>
+    <p class="dx-demo-meta">Showing @Rows.Count of @orders.Count orders.</p>
+    <DxDataGrid @key="gridKey" TRow="SaleRow" Items="Rows" Accessor="accessor" RowHeight="32" ViewportHeight="320" />
+</DxFilterScope>
+
+@code {
+    private static readonly string[] Regions = ["North", "South", "East", "West"];
+    private static readonly string[] Products = ["Widgets", "Gadgets", "Gizmos", "Sprockets"];
+
+    private static readonly Dictionary<string, Func<SaleRow, string>> keys = new()
+    {
+        ["Region"] = o => o.Region,
+        ["Product"] = o => o.Product,
+        ["Date"] = o => o.Date.ToString("O", CultureInfo.InvariantCulture),
+        ["Amount"] = o => o.Amount.ToString(CultureInfo.InvariantCulture),
+    };
+
+    // 48 made-up orders, the same on every load, one every four days from January 2026.
+    private readonly List<SaleRow> orders = [.. Enumerable.Range(0, 48).Select(i => new SaleRow
+    {
+        Order = $"SO-{1001 + i}",
+        Date = new DateOnly(2026, 1, 2).AddDays(i * 4),
+        Region = Regions[i % 4],
+        Product = Products[((i * 3) + (i / 4)) % 4],
+        Amount = 100 + (i * 53 % 17 * 25) + (i % 4 * 60),
+    })];
+
+    private readonly SaleRowGridAccessor accessor = new();
+    private readonly FilterState filters = new();
+    private string[] dates = [];
+    private string[] amounts = [];
+    private int gridKey;
+
+    protected override void OnInitialized()
+    {
+        dates = [.. orders.Select(keys["Date"])];
+        amounts = [.. orders.Select(o => o.Amount).Distinct().Order().Select(a => a.ToString(CultureInfo.InvariantCulture))];
+
+        // DxDataGrid keeps its sort by row index, so it starts over when the filter changes its rows.
+        filters.Changed += () => gridKey++;
+    }
+
+    private IReadOnlyList<SaleRow> Rows => filters.Apply(orders, keys);
+
+    // Every region stays, summed over the orders the other slicers allow; the regions not selected
+    // turn grey (the Region slicer and the filter bar say which in words).
+    private IReadOnlyList<ChartPoint> RegionBars
+    {
+        get
+        {
+            IReadOnlyList<SaleRow> rows = filters.Apply(orders, keys, except: "Region");
+            IReadOnlySet<string> selected = filters.Values("Region");
+            return [.. Regions.Select(r => new ChartPoint(
+                Category: r,
+                Y: rows.Where(o => o.Region == r).Sum(o => o.Amount),
+                Color: selected.Count == 0 || selected.Contains(r) ? null : "var(--dx-text-muted)"))];
+        }
+    }
+}

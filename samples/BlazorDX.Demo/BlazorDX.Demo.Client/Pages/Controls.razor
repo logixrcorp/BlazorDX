@@ -3,13 +3,15 @@
 @using BlazorDX.Components
 @using BlazorDX.Primitives.Overlays
 
-<PageTitle>Form Controls</PageTitle>
+<PageMeta Title="Blazor form controls demo"
+          Description="Checkbox, switch, radio group, text, password, numeric, colour picker, masked text, range slider and file upload controls from BlazorDX." />
 
 <h1>BlazorDX Form Controls</h1>
 
 <p class="dx-demo-meta">
-    Checkbox, switch, and radio group — basic inputs built on native semantics
-    where it helps and the roving-tabindex primitive where it counts.
+    The checkbox and switch wrap a native checkbox input (the switch adds
+    <code>role="switch"</code>). The radio group uses the roving-tabindex primitive, so
+    the arrow keys move and select.
     Notify: <strong>@notify</strong>, dark: <strong>@dark</strong>, plan: <strong>@plan</strong>.
 </p>
 

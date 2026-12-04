@@ -40,7 +40,7 @@ public sealed class HtmlSanitizer
         // This is the one audited boundary where MarkupString is created from
         // non-constant data; the sanitization policy above is responsible for safety.
 #pragma warning disable DX1001 // Sanctioned MarkupString boundary.
-        return new MarkupString(safe);
+        return new MarkupString(safe); // nosemgrep: cs-xss-sink -- the sanitizer's own output, as DX1001's above
 #pragma warning restore DX1001
     }
 }

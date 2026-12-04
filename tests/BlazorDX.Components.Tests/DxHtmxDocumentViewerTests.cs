@@ -15,14 +15,14 @@ namespace BlazorDX.Components.Tests;
 /// structure axe cannot fully cover: <c>th[scope]</c> + <c>td</c> grids, real heading
 /// tags out of OOXML, and a PDF <c>&lt;embed title&gt;</c> with a download link.
 /// </summary>
-public sealed class DxHtmxDocumentViewerTests : TestContext
+public sealed class DxHtmxDocumentViewerTests : AsyncBunitContext
 {
     // ---- Excel ----------------------------------------------------------
 
     [Fact]
     public void Excel_renders_a_grid_with_th_scope_col_and_td_cells()
     {
-        IRenderedComponent<DxHtmxDocumentViewer> viewer = RenderComponent<DxHtmxDocumentViewer>(p => p
+        IRenderedComponent<DxHtmxDocumentViewer> viewer = Render<DxHtmxDocumentViewer>(p => p
             .Add(v => v.Kind, HtmxDocumentKind.Excel)
             .Add(v => v.Bytes, Xlsx(("Sheet1", [["Name", "Role"], ["Ada", "Analyst"]]))));
 
@@ -37,12 +37,30 @@ public sealed class DxHtmxDocumentViewerTests : TestContext
         IElement row = table.QuerySelector("tbody tr")!;
         Assert.Equal("row", row.QuerySelector("th")!.GetAttribute("scope"));
         Assert.Equal(["Ada", "Analyst"], row.QuerySelectorAll("td").Select(c => c.TextContent).ToArray());
+
+        // DX-37: the header row had no cell over the row labels, so each heading sat one column early.
+        Assert.Equal(row.Children.Length, table.QuerySelector("thead tr")!.Children.Length);
+        Assert.Equal("3", table.GetAttribute("aria-colcount"));
+    }
+
+    [Fact]
+    public void Excel_shows_a_formula_cells_saved_value_not_its_formula()
+    {
+        // XlsxWorkbookWriter saves each formula with its computed value, as Excel does.
+        byte[] bytes = BlazorDX.Documents.XlsxWorkbookWriter.Write(new BlazorDX.Documents.Workbook(
+            [new BlazorDX.Documents.Worksheet("Sheet1", [["Qty", "Total"], ["2", "=A2*3"]], 2)]));
+
+        IRenderedComponent<DxHtmxDocumentViewer> viewer = Render<DxHtmxDocumentViewer>(p => p
+            .Add(v => v.Kind, HtmxDocumentKind.Excel)
+            .Add(v => v.Bytes, bytes));
+
+        Assert.Equal(["2", "6"], viewer.FindAll("tbody td").Select(c => c.TextContent).ToArray());
     }
 
     [Fact]
     public void Excel_sheet_tabs_are_real_anchors_with_both_href_and_hx_get()
     {
-        IRenderedComponent<DxHtmxDocumentViewer> viewer = RenderComponent<DxHtmxDocumentViewer>(p => p
+        IRenderedComponent<DxHtmxDocumentViewer> viewer = Render<DxHtmxDocumentViewer>(p => p
             .Add(v => v.Kind, HtmxDocumentKind.Excel)
             .Add(v => v.Endpoint, "/htmx/doc?kind=excel")
             .Add(v => v.Bytes, Xlsx(
@@ -73,7 +91,7 @@ public sealed class DxHtmxDocumentViewerTests : TestContext
     [Fact]
     public void Excel_honours_the_active_sheet_index()
     {
-        IRenderedComponent<DxHtmxDocumentViewer> viewer = RenderComponent<DxHtmxDocumentViewer>(p => p
+        IRenderedComponent<DxHtmxDocumentViewer> viewer = Render<DxHtmxDocumentViewer>(p => p
             .Add(v => v.Kind, HtmxDocumentKind.Excel)
             .Add(v => v.SheetIndex, 1)
             .Add(v => v.Bytes, Xlsx(
@@ -96,7 +114,7 @@ public sealed class DxHtmxDocumentViewerTests : TestContext
             rows.Add([i.ToString()]);
         }
 
-        IRenderedComponent<DxHtmxDocumentViewer> viewer = RenderComponent<DxHtmxDocumentViewer>(p => p
+        IRenderedComponent<DxHtmxDocumentViewer> viewer = Render<DxHtmxDocumentViewer>(p => p
             .Add(v => v.Kind, HtmxDocumentKind.Excel)
             .Add(v => v.Endpoint, "/htmx/doc?kind=excel")
             .Add(v => v.PageSize, 4)
@@ -116,7 +134,7 @@ public sealed class DxHtmxDocumentViewerTests : TestContext
     [Fact]
     public void Word_renders_semantic_headings_emphasis_lists_and_table()
     {
-        IRenderedComponent<DxHtmxDocumentViewer> viewer = RenderComponent<DxHtmxDocumentViewer>(p => p
+        IRenderedComponent<DxHtmxDocumentViewer> viewer = Render<DxHtmxDocumentViewer>(p => p
             .Add(v => v.Kind, HtmxDocumentKind.Word)
             .Add(v => v.Bytes, Docx()));
 
@@ -137,7 +155,7 @@ public sealed class DxHtmxDocumentViewerTests : TestContext
     [Fact]
     public void Word_region_is_a_focusable_labelled_document()
     {
-        IRenderedComponent<DxHtmxDocumentViewer> viewer = RenderComponent<DxHtmxDocumentViewer>(p => p
+        IRenderedComponent<DxHtmxDocumentViewer> viewer = Render<DxHtmxDocumentViewer>(p => p
             .Add(v => v.Kind, HtmxDocumentKind.Word)
             .Add(v => v.Name, "Report")
             .Add(v => v.Bytes, Docx()));
@@ -151,7 +169,7 @@ public sealed class DxHtmxDocumentViewerTests : TestContext
     [Fact]
     public void Word_text_is_html_encoded_not_raw_markup()
     {
-        IRenderedComponent<DxHtmxDocumentViewer> viewer = RenderComponent<DxHtmxDocumentViewer>(p => p
+        IRenderedComponent<DxHtmxDocumentViewer> viewer = Render<DxHtmxDocumentViewer>(p => p
             .Add(v => v.Kind, HtmxDocumentKind.Word)
             .Add(v => v.Bytes, DocxParagraph("<script>alert(1)</script>")));
 
@@ -164,7 +182,7 @@ public sealed class DxHtmxDocumentViewerTests : TestContext
     [Fact]
     public void Pdf_renders_an_embed_with_a_title_and_a_download_link()
     {
-        IRenderedComponent<DxHtmxDocumentViewer> viewer = RenderComponent<DxHtmxDocumentViewer>(p => p
+        IRenderedComponent<DxHtmxDocumentViewer> viewer = Render<DxHtmxDocumentViewer>(p => p
             .Add(v => v.Kind, HtmxDocumentKind.Pdf)
             .Add(v => v.Name, "report.pdf")
             .Add(v => v.Source, "/files/report.pdf"));
@@ -177,12 +195,14 @@ public sealed class DxHtmxDocumentViewerTests : TestContext
         IElement download = viewer.Find("a.dx-htmxdoc-download");
         Assert.Equal("/files/report.pdf", download.GetAttribute("href"));
         Assert.Equal("report.pdf", download.GetAttribute("download"));
+        // DX-33: a plain statement, not a question the link answers.
+        Assert.Equal("Some browsers cannot show a PDF inline. Download report.pdf.", viewer.Find(".dx-htmxdoc-pdf-fallback").TextContent);
     }
 
     [Fact]
     public void Pdf_rejects_an_unsafe_source()
     {
-        IRenderedComponent<DxHtmxDocumentViewer> viewer = RenderComponent<DxHtmxDocumentViewer>(p => p
+        IRenderedComponent<DxHtmxDocumentViewer> viewer = Render<DxHtmxDocumentViewer>(p => p
             .Add(v => v.Kind, HtmxDocumentKind.Pdf)
             .Add(v => v.Source, "javascript:alert(1)"));
 
@@ -212,7 +232,7 @@ public sealed class DxHtmxDocumentViewerTests : TestContext
         // Endpoint becomes the href / hx-get on every tab and pager link; a dangerous
         // scheme there is a script-injection vector, so it must be rejected at set-time.
         ArgumentException ex = Assert.Throws<ArgumentException>(() =>
-            RenderComponent<DxHtmxDocumentViewer>(p => p
+            Render<DxHtmxDocumentViewer>(p => p
                 .Add(v => v.Kind, HtmxDocumentKind.Excel)
                 .Add(v => v.Endpoint, hostile)
                 .Add(v => v.Bytes, Xlsx(
@@ -232,7 +252,7 @@ public sealed class DxHtmxDocumentViewerTests : TestContext
         // The demo's own relative value, a bare relative path, an http URL, and the
         // empty fall-back-to-current-path all pass — links stay same-origin where given.
         Exception? ex = Record.Exception(() =>
-            RenderComponent<DxHtmxDocumentViewer>(p => p
+            Render<DxHtmxDocumentViewer>(p => p
                 .Add(v => v.Kind, HtmxDocumentKind.Excel)
                 .Add(v => v.Endpoint, ok)
                 .Add(v => v.Bytes, Xlsx(
@@ -245,7 +265,7 @@ public sealed class DxHtmxDocumentViewerTests : TestContext
     [Fact]
     public void Tab_and_form_links_stay_same_origin_for_a_relative_endpoint()
     {
-        IRenderedComponent<DxHtmxDocumentViewer> viewer = RenderComponent<DxHtmxDocumentViewer>(p => p
+        IRenderedComponent<DxHtmxDocumentViewer> viewer = Render<DxHtmxDocumentViewer>(p => p
             .Add(v => v.Kind, HtmxDocumentKind.Excel)
             .Add(v => v.Endpoint, "/htmx/doc?kind=excel")
             .Add(v => v.Bytes, Xlsx(

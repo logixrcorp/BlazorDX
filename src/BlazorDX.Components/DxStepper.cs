@@ -10,7 +10,7 @@ public sealed record StepItem(string Title, RenderFragment Content);
 /// A horizontal stepper / wizard: numbered step indicators (completed / current /
 /// upcoming), the current step's content, and Back / Next navigation. Steps can
 /// also be clicked. The current index is two-way bindable. Styling is CSS-variable
-/// driven (see dx-layout.css).
+/// driven (see dx-layout.css; the buttons are .dx-btn, dx-display.css).
 /// </summary>
 public sealed class DxStepper : ComponentBase
 {
@@ -106,7 +106,7 @@ public sealed class DxStepper : ComponentBase
 
         builder.OpenElement(22, "button");
         builder.AddAttribute(23, "type", "button");
-        builder.AddAttribute(24, "class", "dx-demo-button dx-stepper-back");
+        builder.AddAttribute(24, "class", "dx-btn dx-btn-secondary dx-stepper-back");
         builder.AddAttribute(25, "disabled", IsFirst);
         if (!IsFirst)
         {
@@ -118,7 +118,7 @@ public sealed class DxStepper : ComponentBase
 
         builder.OpenElement(28, "button");
         builder.AddAttribute(29, "type", "button");
-        builder.AddAttribute(30, "class", "dx-demo-button dx-stepper-next");
+        builder.AddAttribute(30, "class", "dx-btn dx-btn-primary dx-stepper-next");
         builder.AddAttribute(31, "disabled", IsLast);
         if (!IsLast)
         {

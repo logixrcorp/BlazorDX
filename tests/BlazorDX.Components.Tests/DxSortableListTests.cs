@@ -6,14 +6,14 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + drag/keyboard reordering for the styled sortable list.</summary>
-public sealed class DxSortableListTests : TestContext
+public sealed class DxSortableListTests : AsyncBunitContext
 {
     private static IReadOnlyList<string> Tasks() => ["A", "B", "C"];
 
     [Fact]
     public void Renders_draggable_items()
     {
-        IRenderedComponent<DxSortableList> list = RenderComponent<DxSortableList>(parameters => parameters
+        IRenderedComponent<DxSortableList> list = Render<DxSortableList>(parameters => parameters
             .Add(s => s.Items, Tasks()));
 
         var items = list.FindAll("[role=listitem]");
@@ -25,7 +25,7 @@ public sealed class DxSortableListTests : TestContext
     public void Dragging_an_item_onto_another_reorders()
     {
         IReadOnlyList<string> bound = Tasks();
-        IRenderedComponent<DxSortableList> list = RenderComponent<DxSortableList>(parameters => parameters
+        IRenderedComponent<DxSortableList> list = Render<DxSortableList>(parameters => parameters
             .Add(s => s.Items, bound)
             .Add(s => s.ItemsChanged, items => bound = items));
 
@@ -44,7 +44,7 @@ public sealed class DxSortableListTests : TestContext
         // bug used a plain AddAttribute("ondragover:preventDefault", true) — a literal,
         // unprefixed HTML attribute that is a silent no-op and breaks HTML5 drop in the
         // browser (the "denied" cursor).
-        IRenderedComponent<DxSortableList> list = RenderComponent<DxSortableList>(parameters => parameters
+        IRenderedComponent<DxSortableList> list = Render<DxSortableList>(parameters => parameters
             .Add(s => s.Items, Tasks()));
 
         Assert.Contains("blazor:ondragover:preventDefault", list.Markup);
@@ -55,7 +55,7 @@ public sealed class DxSortableListTests : TestContext
     {
         // WCAG 2.5.7: a no-drag, single-pointer alternative to the drag gesture.
         IReadOnlyList<string> bound = Tasks();
-        IRenderedComponent<DxSortableList> list = RenderComponent<DxSortableList>(parameters => parameters
+        IRenderedComponent<DxSortableList> list = Render<DxSortableList>(parameters => parameters
             .Add(s => s.Items, bound)
             .Add(s => s.ItemsChanged, items => bound = items));
 
@@ -67,7 +67,7 @@ public sealed class DxSortableListTests : TestContext
     [Fact]
     public void Move_buttons_are_disabled_at_the_list_ends()
     {
-        IRenderedComponent<DxSortableList> list = RenderComponent<DxSortableList>(parameters => parameters
+        IRenderedComponent<DxSortableList> list = Render<DxSortableList>(parameters => parameters
             .Add(s => s.Items, Tasks()));
 
         Assert.True(list.Find(".dx-sortable-move[aria-label='Move A up']").HasAttribute("disabled"));
@@ -78,7 +78,7 @@ public sealed class DxSortableListTests : TestContext
     public void Alt_arrow_down_moves_the_focused_item_down()
     {
         IReadOnlyList<string> bound = Tasks();
-        IRenderedComponent<DxSortableList> list = RenderComponent<DxSortableList>(parameters => parameters
+        IRenderedComponent<DxSortableList> list = Render<DxSortableList>(parameters => parameters
             .Add(s => s.Items, bound)
             .Add(s => s.ItemsChanged, items => bound = items));
 

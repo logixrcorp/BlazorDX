@@ -71,9 +71,10 @@ public sealed partial class DxSpreadsheetViewer : SpreadsheetViewerPrimitive
         builder.AddAttribute(3, "class", "dx-sheet-tabs");
         builder.AddAttribute(4, "role", "tablist");
         builder.AddAttribute(5, "aria-label", S["Worksheets", "Worksheets"]);
+        // No @onkeydown:preventDefault: it cancelled Tab too, so focus could not leave the sheet
+        // tabs (WCAG 2.1.2). Each tab carries data-dx-nav-keys instead (below).
         builder.AddAttribute(6, "onkeydown",
             EventCallback.Factory.Create<KeyboardEventArgs>(this, OnTabStripKeyDownAsync));
-        builder.AddEventPreventDefaultAttribute(7, "onkeydown", true);
 
         for (int i = 0; i < Sheets.Count; i++)
         {
@@ -91,6 +92,10 @@ public sealed partial class DxSpreadsheetViewer : SpreadsheetViewerPrimitive
             builder.AddAttribute(14, "aria-controls", PanelId(i));
             builder.AddAttribute(15, "tabindex", selected ? "0" : "-1");
             builder.AddAttribute(16, "onclick", EventCallback.Factory.Create(this, () => OnTabClickAsync(captured)));
+            // The keydown target is the tab, so the marker goes here: BlazorDX.Components' JS
+            // initializer then cancels only the arrows, Home, End, PageUp, PageDown, Enter and Space
+            // (automatic activation, so Enter and Space would only re-select the focused tab).
+            builder.AddAttribute(161, "data-dx-nav-keys", string.Empty);
             builder.AddElementReferenceCapture(17, element => CaptureTab(captured, element));
             builder.AddContent(18, sheet.Name);
             builder.CloseElement();

@@ -151,7 +151,9 @@ public class SelectPrimitive<TValue> : ComponentBase, IAsyncDisposable
             case "Home": Roving.MoveFirst(); await FocusActiveAsync(); break;
             case "End": Roving.MoveLast(); await FocusActiveAsync(); break;
             case "Enter" or " ": await SelectAsync(Roving.ActiveIndex); break;
-            case "Escape" or "Tab": Close(); break;
+            case "Escape": Close(); break;
+            // The select-only combobox pattern: Tab chooses the focused option, then focus moves on.
+            case "Tab": await SelectAsync(Roving.ActiveIndex); Close(); break;
         }
     }
 

@@ -12,7 +12,7 @@ namespace BlazorDX.Components.Tests;
 /// the browser focus-trap/dismiss behaviors; these tests cover the render contract
 /// (mount when open, ARIA, nothing when closed).
 /// </summary>
-public sealed class DxDialogTests : TestContext
+public sealed class DxDialogTests : AsyncBunitContext
 {
     public DxDialogTests()
     {
@@ -22,7 +22,7 @@ public sealed class DxDialogTests : TestContext
     [Fact]
     public void Renders_panel_with_dialog_semantics_when_open()
     {
-        IRenderedComponent<DxDialog> dialog = RenderComponent<DxDialog>(parameters => parameters
+        IRenderedComponent<DxDialog> dialog = Render<DxDialog>(parameters => parameters
             .Add(d => d.Open, true)
             .Add(d => d.AriaLabel, "Example")
             .Add(d => d.ChildContent, (RenderFragment)(builder => builder.AddContent(0, "Body text"))));
@@ -37,7 +37,7 @@ public sealed class DxDialogTests : TestContext
     [Fact]
     public void Renders_nothing_when_closed()
     {
-        IRenderedComponent<DxDialog> dialog = RenderComponent<DxDialog>(parameters => parameters
+        IRenderedComponent<DxDialog> dialog = Render<DxDialog>(parameters => parameters
             .Add(d => d.Open, false)
             .Add(d => d.ChildContent, (RenderFragment)(builder => builder.AddContent(0, "Hidden"))));
 

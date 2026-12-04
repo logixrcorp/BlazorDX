@@ -24,7 +24,7 @@ namespace BlazorDX.Components.Tests;
 /// parameter.
 /// </para>
 /// </remarks>
-public sealed class GermanRenderingTests : TestContext
+public sealed class GermanRenderingTests : AsyncBunitContext
 {
     public GermanRenderingTests()
     {
@@ -37,7 +37,7 @@ public sealed class GermanRenderingTests : TestContext
     {
         using CultureScope _ = CultureScope.For("de-DE");
 
-        IRenderedComponent<DxSpinner> spinner = RenderComponent<DxSpinner>();
+        IRenderedComponent<DxSpinner> spinner = Render<DxSpinner>();
 
         Assert.Equal("Wird geladen", spinner.Find("[aria-label]").GetAttribute("aria-label"));
     }
@@ -48,7 +48,7 @@ public sealed class GermanRenderingTests : TestContext
         // DxChartResources is reached through a marker type rather than the component's own name.
         using CultureScope _ = CultureScope.For("de-DE");
 
-        IRenderedComponent<DxSparkline> spark = RenderComponent<DxSparkline>(p => p
+        IRenderedComponent<DxSparkline> spark = Render<DxSparkline>(p => p
             .Add(c => c.Points, [new ChartPoint(X: 1, Y: 1), new ChartPoint(X: 2, Y: 2)]));
 
         Assert.Contains("Sparkline mit 2 Punkten", spark.Markup);
@@ -60,7 +60,7 @@ public sealed class GermanRenderingTests : TestContext
         // Drop the {0} and "Kreisdiagramm mit Segmenten" is still fluent German that says nothing.
         using CultureScope _ = CultureScope.For("de-DE");
 
-        IRenderedComponent<DxPieChart> pie = RenderComponent<DxPieChart>(p => p
+        IRenderedComponent<DxPieChart> pie = Render<DxPieChart>(p => p
             .Add(c => c.Points, [
                 new ChartPoint(X: 1, Y: 1, Category: "A"),
                 new ChartPoint(X: 2, Y: 2, Category: "B"),
@@ -75,7 +75,7 @@ public sealed class GermanRenderingTests : TestContext
     {
         using CultureScope _ = CultureScope.For("de-DE");
 
-        IRenderedComponent<DxSkipLink> link = RenderComponent<DxSkipLink>();
+        IRenderedComponent<DxSkipLink> link = Render<DxSkipLink>();
 
         Assert.Contains("Zum Hauptinhalt springen", link.Markup);
     }
@@ -87,7 +87,7 @@ public sealed class GermanRenderingTests : TestContext
         // "Kontrolle". The spoken form differs from the key cap on purpose, so both are asserted.
         using CultureScope _ = CultureScope.For("de-DE");
 
-        IRenderedComponent<DxKbd> kbd = RenderComponent<DxKbd>(p => p.Add(c => c.Combo, "Ctrl+Shift"));
+        IRenderedComponent<DxKbd> kbd = Render<DxKbd>(p => p.Add(c => c.Combo, "Ctrl+Shift"));
 
         Assert.Equal("Strg", kbd.FindAll("kbd.dx-kbd")[0].TextContent);
         Assert.Equal("Umschalt", kbd.FindAll("kbd.dx-kbd")[1].TextContent);

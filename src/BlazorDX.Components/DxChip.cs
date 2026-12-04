@@ -21,6 +21,9 @@ public sealed class DxChip : ComponentBase
     /// <summary>When true, shows a remove button that raises <see cref="OnDismiss"/>.</summary>
     [Parameter] public bool Dismissible { get; set; }
 
+    /// <summary>Accessible name of the remove button, e.g. "Remove Berlin"; falls back to a localized "Remove".</summary>
+    [Parameter] public string? DismissLabel { get; set; }
+
     /// <summary>Raised when the remove button is clicked.</summary>
     [Parameter] public EventCallback OnDismiss { get; set; }
 
@@ -48,7 +51,7 @@ public sealed class DxChip : ComponentBase
             builder.OpenElement(5, "button");
             builder.AddAttribute(6, "type", "button");
             builder.AddAttribute(7, "class", "dx-chip-remove");
-            builder.AddAttribute(8, "aria-label", S["Remove", "Remove"]);
+            builder.AddAttribute(8, "aria-label", DismissLabel ?? S["Remove", "Remove"]);
             builder.AddAttribute(9, "onclick", EventCallback.Factory.Create(this, () => OnDismiss.InvokeAsync()));
             builder.AddContent(10, "×");
             builder.CloseElement();

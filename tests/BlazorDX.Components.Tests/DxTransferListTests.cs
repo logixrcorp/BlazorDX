@@ -7,7 +7,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + move behavior for the composed transfer list.</summary>
-public sealed class DxTransferListTests : TestContext
+public sealed class DxTransferListTests : AsyncBunitContext
 {
     private static readonly IReadOnlyList<string> Items = ["a", "b", "c"];
 
@@ -21,7 +21,7 @@ public sealed class DxTransferListTests : TestContext
     [Fact]
     public void Partitions_items_into_available_and_selected()
     {
-        IRenderedComponent<DxTransferList> transfer = RenderComponent<DxTransferList>(parameters => parameters
+        IRenderedComponent<DxTransferList> transfer = Render<DxTransferList>(parameters => parameters
             .Add(t => t.Items, Items)
             .Add(t => t.Value, new[] { "b" }));
 
@@ -38,7 +38,7 @@ public sealed class DxTransferListTests : TestContext
     public void Move_all_right_puts_every_item_in_selected()
     {
         IReadOnlyCollection<string> bound = [];
-        IRenderedComponent<DxTransferList> transfer = RenderComponent<DxTransferList>(parameters => parameters
+        IRenderedComponent<DxTransferList> transfer = Render<DxTransferList>(parameters => parameters
             .Add(t => t.Items, Items)
             .Add(t => t.Value, bound)
             .Add(t => t.ValueChanged, value => bound = value));
@@ -52,7 +52,7 @@ public sealed class DxTransferListTests : TestContext
     public void Selecting_a_source_item_then_moving_right_transfers_it()
     {
         IReadOnlyCollection<string> bound = [];
-        IRenderedComponent<DxTransferList> transfer = RenderComponent<DxTransferList>(parameters => parameters
+        IRenderedComponent<DxTransferList> transfer = Render<DxTransferList>(parameters => parameters
             .Add(t => t.Items, Items)
             .Add(t => t.Value, bound)
             .Add(t => t.ValueChanged, value => bound = value));
@@ -70,7 +70,7 @@ public sealed class DxTransferListTests : TestContext
     public void Remove_all_empties_the_selected_list()
     {
         IReadOnlyCollection<string> bound = ["a", "b"];
-        IRenderedComponent<DxTransferList> transfer = RenderComponent<DxTransferList>(parameters => parameters
+        IRenderedComponent<DxTransferList> transfer = Render<DxTransferList>(parameters => parameters
             .Add(t => t.Items, Items)
             .Add(t => t.Value, bound)
             .Add(t => t.ValueChanged, value => bound = value));

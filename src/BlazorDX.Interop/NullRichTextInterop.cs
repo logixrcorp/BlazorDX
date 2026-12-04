@@ -35,4 +35,9 @@ public sealed class NullRichTextInterop : IRichTextInterop
     public ValueTask FocusAsync(string elementId) => ValueTask.CompletedTask;
 
     public ValueTask SubscribeShortcutsAsync(string elementId, Action<string> onShortcut) => ValueTask.CompletedTask;
+
+    public ValueTask<string> GetFormatStateAsync() => ValueTask.FromResult(string.Empty);
+
+    public ValueTask SubscribeSelectionAsync(string elementId, Action<string> onSelectionChange) =>
+        ValueTask.CompletedTask;
 }

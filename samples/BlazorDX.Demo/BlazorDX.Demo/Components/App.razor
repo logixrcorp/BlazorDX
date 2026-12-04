@@ -8,20 +8,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
 
-    @* SEO / social / structured data. PageTitle per page sets the <title>; these are
-       site-wide defaults. Canonical and og:url reflect the current request URL. *@
-    <meta name="description" content="A secure-by-default, headless, AOT-safe Blazor component system for .NET 10 — 100+ MIT-licensed components incl. Excel/Word/PDF viewers, SSRS & Power BI, zero runtime reflection. Beta preview." />
+    @* Tags every page shares. Each page's title, description and share text come from its
+       PageMeta. The canonical is the fixed host plus the lowercased path, whatever host,
+       scheme, case, query or trailing slash served the request. *@
     <link rel="canonical" href="@CanonicalUrl" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="BlazorDX" />
-    <meta property="og:title" content="BlazorDX — headless, AOT-safe Blazor components" />
-    <meta property="og:description" content="Secure-by-default, headless, AOT-safe Blazor components for .NET 10. MIT-licensed, zero runtime reflection. Beta preview." />
     <meta property="og:url" content="@CanonicalUrl" />
-    <meta property="og:image" content="https://blazordx.com/og-image.svg" />
+    <meta property="og:image" content="https://blazordx.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="BlazorDX, headless Blazor components for .NET 10" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="BlazorDX — headless, AOT-safe Blazor components" />
-    <meta name="twitter:description" content="Secure-by-default, headless, AOT-safe Blazor components for .NET 10. MIT-licensed, zero runtime reflection. Beta preview." />
-    <meta name="twitter:image" content="https://blazordx.com/og-image.svg" />
+    <meta name="twitter:image" content="https://blazordx.com/og-image.png" />
     <script type="application/ld+json">
     {
       "@@context": "https://schema.org",
@@ -30,13 +32,14 @@
           "@@type": "Organization",
           "@@id": "https://blazordx.com/#org",
           "name": "Logixr Corp",
-          "url": "https://blazordx.com",
+          "url": "https://logixr.com/",
+          "logo": "https://logixr.com/favicon.svg",
           "sameAs": ["https://github.com/logixrcorp/BlazorDX"]
         },
         {
           "@@type": "WebSite",
           "@@id": "https://blazordx.com/#website",
-          "url": "https://blazordx.com",
+          "url": "https://blazordx.com/",
           "name": "BlazorDX",
           "publisher": { "@@id": "https://blazordx.com/#org" }
         },
@@ -45,25 +48,26 @@
           "name": "BlazorDX",
           "applicationCategory": "DeveloperApplication",
           "operatingSystem": "Cross-platform (.NET 10)",
-          "softwareVersion": "0.3.0",
+          "softwareVersion": "@SoftwareVersion",
           "datePublished": "2026-06-22",
-          "dateModified": "2026-06-26",
           "license": "https://opensource.org/licenses/MIT",
           "offers": { "@@type": "Offer", "price": "0", "priceCurrency": "USD" },
           "author": { "@@id": "https://blazordx.com/#org" },
           "publisher": { "@@id": "https://blazordx.com/#org" },
-          "description": "A secure-by-default, headless, AOT-safe Blazor component system for .NET 10."
+          "description": "A headless Blazor component library for .NET 10."
         }
       ]
     }
     </script>
-    <ResourcePreloader />
-    @* Editorial system's own display/body serif pairing (Fraunces + Source Serif 4) — scoped
-       to .dx-editorial via dx-editorial.css; nothing else in the app references these families,
-       so this has no effect outside Insights content. *@
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,300..700;1,8..60,300..700&display=swap" rel="stylesheet" />
+    @* Editorial system's own display/body serif pairing (Fraunces + Source Serif 4), scoped
+       to .dx-editorial via dx-editorial.css. Only the Insights pages render .dx-editorial, so
+       only they contact Google Fonts; every other page skips the request (see /privacy). *@
+    @if (IsInsights)
+    {
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,300..700;1,8..60,300..700&display=swap" rel="stylesheet" />
+    }
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["BlazorDX.Demo.styles.css"]" />
     <link rel="stylesheet" href="_content/BlazorDX.Components/dx-theme.css" />
@@ -74,6 +78,8 @@
     <link rel="stylesheet" href="_content/BlazorDX.Components/dx-form.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Components/dx-structure.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Components/dx-chart.css" />
+    <link rel="stylesheet" href="_content/BlazorDX.Components/dx-filterbar.css" />
+    <link rel="stylesheet" href="_content/BlazorDX.Components/dx-slicer.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Components/dx-markdown.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Components/dx-scheduler.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Components/dx-calendar.css" />
@@ -85,12 +91,19 @@
     <link rel="stylesheet" href="_content/BlazorDX.Components/dx-display.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Components/dx-editorial.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Components/dx-editorial-extras.css" />
+    <link rel="stylesheet" href="_content/BlazorDX.Components/dx-multiselect.css" />
+    <link rel="stylesheet" href="_content/BlazorDX.Components/dx-kpi.css" />
+    <link rel="stylesheet" href="_content/BlazorDX.Components/dx-export.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Documents/dx-spreadsheet.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Documents/dx-word.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Documents/dx-wordeditor.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Htmx/dx-htmxdoc.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Integrations.Reporting/dx-report.css" />
     <link rel="stylesheet" href="_content/BlazorDX.Integrations.PowerBI/dx-powerbi.css" />
+    <link rel="stylesheet" href="_content/BlazorDX.Components/dx-map.css" />
+    <link rel="stylesheet" href="_content/BlazorDX.Components/dx-conditional-format.css" />
+    <link rel="stylesheet" href="_content/BlazorDX.Components/dx-drilldown.css" />
+    <link rel="stylesheet" href="_content/BlazorDX.Components/dx-small-multiples.css" />
     @* A stub window.powerbi loaded before Blazor, so dx-powerbi.js uses it instead of
        fetching the real SDK from the CDN (no tenant needed); it records the embed config
        on window.__lastEmbed for the E2E. Skipped when PlaygroundSample is on (Production),
@@ -104,8 +117,12 @@
        page transition introduces — a tester arriving there from a link would otherwise get the
        checklist with none of its tooling, and no sign anything was missing. *@
     <script src="audit.js" defer></script>
-    <script src="https://unpkg.com/htmx.org@2.0.3" integrity="sha384-0895/pl2MU10Hqc6jd4RvrthNlDiE9U1tWmX7WRESftEDRosgxNsQG/Ze9YMRzHq" crossorigin="anonymous"></script>
-    <ImportMap />
+    <script src="site.js" defer></script>
+    @* The runtime preload goes between <script>s: an enhanced navigation's response leaves it out, and
+       Blazor's DOM merge turned it into the <link> after it, so next to the stylesheets it briefly
+       became rel="stylesheet" with the runtime's URL ("Refused to apply style from dotnet.js", DX-30). *@
+    <ResourcePreloader />
+    <ImportMap nonce="@(Http?.Items["csp-nonce"] as string)" />
     @* Any <script type="module"> must come after <ImportMap /> — the browser locks
        out further import maps once a module script has started loading, so a module
        tag placed earlier in <head> breaks every route with a console error. *@
@@ -117,29 +134,23 @@
     <Routes />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
-    <script>
-        // Copy-to-clipboard for showcase code blocks. Delegated so it survives
-        // Blazor enhanced navigation without re-wiring.
-        document.addEventListener('click', function (e) {
-            var btn = e.target.closest('.dx-copy');
-            if (!btn) return;
-            var code = btn.closest('.dx-code')?.querySelector('code')?.textContent ?? '';
-            navigator.clipboard?.writeText(code).then(function () {
-                var original = btn.textContent;
-                btn.textContent = 'Copied!';
-                btn.classList.add('dx-copied');
-                setTimeout(function () { btn.textContent = original; btn.classList.remove('dx-copied'); }, 1200);
-            });
-        });
-    </script>
 </body>
 
 </html>
 
 @code {
-    // Canonical / og:url for the current request, without query string or fragment.
-    // Behind the Cloudflare tunnel, forwarded headers make this the public https URL.
-    private string CanonicalUrl => new Uri(Nav.Uri).GetLeftPart(UriPartial.Path);
+    [CascadingParameter] private HttpContext? Http { get; set; }
+
+    // One canonical per page: http, www, /DOCS and /docs/ all name https://blazordx.com/docs.
+    private string CanonicalUrl => "https://blazordx.com/" + new Uri(Nav.Uri).AbsolutePath.Trim('/').ToLowerInvariant();
+
+    // The library's version, so the JSON-LD cannot fall behind a release.
+    private static readonly string SoftwareVersion = typeof(global::BlazorDX.Components.DxButton).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
+    // ponytail: a route prefix, not a check for .dx-editorial; an editorial page outside
+    // /insights would need adding here (or its own HeadContent).
+    private bool IsInsights =>
+        $"{new Uri(Nav.Uri).AbsolutePath}/".StartsWith("/insights/", StringComparison.OrdinalIgnoreCase);
 
     // Demo-only RTL toggle for manually verifying logical-property CSS conversions and
     // driving the axe-core RTL sweep (ADR 0016's spike): ?dir=rtl on any route sets the

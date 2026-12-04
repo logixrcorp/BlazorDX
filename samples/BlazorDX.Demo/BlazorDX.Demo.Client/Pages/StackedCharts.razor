@@ -1,0 +1,63 @@
+@page "/charts-stacked"
+@rendermode InteractiveWebAssembly
+@using BlazorDX.Components
+
+<PageMeta Title="Blazor stacked bar and area charts"
+          Description="100% stacked bars with a percent axis, plus stacked and 100% stacked areas. Hide a series from the legend and the rest stack again." />
+
+<h1>100% stacked bars and stacked areas</h1>
+
+<p class="dx-demo-meta">
+    <code>DxStackedBarChart</code> with <code>Percent</code> stacks each quarter to 100%: every bar
+    reads its share of the quarter, and the axis runs from 0% to 100%, both in the page's culture.
+    <code>DxAreaChart</code> stacks two or more series, aligned by X, and <code>Percent</code> stacks
+    each X to 100%. Each band's top edge has its own dash, as in the legend. Every legend entry is a
+    toggle button: hide a series and the rest stack again (to 100% where the chart is a percent one).
+    Every number here is made up. Last action: <strong>@status</strong>.
+</p>
+
+<h2 id="percent-bars">Sales by channel, share of each quarter</h2>
+<p class="dx-demo-meta">Select a bar (click it, or Tab to the chart, move with the arrow keys and press Enter).</p>
+<div class="dx-demo-chart" style="--w:720px" role="region" tabindex="0" aria-labelledby="percent-bars">
+    <DxStackedBarChart Categories="Quarters" Points="sales" Percent="true" Width="720" Height="260"
+                       OnPointSelected="OnSelected" OnLegendToggled="OnLegendToggled" />
+</div>
+
+<h2 id="stacked-areas" style="margin-top:32px">Visitors by device, stacked</h2>
+<p class="dx-demo-meta">
+    @(traffic.Count.ToString("N0")) points over three series. Zoomable: scroll to zoom, drag to pan, or
+    focus the chart and use Shift+arrows / +/- / Shift+Home (the arrow keys alone move between points).
+</p>
+<div class="dx-demo-chart" style="--w:720px" role="region" tabindex="0" aria-labelledby="stacked-areas">
+    <DxAreaChart Points="traffic" Threshold="200" Width="720" Height="240" Zoomable="true" OnLegendToggled="OnLegendToggled" />
+</div>
+
+<h2 id="percent-areas" style="margin-top:32px">Visitors by device, share of each day</h2>
+<div class="dx-demo-chart" style="--w:720px" role="region" tabindex="0" aria-labelledby="percent-areas">
+    <DxAreaChart Points="traffic" Percent="true" Threshold="200" Width="720" Height="240" OnLegendToggled="OnLegendToggled" />
+</div>
+
+@code {
+    private static readonly string[] Quarters = ["Q1", "Q2", "Q3", "Q4"];
+    private string status = "none yet";
+
+    private readonly IReadOnlyList<ChartPoint> sales =
+    [
+        .. Quarters.Select((q, i) => new ChartPoint(Category: q, Y: 120 - (i * 15), Series: "Stores")),
+        .. Quarters.Select((q, i) => new ChartPoint(Category: q, Y: 40 + (i * 10), Series: "Partners")),
+        .. Quarters.Select((q, i) => new ChartPoint(Category: q, Y: 30 + (i * i * 12), Series: "Online")),
+    ];
+
+    private readonly IReadOnlyList<ChartPoint> traffic =
+    [
+        .. Enumerable.Range(0, 1000).Select(d => new ChartPoint(X: d, Y: 400 + (Math.Sin(d / 40.0) * 120), Series: "Desktop")),
+        .. Enumerable.Range(0, 1000).Select(d => new ChartPoint(X: d, Y: 200 + (d * 0.4) + (Math.Cos(d / 25.0) * 60), Series: "Mobile")),
+        .. Enumerable.Range(0, 1000).Select(d => new ChartPoint(X: d, Y: 80 + (Math.Sin(d / 90.0) * 40), Series: "Tablet")),
+    ];
+
+    private void OnSelected(ChartPointEventArgs e) =>
+        status = $"selected {e.Point.Series}, {e.Point.Category}: {e.Point.Y:N0}";
+
+    private void OnLegendToggled(ChartLegendToggledEventArgs e) =>
+        status = $"{e.Key} {(e.Visible ? "shown" : "hidden")}";
+}

@@ -3,7 +3,8 @@
 @using BlazorDX.Components
 @using BlazorDX.Primitives.Scheduling
 
-<PageTitle>Gantt</PageTitle>
+<PageMeta Title="Blazor Gantt chart demo"
+          Description="DxGantt lays tasks out as bars on a day timeline, each with a progress fill, and shades weekends." />
 
 <h1>BlazorDX Gantt</h1>
 
@@ -29,9 +30,9 @@
     private static IReadOnlyList<GanttTask> Build(DateOnly d) =>
     [
         new GanttTask("Research", d, d.AddDays(4), 1.0),
-        new GanttTask("Design", d.AddDays(3), d.AddDays(8), 0.8, "#15803d"),
-        new GanttTask("Build", d.AddDays(7), d.AddDays(18), 0.45, "#b45309"),
-        new GanttTask("Test", d.AddDays(16), d.AddDays(23), 0.1, "#7c3aed"),
-        new GanttTask("Launch", d.AddDays(24), d.AddDays(26), 0, "#dc2626"),
+        new GanttTask("Design", d.AddDays(3), d.AddDays(8), 0.8),
+        new GanttTask("Build", d.AddDays(7), d.AddDays(18), 0.45),
+        new GanttTask("Test", d.AddDays(16), d.AddDays(23), 0.1),
+        new GanttTask("Launch", d.AddDays(24), d.AddDays(26), 0, "#b45309"),
     ];
 }

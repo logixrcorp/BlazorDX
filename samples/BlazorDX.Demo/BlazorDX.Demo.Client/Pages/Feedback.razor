@@ -3,7 +3,8 @@
 @using BlazorDX.Components
 @inject ToastService Toasts
 
-<PageTitle>Feedback</PageTitle>
+<PageMeta Title="Blazor toasts, alerts and loading states"
+          Description="DxToastHost notifications, DxAlert severities, and the DxSpinner, DxProgress and DxSkeleton loading states." />
 
 <h1>BlazorDX Feedback</h1>
 
@@ -11,9 +12,9 @@
 
 <h2 style="font-size:16px">Toasts</h2>
 <div style="display:flex; gap:8px; flex-wrap:wrap">
-    <button class="dx-demo-button" @onclick='() => Toasts.Show("Saved your changes.", "success")'>Success toast</button>
-    <button class="dx-demo-button" style="background:#dc2626" @onclick='() => Toasts.Show("Something went wrong.", "error")'>Error toast</button>
-    <button class="dx-demo-button" style="background:#64748b" @onclick='() => Toasts.Show("Heads up — check your settings.", "warning")'>Warning toast</button>
+    <button class="dx-btn dx-btn-primary" @onclick='() => Toasts.Show("Saved your changes.", "success")'>Success toast</button>
+    <button class="dx-btn dx-btn-danger" @onclick='() => Toasts.Show("Something went wrong.", "error")'>Error toast</button>
+    <button class="dx-btn dx-btn-secondary" @onclick='() => Toasts.Show("Heads up — check your settings.", "warning")'>Warning toast</button>
 </div>
 
 <h2 style="font-size:16px; margin-top:24px">Alerts</h2>

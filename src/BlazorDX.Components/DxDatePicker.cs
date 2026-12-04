@@ -36,7 +36,7 @@ public sealed class DxDatePicker : DatePickerPrimitive
         builder.AddAttribute(7, "aria-expanded", IsOpen ? "true" : "false");
         builder.AddAttribute(8, "onclick", EventCallback.Factory.Create(this, Toggle));
         builder.AddAttribute(9, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnTriggerKeyDownAsync));
-        builder.AddEventPreventDefaultAttribute(10, "onkeydown", true);
+        builder.AddAttribute(10, "data-dx-nav-keys", string.Empty);   // as DxSelect's trigger
 
         builder.OpenElement(11, "span");
         builder.AddAttribute(12, "class", HasValue ? "dx-date-value" : "dx-date-value dx-date-placeholder");
@@ -46,10 +46,7 @@ public sealed class DxDatePicker : DatePickerPrimitive
         builder.OpenElement(14, "span");
         builder.AddAttribute(15, "class", "dx-date-icon");
         builder.AddAttribute(16, "aria-hidden", "true");
-        // A calendar glyph carries no language, and it is aria-hidden besides. The automated pass
-        // wrapped it by mistake: it tests the source literal for letters, and the escape sequence
-        // "\U0001F4C5" is full of them — which is also where the nonsense key "UFC" came from.
-        builder.AddContent(17, "\U0001F4C5");
+        Icon.Add(builder, 17, Icon.Calendar);
         builder.CloseElement();
 
         builder.CloseElement();
@@ -88,6 +85,7 @@ public sealed class DxDatePicker : DatePickerPrimitive
         builder.AddAttribute(8, "class", "dx-date-nav");
         builder.AddAttribute(9, "aria-label", S["PreviousMonth", "Previous month"]);
         builder.AddAttribute(10, "onclick", EventCallback.Factory.Create(this, PreviousMonth));
+        builder.AddAttribute(101, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnFirstControlKeyDown));
         builder.AddContent(11, "‹");
         builder.CloseElement();
 
@@ -116,7 +114,7 @@ public sealed class DxDatePicker : DatePickerPrimitive
         builder.AddAttribute(25, "tabindex", "0");
         builder.AddAttribute(26, "aria-activedescendant", ActiveDescendantId);
         builder.AddAttribute(27, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnGridKeyDownAsync));
-        builder.AddEventPreventDefaultAttribute(28, "onkeydown", true);
+        builder.AddAttribute(28, "data-dx-nav-keys", string.Empty);
         builder.AddElementReferenceCapture(29, CaptureGrid);
 
         builder.OpenElement(30, "div");
@@ -169,7 +167,7 @@ public sealed class DxDatePicker : DatePickerPrimitive
             // is what keeps an explicit Culture="fr-FR" from producing a French header above cells
             // announced in English. The day number below stays invariant on purpose: it is a bare
             // integer, and .NET renders Latin digits for it either way.
-            builder.AddAttribute(42, "aria-label", day.ToString("D", Fmt));
+            builder.AddAttribute(42, "aria-label", DayLabel.For(day, Fmt));
             builder.AddAttribute(43, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
             builder.AddContent(44, day.Day.ToString(CultureInfo.InvariantCulture));
             builder.CloseElement();

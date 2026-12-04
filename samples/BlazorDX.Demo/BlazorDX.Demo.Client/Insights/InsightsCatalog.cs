@@ -40,6 +40,15 @@ public static class InsightsCatalog
     // content is published.
     public static readonly IReadOnlyList<InsightEntry> Entries = [];
 
+    // ponytail: the 4 list pages' descriptions and the hub's subtitle say nothing is published;
+    // reword them along with the first entry.
+
+    /// <summary>
+    /// Nothing is published: the Insights pages are then noindex and /sitemap.xml leaves them out,
+    /// so the first entry makes them indexable and listed together.
+    /// </summary>
+    public static bool IsEmpty => Entries.Count == 0;
+
     public static IEnumerable<InsightEntry> ByCategory(InsightCategory category) =>
         Entries.Where(e => e.Category == category).OrderByDescending(e => e.Published);
 }

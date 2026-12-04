@@ -10,78 +10,58 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup Label="Roslyn (analyzers + source generators)">
-    <PackageVersion Include="Deque.AxeCore.Playwright" Version="4.13.0" />
-    <!-- A COMPATIBILITY FLOOR, NOT A DEPENDENCY TO KEEP CURRENT.
-         An analyzer runs only on a compiler at least as new as the one it references, so
-         this number is the oldest Roslyn the source generator needs. Raising it raises the
-         minimum SDK for every CONSUMER of BlazorDX, silently.
-
-         Reverted from 5.9.0 to 4.8.0 on 2026-09-08 (DX-1). 5.9.0 arrived by Dependabot in
-         f984197 as a semver-major bump. It is built from branch=release/insiders with a
-         prerelease sibling, while this repo's global.json sets allowPrerelease: false, so it
-         required a compiler no stable SDK ships and this repo would refuse anyway.
-
-         Nothing used the newer APIs: at 4.8.0 the whole solution builds clean and the suite
-         passes. The bump bought nothing and cost consumers an SDK they could not install.
-         HolosThought hit it as three CS0246 errors on generated types, with the CS9057 that
-         explains them demoted to a warning.
-
-         See .github/dependabot.yml, which now ignores this package for that reason. -->
+    <PackageVersion Include="Deque.AxeCore.Playwright" Version="4.14.0" />
+    <!-- A floor for consumers, not a dependency to keep current: a compiler skips an analyzer or generator built
+         against a newer Roslyn than its own. 5.9.0 made 0.5.0 and 0.6.0 unusable on most .NET 10 SDKs (DX-41). -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
-    <!-- Back off prerelease, same date and same reason. This one does not set the
-         consumer floor, being a build-time analyzer-authoring package, but a prerelease
-         dependency in a repo with allowPrerelease: false is the same inconsistency. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.3.4" />
   </ItemGroup>
   <ItemGroup Label="Runtime">
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.11" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
     <!-- Component base types for RCLs consumed by both server and browser-wasm.
          A package reference (not a framework reference) is what keeps these
          libraries usable from a WebAssembly client. -->
-    <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.11" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.15" />
     <!-- ILogger abstraction for the optional diagnostics→logging adapter. -->
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.11" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
     <!-- IHttpClientFactory for the SSRS reporting integration: a typed/named
          HttpClient is the supported way to reach the report server. -->
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.8" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.15" />
     <!-- IStringLocalizer<T> — the localization spike (ADR 0016). Under evaluation
          against this project's AOT/trim gate before it's adopted repo-wide; see
          docs/adr/0016-localization-rtl-strategy.md for the outcome. -->
-    <PackageVersion Include="Microsoft.Extensions.Localization" Version="10.0.8" />
+    <PackageVersion Include="Microsoft.Extensions.Localization" Version="10.0.15" />
   </ItemGroup>
   <ItemGroup Label="Blazor Web App (demo)">
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.8" />
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.8" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.15" />
+  </ItemGroup>
+  <!-- What the packages ask of the apps that use them: the lowest version that works, not the latest. A higher one
+       stops a project that names an older version itself, as a new Razor class library does (NU1605, DX-41). -->
+  <ItemGroup Label="Minimum versions for the packages"
+             Condition="$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)src'))">
+    <PackageVersion Update="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.8" />
+    <PackageVersion Update="Microsoft.AspNetCore.Components.Web" Version="10.0.8" />
+    <PackageVersion Update="Microsoft.Extensions.Logging.Abstractions" Version="10.0.8" />
+    <PackageVersion Update="Microsoft.Extensions.Http" Version="10.0.8" />
+    <PackageVersion Update="Microsoft.Extensions.Localization" Version="10.0.8" />
   </ItemGroup>
   <ItemGroup Label="Testing">
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.9.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.0" />
-    <PackageVersion Include="bunit" Version="1.31.3" />
-    <!-- Transitive pin: bunit 1.31.3 otherwise drags in a vulnerable preview of
-         this package (NU1903). Central transitive pinning forces the patched one. -->
-    <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.8" />
-    <!-- AngleSharp 1.1.2 (via bunit 1.31.3) carries a moderate mXSS advisory
-         (GHSA-pgww-w46g-26qg / CVE-2026-54570, fixed in 1.5.0). NOT pinned here:
-         bunit 1.31.3's compiled Bunit.RefreshableElementCollection calls
-         AngleSharp.Dom.IHtmlCollection<T>.get_Item(int) in a shape that no longer
-         exists in 1.5.x — pinning to the patched version is a binary break, not a
-         drop-in fix (confirmed: 136 bUnit tests fail with MissingMethodException).
-         bunit's own 2.x line depends on a patched AngleSharp, but is a major-version
-         upgrade of its own with a wider surface to regression-test; that's a
-         deliberate follow-up, not bundled into this suppression. See
-         Directory.Build.props for the NuGetAuditSuppress and its rationale. -->
-
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="bunit" Version="2.15.2" />
     <!-- WebApplicationFactory<Program> for in-memory integration tests of the
          mock SSRS report server sample. -->
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.8" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
   </ItemGroup>
   <ItemGroup Label="End-to-end (real browser)">
     <!-- Playwright drives a real Chromium/Firefox/WebKit against the running demo,
          covering what bUnit cannot (native drag-and-drop, canvas, focus). -->
+    <!-- Held at 1.62.0: the CI image bakes this version's browsers. Rebuild it first. -->
     <PackageVersion Include="Microsoft.Playwright" Version="1.62.0" />
     <!-- Lets the E2E tests skip cleanly (not fail) when no demo server is reachable,
          so the normal `dotnet test` stays green without one. -->
-    <PackageVersion Include="Xunit.SkippableFact" Version="1.4.13" />
+    <PackageVersion Include="Xunit.SkippableFact" Version="1.5.85" />
   </ItemGroup>
 </Project>

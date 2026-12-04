@@ -306,6 +306,32 @@
         <member name="M:BlazorDX.Primitives.Charts.BoxPlotStatistics.Compute(System.Collections.Generic.IReadOnlyList{System.Double})">
             <param name="sortedValues">Ascending-sorted samples (NaN-free — filter before calling).</param>
         </member>
+        <member name="T:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive">
+            <summary>
+            Headless visible-domain zoom/pan state for a genuinely two-continuous-axis chart
+            (scatter, bubble — unlike line/area, which only ever zoom X). Composes two
+            independent <see cref="T:BlazorDX.Primitives.Charts.ChartZoomPrimitive"/> instances, one per axis, exposed
+            directly as <see cref="P:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive.X"/>/<see cref="P:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive.Y"/> so callers keep reading axis-specific
+            state (<c>VisibleMin</c>, <c>DataMax</c>, ...) through the same already-tested 1-D
+            API line/area charts already use — this type only adds the coordination a
+            rectangular gesture needs (a combined <see cref="P:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive.IsZoomed"/>, and operations that
+            must apply to both axes together). See docs/adr/0020-scatter-bubble-2d-zoom-strategy.md.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive.IsZoomed">
+            <summary>True when either axis is zoomed in from its full domain.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive.ZoomIn(System.Double)">
+            <summary>Zooms both axes by the same relative factor, each around its own
+            current window's midpoint — the wheel-zoom case.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive.PanByFraction(System.Double,System.Double)">
+            <summary>Pans both axes by their own fraction of their own current visible span —
+            the keyboard pan case (X and Y move independently, e.g. Shift+ArrowLeft pans only X).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive.ZoomToBox(System.Double,System.Double,System.Double,System.Double)">
+            <summary>Jumps both axes directly to an arbitrary box — the brush-to-zoom gesture.</summary>
+        </member>
         <member name="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive">
             <summary>
             Headless roving-index selection/focus state for a discrete-mark chart (one bar, slice, radar
@@ -324,8 +350,35 @@
         <member name="P:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.HoveredIndex">
             <summary>The pointer-hovered point's index, or -1 when nothing is hovered.</summary>
         </member>
+        <member name="P:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.TipIndex">
+            <summary>
+            The point a tooltip shows, or -1: the point last hovered, or last made active by a key, until
+            <see cref="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.CloseTip"/>. Leaving a point keeps it, so the pointer can move onto the tooltip.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.TipByPointer">
+            <summary>Whether <see cref="P:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.TipIndex"/> came from the pointer, not a key or focus.</summary>
+        </member>
         <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.SetHovered(System.Int32)">
-            <summary>Sets the hovered point (or clears it with -1). Pure state — the caller re-renders.</summary>
+            <summary>
+            Sets the hovered point (or clears it with -1). Pure state — the caller re-renders. A tooltip the
+            pointer opened stays on its point while the pointer crosses another on its way to the panel
+            (WCAG 1.4.13); <see cref="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.SettleTip"/> moves it once the pointer rests there.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.SettleTip">
+            <summary>
+            The pointer has rested off the tooltip's point: the tooltip moves to the point it is on, or closes.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.ShowActiveTip">
+            <summary>Shows the tooltip for the active point, as the chart takes focus, unless one is open.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.ShowTip(System.Int32)">
+            <summary>Shows the tooltip for a point that took focus itself (a chart whose marks are each a tab stop).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.CloseTip">
+            <summary>Closes the tooltip (Escape, blur, the pointer gone).</summary>
         </member>
         <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.SetActive(System.Int32,System.Int32)">
             <summary>Makes <paramref name="index"/> the active (focused) point directly, e.g. on click.</summary>
@@ -340,6 +393,75 @@
             (including Enter/Space, which the caller handles separately via <see cref="P:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.HasActive"/>).
             The first navigation key seeds the active index at 0, matching the Scheduler/Calendar
             pattern. No wrap at the ends.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Charts.ChartZoomPrimitive">
+            <summary>
+            Headless visible-domain state for a continuous chart's zoom/pan (line, area — the two chart
+            types <see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>'s doc comment names as "better served by a future
+            zoom/pan interaction, not per-point selection"). Tracks a [VisibleMin, VisibleMax] window
+            inside the full [DataMin, DataMax] domain. X-axis only: the visible Y range always covers the
+            full dataset regardless of zoom level — the standard "zoom a time series" model narrows the
+            X window while keeping Y stable so magnitude stays visually comparable across zoom levels.
+            Geometry-agnostic — the caller decides whether the domain is real X units (line chart) or
+            point-index units (area chart, which lays out by index).
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Charts.ChartZoomPrimitive.IsZoomed">
+            <summary>
+            True when the visible window is meaningfully narrower than the full domain. Compares with
+            a small relative tolerance (not a strict <c>&gt;</c>/<c>&lt;</c>) — repeated zoom/pan
+            arithmetic (e.g. a <see cref="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.ZoomIn(System.Double)"/> exactly undone by a <see cref="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.ZoomOut(System.Double)"/>) can land
+            VisibleMin/VisibleMax a few ULPs off DataMin/DataMax rather than exactly on them; without
+            the tolerance, that floating-point residue alone would keep this true (and a reset button
+            visibly lingering) even though the view is, for every practical purpose, back to unzoomed.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.SetDomain(System.Double,System.Double)">
+            <summary>
+            (Re)anchors the domain when the dataset changes. If the domain's extent hasn't actually
+            changed since the last call (the common no-op re-render case), the current zoom/pan window
+            is preserved. If it genuinely changed (new data), the view resets to the full new domain —
+            a stale window into old data would be actively misleading. A degenerate domain
+            (<paramref name="min"/> == <paramref name="max"/>, e.g. a single-point series) collapses to
+            a 1-unit span so downstream division-by-span math never sees zero.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.ZoomAt(System.Double,System.Double)">
+            <summary>
+            Zooms by <paramref name="factor"/> (&gt;1 in, &lt;1 out), keeping <paramref name="anchor"/>
+            (a data-space value) fixed at the same fraction of the visible window. Clamped so the span
+            never exceeds <see cref="P:BlazorDX.Primitives.Charts.ChartZoomPrimitive.DataSpan"/> (zoom out) or drops below <c>MinSpanFraction *
+            DataSpan</c> (zoom in).
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.ZoomIn(System.Double)">
+            <summary>Zooms around the current visible window's midpoint — the keyboard/wheel case, where
+            there's no cursor position (or it's deliberately not used) to anchor to.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.ZoomOut(System.Double)">
+            <summary>Zooms out around the current visible window's midpoint.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.PanBy(System.Double)">
+            <summary>Shifts the visible window by <paramref name="delta"/> data-space units, clamped so
+            it can't pan past <see cref="P:BlazorDX.Primitives.Charts.ChartZoomPrimitive.DataMin"/>/<see cref="P:BlazorDX.Primitives.Charts.ChartZoomPrimitive.DataMax"/>. Span is unchanged.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.PanByFraction(System.Double)">
+            <summary>Convenience for keyboard arrow-key panning: shifts by <paramref name="fraction"/>
+            of the current visible span (e.g. 0.1 = 10% per key press) — same clamping as
+            <see cref="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.PanBy(System.Double)"/>. A negative fraction pans toward <see cref="P:BlazorDX.Primitives.Charts.ChartZoomPrimitive.DataMin"/>.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.Reset">
+            <summary>Restores the full domain. Also what <see cref="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.SetDomain(System.Double,System.Double)"/> does on a genuine
+            data change.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.SetVisible(System.Double,System.Double)">
+            <summary>
+            Directly sets the visible window to [<paramref name="min"/>, <paramref name="max"/>],
+            clamped to the domain and to <c>MinSpanFraction</c> — the one operation none of
+            <see cref="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.ZoomAt(System.Double,System.Double)"/>/<see cref="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.PanBy(System.Double)"/>/<see cref="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.Reset"/> provide (they're all relative
+            to the current window). Needed by a rectangle-drag-to-zoom gesture, which jumps to an
+            arbitrary box rather than adjusting the existing one.
             </summary>
         </member>
         <member name="T:BlazorDX.Primitives.Charts.ChordArc">
@@ -709,7 +831,14 @@
             Marks (or unmarks) an item as the one to move via the keyboard/single-pointer
             path: the first press arms the move, then activating a folder's "Move here"
             control places it. A second press on the same item cancels. This is the WCAG
-            2.5.7 "mark then place" alternative to the drag gesture — no pointer drag, no JS.
+            2.5.7 "mark then place" alternative to the drag gesture.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Files.FileManagerPrimitive.FocusAfterArmAsync">
+            <summary>
+            Hook for the styled tier to move keyboard focus to the destination picker once a move is
+            armed. The headless primitive renders nothing, so this is a no-op here; the DOM-aware
+            subclass overrides it to send focus to the top of the folder tree.
             </summary>
         </member>
         <member name="M:BlazorDX.Primitives.Files.FileManagerPrimitive.PlaceMoveCandidateAsync(BlazorDX.Primitives.Files.FileSystemEntry)">
@@ -734,6 +863,289 @@
             upload (the uploaded files are not yet visible rows — streaming is the host's
             job), so keyboard/SR users land on the announcement (WCAG 2.4.3). No-op here.
             </summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.AiPromptArgument">
+            <summary>One argument a prompt accepts.</summary>
+            <param name="Name">Argument name, as the client sends it.</param>
+            <param name="Description">What it is for.</param>
+            <param name="Required">Whether the client must supply it.</param>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.AiPromptArgument.#ctor(System.String,System.String,System.Boolean)">
+            <summary>One argument a prompt accepts.</summary>
+            <param name="Name">Argument name, as the client sends it.</param>
+            <param name="Description">What it is for.</param>
+            <param name="Required">Whether the client must supply it.</param>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.AiPromptArgument.Name">
+            <summary>Argument name, as the client sends it.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.AiPromptArgument.Description">
+            <summary>What it is for.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.AiPromptArgument.Required">
+            <summary>Whether the client must supply it.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.AiPromptMessage">
+            <summary>One message in an expanded prompt.</summary>
+            <param name="Role">Either <c>user</c> or <c>assistant</c>.</param>
+            <param name="Text">The message text.</param>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.AiPromptMessage.#ctor(System.String,System.String)">
+            <summary>One message in an expanded prompt.</summary>
+            <param name="Role">Either <c>user</c> or <c>assistant</c>.</param>
+            <param name="Text">The message text.</param>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.AiPromptMessage.Role">
+            <summary>Either <c>user</c> or <c>assistant</c>.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.AiPromptMessage.Text">
+            <summary>The message text.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.AiPromptMessage.User(System.String)">
+            <summary>A message from the user — what nearly every prompt expands to.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.AiPromptMessage.Assistant(System.String)">
+            <summary>A message attributed to the assistant, for priming a a multi-turn exchange.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.AiPromptResult">
+            <summary>An expanded prompt: what the client inserts into the conversation.</summary>
+            <param name="Description">Shown to the user alongside the expansion.</param>
+            <param name="Messages">The messages, in order.</param>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.AiPromptResult.#ctor(System.String,System.Collections.Generic.IReadOnlyList{BlazorDX.Primitives.Forms.AiPromptMessage})">
+            <summary>An expanded prompt: what the client inserts into the conversation.</summary>
+            <param name="Description">Shown to the user alongside the expansion.</param>
+            <param name="Messages">The messages, in order.</param>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.AiPromptResult.Description">
+            <summary>Shown to the user alongside the expansion.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.AiPromptResult.Messages">
+            <summary>The messages, in order.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.IAiPrompt">
+            <summary>
+            A named, user-invoked template — what a client surfaces as a slash-command or a "prompts" menu.
+            </summary>
+            <remarks>
+            The direction of control is what separates this from <see cref="T:BlazorDX.Primitives.Forms.IAiTool"/>. A tool is chosen by
+            the model; a prompt is chosen by the <em>person</em>, and expands into the conversation before
+            the model does anything. So a prompt's job is to set a task up well — including pointing at the
+            tools that should do the work.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.IAiPrompt.Name">
+            <summary>The name the client shows and sends, e.g. <c>schedule_meeting</c>.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.IAiPrompt.Description">
+            <summary>What invoking it does.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.IAiPrompt.Arguments">
+            <summary>Arguments the client may collect from the user first.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IAiPrompt.GetAsync(System.Collections.Generic.IReadOnlyDictionary{System.String,System.String},System.Threading.CancellationToken)">
+            <summary>Expands the prompt. Missing optional arguments are absent from the dictionary.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.TextAiPrompt">
+            <summary>A prompt built by a delegate.</summary>
+            <param name="name">The prompt name.</param>
+            <param name="description">What invoking it does.</param>
+            <param name="arguments">Arguments the client may collect.</param>
+            <param name="expand">Builds the messages from the supplied arguments.</param>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.TextAiPrompt.#ctor(System.String,System.String,System.Collections.Generic.IReadOnlyList{BlazorDX.Primitives.Forms.AiPromptArgument},System.Func{System.Collections.Generic.IReadOnlyDictionary{System.String,System.String},System.Threading.CancellationToken,System.Threading.Tasks.Task{System.Collections.Generic.IReadOnlyList{BlazorDX.Primitives.Forms.AiPromptMessage}}})">
+            <summary>A prompt built by a delegate.</summary>
+            <param name="name">The prompt name.</param>
+            <param name="description">What invoking it does.</param>
+            <param name="arguments">Arguments the client may collect.</param>
+            <param name="expand">Builds the messages from the supplied arguments.</param>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.TextAiPrompt.Name">
+            <inheritdoc />
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.TextAiPrompt.Description">
+            <inheritdoc />
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.TextAiPrompt.Arguments">
+            <inheritdoc />
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.TextAiPrompt.GetAsync(System.Collections.Generic.IReadOnlyDictionary{System.String,System.String},System.Threading.CancellationToken)">
+            <inheritdoc />
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.FormAiPrompt`1">
+            <summary>
+            Turns a <c>[DxFormModel]</c> into a user-invokable prompt that sets up filling that form —
+            the same descriptor that renders the form and projects the tool, on a third surface.
+            </summary>
+            <remarks>
+            <para>
+            Pair it with the matching <see cref="T:BlazorDX.Primitives.Forms.FormAiTool`1"/>. The prompt is what a person reaches
+            for ("/schedule a meeting"); it states the task, lists the fields with their real constraints,
+            and names the tool that submits. Without it a user has to know the tool exists and describe the
+            fields themselves.
+            </para>
+            <para>
+            <b>Sensitive fields are omitted</b>, exactly as they are from the tool schema. A field marked
+            <c>[DxField(Sensitive = true)]</c> is one the model must never see or ask for, and a prompt
+            that helpfully listed it would reintroduce the leak the tool surface was careful to avoid.
+            </para>
+            </remarks>
+            <typeparam name="TModel">The annotated model type.</typeparam>
+            <param name="model">The source-generated descriptor.</param>
+            <param name="name">Prompt name; defaults to the model's tool name.</param>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.FormAiPrompt`1.#ctor(BlazorDX.Primitives.Forms.IFormModel{`0},System.String)">
+            <summary>
+            Turns a <c>[DxFormModel]</c> into a user-invokable prompt that sets up filling that form —
+            the same descriptor that renders the form and projects the tool, on a third surface.
+            </summary>
+            <remarks>
+            <para>
+            Pair it with the matching <see cref="T:BlazorDX.Primitives.Forms.FormAiTool`1"/>. The prompt is what a person reaches
+            for ("/schedule a meeting"); it states the task, lists the fields with their real constraints,
+            and names the tool that submits. Without it a user has to know the tool exists and describe the
+            fields themselves.
+            </para>
+            <para>
+            <b>Sensitive fields are omitted</b>, exactly as they are from the tool schema. A field marked
+            <c>[DxField(Sensitive = true)]</c> is one the model must never see or ask for, and a prompt
+            that helpfully listed it would reintroduce the leak the tool surface was careful to avoid.
+            </para>
+            </remarks>
+            <typeparam name="TModel">The annotated model type.</typeparam>
+            <param name="model">The source-generated descriptor.</param>
+            <param name="name">Prompt name; defaults to the model's tool name.</param>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.FormAiPrompt`1.Name">
+            <inheritdoc />
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.FormAiPrompt`1.Description">
+            <inheritdoc />
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.FormAiPrompt`1.Arguments">
+            <inheritdoc />
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.FormAiPrompt`1.GetAsync(System.Collections.Generic.IReadOnlyDictionary{System.String,System.String},System.Threading.CancellationToken)">
+            <inheritdoc />
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.AiResourceContent">
+            <summary>
+            The body of a resource: either text or bytes, never both, with the MIME type that says which
+            to expect.
+            </summary>
+            <remarks>
+            A record with two nullable payloads would let a caller construct a content that is neither or
+            both, so the constructor is private and the two factories are the only way in.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.AiResourceContent.MimeType">
+            <summary>The MIME type, e.g. <c>text/markdown</c> or <c>image/png</c>.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.AiResourceContent.Text">
+            <summary>The text body, or <see langword="null"/> for a binary resource.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.AiResourceContent.Bytes">
+            <summary>The binary body, or <see langword="null"/> for a text resource.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.AiResourceContent.FromText(System.String,System.String)">
+            <summary>A text resource.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.AiResourceContent.FromBytes(System.ReadOnlyMemory{System.Byte},System.String)">
+            <summary>A binary resource. Sent to the client base64-encoded, as the protocol requires.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.IAiResource">
+            <summary>
+            Something an assistant can <em>read</em> by URI — a document, a spec, a config, a report.
+            </summary>
+            <remarks>
+            <para>
+            The distinction from <see cref="T:BlazorDX.Primitives.Forms.IAiTool"/> is who decides to use it. A tool is called by the
+            model when it judges the moment right; a resource is attached by the <em>user</em>, or read on
+            request, and never runs anything. That is why a resource has no argument schema: there is
+            nothing to parameterise, only something to fetch.
+            </para>
+            <para>
+            The <see cref="P:BlazorDX.Primitives.Forms.IAiResource.Uri"/> is an identifier, not a path. Nothing here dereferences it, so a host
+            that maps URIs onto files owns the traversal check — the safe shape is a fixed dictionary of
+            URIs it chose, which is what <see cref="T:BlazorDX.Primitives.Forms.TextAiResource"/> encourages by taking a delegate
+            rather than a directory.
+            </para>
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.IAiResource.Uri">
+            <summary>Stable identifier the client uses to read this resource, e.g. <c>docs://pricing</c>.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.IAiResource.Name">
+            <summary>Human-readable name, shown when a user picks a resource to attach.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.IAiResource.Description">
+            <summary>What it contains. This is what tells a user, or a model, whether it is relevant.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.IAiResource.MimeType">
+            <summary>Declared MIME type for listings. The read may still answer a different one.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IAiResource.ReadAsync(System.Threading.CancellationToken)">
+            <summary>Fetches the body.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.TextAiResource">
+            <summary>
+            A resource backed by a delegate — the common case, where the body is produced on demand from
+            something the app already has.
+            </summary>
+            <param name="uri">Stable identifier, e.g. <c>docs://onboarding</c>.</param>
+            <param name="name">Human-readable name.</param>
+            <param name="description">What it contains.</param>
+            <param name="read">Produces the body. Called on every read, so it sees current data.</param>
+            <param name="mimeType">Declared MIME type.</param>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.TextAiResource.#ctor(System.String,System.String,System.String,System.Func{System.Threading.CancellationToken,System.Threading.Tasks.Task{System.String}},System.String)">
+            <summary>
+            A resource backed by a delegate — the common case, where the body is produced on demand from
+            something the app already has.
+            </summary>
+            <param name="uri">Stable identifier, e.g. <c>docs://onboarding</c>.</param>
+            <param name="name">Human-readable name.</param>
+            <param name="description">What it contains.</param>
+            <param name="read">Produces the body. Called on every read, so it sees current data.</param>
+            <param name="mimeType">Declared MIME type.</param>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.TextAiResource.Uri">
+            <inheritdoc />
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.TextAiResource.Name">
+            <inheritdoc />
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.TextAiResource.Description">
+            <inheritdoc />
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.TextAiResource.MimeType">
+            <inheritdoc />
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.TextAiResource.ReadAsync(System.Threading.CancellationToken)">
+            <inheritdoc />
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.IAiContentAuthorizer">
+            <summary>
+            Decides whether the current caller may see and read a given resource or prompt.
+            </summary>
+            <remarks>
+            <para>
+            Separate from <see cref="T:BlazorDX.Primitives.Forms.IAiToolAuthorizer"/> deliberately. Adding these to that interface
+            would break every host already implementing it, and the two decisions are not the same
+            question anyway: one is "may you run this", the other "may you read this".
+            </para>
+            <para>
+            <see cref="T:BlazorDX.Primitives.Forms.McpToolServer"/> consults it on every list and every fetch, and a disallowed item is
+            answered exactly as a non-existent one — so the surface never reveals that a privileged
+            resource exists, matching how tools already behave.
+            </para>
+            </remarks>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IAiContentAuthorizer.IsAllowedAsync(BlazorDX.Primitives.Forms.IAiResource,System.Threading.CancellationToken)">
+            <summary>Whether the caller may list and read <paramref name="resource"/>.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IAiContentAuthorizer.IsAllowedAsync(BlazorDX.Primitives.Forms.IAiPrompt,System.Threading.CancellationToken)">
+            <summary>Whether the caller may list and fetch <paramref name="prompt"/>.</summary>
         </member>
         <member name="T:BlazorDX.Primitives.Forms.AiToolResult">
             <summary>The outcome of an AI tool invocation: a text payload and whether it is an error.</summary>
@@ -782,8 +1194,8 @@
             Marks a class as a BlazorDX form model. The <c>BlazorDX.SourceGen</c> generator
             emits a strongly-typed <see cref="T:BlazorDX.Primitives.Forms.IFormModel`1"/> for it — field metadata,
             validation, and zero-reflection get/set — which both <c>DxForm</c> renders and
-            <see cref="T:BlazorDX.Primitives.Forms.FormTool"/> projects into an AI tool (JSON-Schema) definition. One
-            model, two faces: a UI a person fills, and a tool an AI calls.
+            <see cref="T:BlazorDX.Primitives.Forms.FormTool"/> projects into an AI tool (JSON-Schema) definition, so the same
+            model gives a form a person fills in and a tool an AI calls.
             </summary>
         </member>
         <member name="P:BlazorDX.Primitives.Forms.DxFormModelAttribute.Name">
@@ -803,7 +1215,7 @@
             <summary>Human label (defaults to the property name).</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Forms.DxFieldAttribute.Description">
-            <summary>Field description — also the AI-facing parameter description.</summary>
+            <summary>Help text: shown under the field's label, read by screen readers, and sent to an AI as the parameter's description.</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Forms.DxFieldAttribute.Required">
             <summary>Whether a value is required.</summary>
@@ -837,6 +1249,24 @@
             should neither see nor write. Equivalent to applying <see cref="T:BlazorDX.Primitives.Forms.AiHiddenAttribute"/>.
             </summary>
         </member>
+        <member name="P:BlazorDX.Primitives.Forms.DxFieldAttribute.DependsOn">
+            <summary>
+            Makes this field conditional: it renders, validates, and is AI-settable only while
+            the named field (a <c>nameof(...)</c> reference to another field on the same model)
+            currently satisfies <see cref="P:BlazorDX.Primitives.Forms.DxFieldAttribute.DependsOnOperator"/> against <see cref="P:BlazorDX.Primitives.Forms.DxFieldAttribute.DependsOnValue"/>.
+            The referenced field must itself be unconditional (no chaining — see
+            docs/adr/0018-conditional-form-fields.md) and must not be <see cref="P:BlazorDX.Primitives.Forms.DxFieldAttribute.Sensitive"/> or
+            <see cref="T:BlazorDX.Primitives.Forms.AiHiddenAttribute"/>-marked. Gates both visibility and requiredness together:
+            an inactive field is hidden, and its constraints (including <see cref="P:BlazorDX.Primitives.Forms.DxFieldAttribute.Required"/>)
+            do not apply.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.DxFieldAttribute.DependsOnValue">
+            <summary>The comparand for <see cref="P:BlazorDX.Primitives.Forms.DxFieldAttribute.DependsOnOperator"/> (ignored by <see cref="F:BlazorDX.Primitives.Forms.FormFieldDependsOnOperator.NotEmpty"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.DxFieldAttribute.DependsOnOperator">
+            <summary>How <see cref="P:BlazorDX.Primitives.Forms.DxFieldAttribute.DependsOn"/>'s current value is compared. Defaults to <see cref="F:BlazorDX.Primitives.Forms.FormFieldDependsOnOperator.Equals"/>.</summary>
+        </member>
         <member name="T:BlazorDX.Primitives.Forms.AiHiddenAttribute">
             <summary>
             Marks a form-field property as off-limits to AI: excluded from the generated tool schema
@@ -869,6 +1299,30 @@
         <member name="F:BlazorDX.Primitives.Forms.FormFieldKind.Enum">
             <summary>One of a fixed set (<see cref="P:BlazorDX.Primitives.Forms.FormFieldInfo.Choices"/>).</summary>
         </member>
+        <member name="F:BlazorDX.Primitives.Forms.FormFieldKind.Object">
+            <summary>A nested <c>[DxFormModel]</c>-tagged object (<see cref="P:BlazorDX.Primitives.Forms.FormFieldInfo.NestedType"/>).</summary>
+        </member>
+        <member name="F:BlazorDX.Primitives.Forms.FormFieldKind.Array">
+            <summary>A <c>List&lt;T&gt;</c> of scalars (<see cref="P:BlazorDX.Primitives.Forms.FormFieldInfo.ArrayElementKind"/>) or of a nested <c>[DxFormModel]</c>-tagged type (<see cref="P:BlazorDX.Primitives.Forms.FormFieldInfo.NestedType"/>).</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.FormFieldDependsOnOperator">
+            <summary>
+            How a conditional field's <see cref="P:BlazorDX.Primitives.Forms.FormFieldInfo.DependsOn"/> value is compared
+            against <see cref="P:BlazorDX.Primitives.Forms.FormFieldInfo.DependsOnValue"/> to decide whether the field is
+            currently active. Comparison is always over the invariant-string form
+            <see cref="M:BlazorDX.Primitives.Forms.IFormModel`1.GetString(`0,System.String)"/> already produces for every field kind
+            (bool → "True"/"False", enum → member name, ...) — no per-kind comparison logic.
+            </summary>
+        </member>
+        <member name="F:BlazorDX.Primitives.Forms.FormFieldDependsOnOperator.Equals">
+            <summary>The dependency's current value equals <see cref="P:BlazorDX.Primitives.Forms.FormFieldInfo.DependsOnValue"/> (case-insensitive).</summary>
+        </member>
+        <member name="F:BlazorDX.Primitives.Forms.FormFieldDependsOnOperator.NotEquals">
+            <summary>The dependency's current value does not equal <see cref="P:BlazorDX.Primitives.Forms.FormFieldInfo.DependsOnValue"/> (case-insensitive).</summary>
+        </member>
+        <member name="F:BlazorDX.Primitives.Forms.FormFieldDependsOnOperator.NotEmpty">
+            <summary>The dependency's current value is non-empty/non-whitespace. <see cref="P:BlazorDX.Primitives.Forms.FormFieldInfo.DependsOnValue"/> is ignored.</summary>
+        </member>
         <member name="T:BlazorDX.Primitives.Forms.FormFieldInfo">
             <summary>
             Static metadata for one field — everything <c>DxForm</c> needs to render and
@@ -876,12 +1330,23 @@
             Generated, never reflected.
             </summary>
         </member>
-        <member name="M:BlazorDX.Primitives.Forms.FormFieldInfo.#ctor(System.String,System.String,System.String,BlazorDX.Primitives.Forms.FormFieldKind,System.Boolean,System.Nullable{System.Double},System.Nullable{System.Double},System.Nullable{System.Int32},System.String,System.String,System.Collections.Generic.IReadOnlyList{System.String},System.Boolean)">
+        <member name="M:BlazorDX.Primitives.Forms.FormFieldInfo.#ctor(System.String,System.String,System.String,BlazorDX.Primitives.Forms.FormFieldKind,System.Boolean,System.Nullable{System.Double},System.Nullable{System.Double},System.Nullable{System.Int32},System.String,System.String,System.Collections.Generic.IReadOnlyList{System.String},System.Boolean,System.String,System.String,BlazorDX.Primitives.Forms.FormFieldDependsOnOperator,System.Type,System.Nullable{BlazorDX.Primitives.Forms.FormFieldKind})">
             <summary>
             Static metadata for one field — everything <c>DxForm</c> needs to render and
             validate it, and everything <see cref="T:BlazorDX.Primitives.Forms.FormTool"/> needs to describe it to an AI.
             Generated, never reflected.
             </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.FormFieldInfo.ChoiceLabels">
+            <summary>
+            Enum only: the visible text for each entry in <see cref="P:BlazorDX.Primitives.Forms.FormFieldInfo.Choices"/>, by position, from
+            <c>[Display(Name = ...)]</c> on the enum's members. Null when every option shows its own value.
+            </summary>
+            <remarks>
+            <see cref="P:BlazorDX.Primitives.Forms.FormFieldInfo.Choices"/> stays the value that is stored, that the AI tool schema lists and that
+            <c>ApplyArguments</c> accepts. This is not a constructor parameter because generated code calls the
+            constructor: a library built against an older version would fail at run time (DX-41).
+            </remarks>
         </member>
         <member name="T:BlazorDX.Primitives.Forms.FormValidationError">
             <summary>A single validation failure: which field, and why.</summary>
@@ -897,15 +1362,6 @@
             </summary>
             <typeparam name="TModel">The annotated model type.</typeparam>
         </member>
-        <member name="P:BlazorDX.Primitives.Forms.IFormModel`1.ToolName">
-            <summary>Tool name for AI hosts (snake_case), from <c>[DxFormModel(Name=...)]</c> or the type name.</summary>
-        </member>
-        <member name="P:BlazorDX.Primitives.Forms.IFormModel`1.ToolDescription">
-            <summary>What the form/tool does, for the AI to decide when to call it.</summary>
-        </member>
-        <member name="P:BlazorDX.Primitives.Forms.IFormModel`1.Fields">
-            <summary>The fields, in declared order.</summary>
-        </member>
         <member name="M:BlazorDX.Primitives.Forms.IFormModel`1.GetString(`0,System.String)">
             <summary>Reads a field as an invariant string (for binding / serialization).</summary>
         </member>
@@ -914,6 +1370,100 @@
         </member>
         <member name="M:BlazorDX.Primitives.Forms.IFormModel`1.Validate(`0)">
             <summary>Validates the model against the declared field constraints.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.FormFieldActivity">
+            <summary>
+            Evaluates a conditional field's <c>DependsOn</c> condition against a live model
+            instance. The single evaluator every consumer calls — <c>DxForm</c>'s renderer,
+            <c>DxFormField</c>, the generated <c>Validate</c>, and
+            <see cref="M:BlazorDX.Primitives.Forms.FormTool.ApplyArguments``1(BlazorDX.Primitives.Forms.IFormModel{``0},``0,System.String)"/> — so there is exactly one
+            implementation of "is this field currently active," not one per consumer.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.FormFieldActivity.IsActive``1(BlazorDX.Primitives.Forms.IFormModel{``0},``0,BlazorDX.Primitives.Forms.FormFieldInfo)">
+            <summary>Convenience overload for runtime callers holding a <see cref="T:BlazorDX.Primitives.Forms.FormFieldInfo"/>.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.FormFieldActivity.IsActive``1(BlazorDX.Primitives.Forms.IFormModel{``0},``0,System.String,System.String,BlazorDX.Primitives.Forms.FormFieldDependsOnOperator)">
+            <summary>
+            True when <paramref name="dependsOn"/> is null (unconditional), or when the
+            named field's current value — read via <see cref="M:BlazorDX.Primitives.Forms.IFormModel`1.GetString(`0,System.String)"/>,
+            the same invariant-string form every other consumer already uses — satisfies
+            <paramref name="dependsOnOperator"/> against <paramref name="dependsOnValue"/>.
+            Takes raw scalars (not a <see cref="T:BlazorDX.Primitives.Forms.FormFieldInfo"/>) so generated code can call
+            it directly with compile-time literals, without needing to look up a
+            <see cref="T:BlazorDX.Primitives.Forms.FormFieldInfo"/> instance by index at runtime.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.FormFieldActivity.IsActive(BlazorDX.Primitives.Forms.IFormModelUntyped,System.Object,BlazorDX.Primitives.Forms.FormFieldInfo)">
+            <summary>
+            Untyped overload for infrastructure code that only holds
+            <see cref="T:BlazorDX.Primitives.Forms.IFormModelUntyped"/>/<c>object</c> — <c>FormTool</c>'s recursive
+            schema builder and argument application, which recurse across nested/array
+            descriptors without knowing each one's TModel. Same evaluator, same rules.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.IFormModelUntyped">
+             <summary>
+             The non-generic face of <see cref="T:BlazorDX.Primitives.Forms.IFormModel`1"/>. It exists so
+             infrastructure code (<c>DxForm</c>'s nested-field rendering, <c>FormTool</c>'s
+             schema builder and argument application) can recurse into a nested
+             <c>[DxFormModel]</c> type's own generated descriptor without being generic over
+             that type. A generated implementation stays fully typed internally (casts the
+             boxed <c>object model</c> back to its own model type) and only boxes at this
+             interface boundary — an ordinary upcast, not reflection.
+            
+             Every "nested"/"array" member below has a default body so a scalar-only model —
+             generated or hand-written — is completely unaffected by this addition: it simply
+             never overrides them.
+             </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.IFormModelUntyped.ToolName">
+            <summary>Tool name for AI hosts (snake_case), from <c>[DxFormModel(Name=...)]</c> or the type name.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.IFormModelUntyped.ToolDescription">
+            <summary>What the form/tool does, for the AI to decide when to call it.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.IFormModelUntyped.Fields">
+            <summary>The fields, in declared order.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.GetString(System.Object,System.String)">
+            <summary>Reads a field as an invariant string (for binding / serialization).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.SetString(System.Object,System.String,System.String)">
+            <summary>Writes a field from an invariant string, parsing to the property's type. Bad input is ignored.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.Validate(System.Object)">
+            <summary>Validates the model against the declared field constraints.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.GetNestedInstance(System.Object,System.String)">
+            <summary>Reads an <see cref="F:BlazorDX.Primitives.Forms.FormFieldKind.Object"/> field's current nested instance (may be null).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.SetNestedInstance(System.Object,System.String,System.Object)">
+            <summary>Attaches a nested instance to an <see cref="F:BlazorDX.Primitives.Forms.FormFieldKind.Object"/> field.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.GetNestedDescriptor(System.String)">
+            <summary>The generated descriptor for an <see cref="F:BlazorDX.Primitives.Forms.FormFieldKind.Object"/> field's nested type.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.NewNestedInstance(System.String)">
+            <summary>Constructs a new, blank instance for a currently-null <see cref="F:BlazorDX.Primitives.Forms.FormFieldKind.Object"/> field (<c>new TNested()</c>).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.GetArrayStrings(System.Object,System.String)">
+            <summary>Reads an array-of-scalar field as its invariant-string elements.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.SetArrayStrings(System.Object,System.String,System.Collections.Generic.IReadOnlyList{System.String})">
+            <summary>Replaces an array-of-scalar field's elements.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.GetArrayInstances(System.Object,System.String)">
+            <summary>Reads an array-of-nested-object field's current elements.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.SetArrayInstances(System.Object,System.String,System.Collections.Generic.IReadOnlyList{System.Object})">
+            <summary>Replaces an array-of-nested-object field's elements.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.GetArrayElementDescriptor(System.String)">
+            <summary>The generated descriptor for an array-of-nested-object field's element type.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.IFormModelUntyped.NewArrayElement(System.String)">
+            <summary>Constructs a new, blank element for an array field (nested: <c>new TElement()</c>; scalar: its empty invariant-string form).</summary>
         </member>
         <member name="T:BlazorDX.Primitives.Forms.FormTool">
             <summary>
@@ -929,7 +1479,8 @@
         <member name="M:BlazorDX.Primitives.Forms.FormTool.BuildInputSchema``1(BlazorDX.Primitives.Forms.IFormModel{``0})">
             <summary>
             Builds the JSON-Schema <c>object</c> describing the model's parameters
-            (types, constraints, descriptions, and the required set).
+            (types, constraints, descriptions, and the required set) — recursing into
+            nested/array-of-nested descriptors for an Object/Array field.
             </summary>
         </member>
         <member name="M:BlazorDX.Primitives.Forms.FormTool.BuildToolDefinition``1(BlazorDX.Primitives.Forms.IFormModel{``0})">
@@ -943,6 +1494,284 @@
             Applies an AI tool call's JSON arguments to <paramref name="target"/> (only the
             fields present are set), then returns the validation result. Invalid JSON yields
             a single error rather than throwing.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.GridAiTool`1">
+            <summary>
+            Exposes an <see cref="T:BlazorDX.Primitives.Grid.IGridDataSource`1"/> to an assistant as a read-only
+            <see cref="T:BlazorDX.Primitives.Forms.IAiTool"/>: the model can filter, sort and page the same server-side source the
+            grid binds to, and gets back the same rows the grid would have shown.
+            </summary>
+            <remarks>
+            <para>
+            <b>The columns are the contract.</b> Schema, filtering, sorting and output all come from the
+            generated <see cref="T:BlazorDX.Primitives.Grid.IGridRowAccessor`1"/>, so the tool exposes exactly the columns the row
+            type declares with <c>[GridColumn]</c> and nothing else — no reflection, and no way for a
+            property that is not a column to reach the model. Narrowing what an assistant can see is
+            therefore the same act as narrowing what the grid shows.
+            </para>
+            <para>
+            Because the column set is known, the schema names the columns as an <c>enum</c> rather than
+            asking for a free-text field name. A model cannot then invent a column, and a wrong guess is a
+            schema violation the host rejects instead of a query that quietly matches nothing.
+            </para>
+            <para>
+            <b>Always read-only.</b> <see cref="T:BlazorDX.Primitives.Grid.IGridDataSource`1"/> has no write path, and this tool
+            adds none. <see cref="P:BlazorDX.Primitives.Forms.GridAiTool`1.IsReadOnly"/> is hard-coded rather than a constructor flag so it cannot be
+            set wrongly — a host that wants a writable grid tool has to write one deliberately.
+            </para>
+            <para>
+            <b>Rows are capped</b> by <c>maxRows</c>, and the reply always carries the unclamped
+            <c>totalCount</c>. A model that asks for everything gets a page plus an honest statement of how
+            much it did not see, which is what stops it reporting a partial answer as a complete one.
+            </para>
+            </remarks>
+            <typeparam name="TRow">The row type, bound through its generated accessor.</typeparam>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.GridAiTool`1.#ctor(System.String,System.String,BlazorDX.Primitives.Grid.IGridRowAccessor{`0},BlazorDX.Primitives.Grid.IGridDataSource{`0},System.Int32)">
+            <param name="name">The tool name an assistant calls, e.g. <c>query_orders</c>.</param>
+            <param name="description">What the data is. Worth writing well: it is the only thing
+            telling the model when this tool is the right one to reach for.</param>
+            <param name="accessor">The generated accessor for <typeparamref name="TRow"/>.</param>
+            <param name="source">The same data source the grid binds to.</param>
+            <param name="maxRows">Upper bound on rows per call, whatever the model asks for.</param>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.GridAiTool`1.IsReadOnly">
+            <summary>Always <see langword="true"/>: this tool only reads.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.McpHttpRequest">
+            <summary>One inbound HTTP request, reduced to the parts the MCP transport actually reads.</summary>
+            <param name="Method">The HTTP method, e.g. <c>POST</c>. Case-insensitive.</param>
+            <param name="Body">The request body, for <c>POST</c>.</param>
+            <param name="SessionId">The <c>Mcp-Session-Id</c> request header, if the client sent one.</param>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpHttpRequest.#ctor(System.String,System.String,System.String)">
+            <summary>One inbound HTTP request, reduced to the parts the MCP transport actually reads.</summary>
+            <param name="Method">The HTTP method, e.g. <c>POST</c>. Case-insensitive.</param>
+            <param name="Body">The request body, for <c>POST</c>.</param>
+            <param name="SessionId">The <c>Mcp-Session-Id</c> request header, if the client sent one.</param>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpHttpRequest.Method">
+            <summary>The HTTP method, e.g. <c>POST</c>. Case-insensitive.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpHttpRequest.Body">
+            <summary>The request body, for <c>POST</c>.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpHttpRequest.SessionId">
+            <summary>The <c>Mcp-Session-Id</c> request header, if the client sent one.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.McpHttpResponse">
+            <summary>
+            What the endpoint should send back. Either <see cref="P:BlazorDX.Primitives.Forms.McpHttpResponse.Body"/> (a complete response) or
+            <see cref="P:BlazorDX.Primitives.Forms.McpHttpResponse.Stream"/> (an open server-to-client stream) is set, never both.
+            </summary>
+            <param name="StatusCode">The HTTP status to return.</param>
+            <param name="ContentType">The <c>Content-Type</c>, when there is a body or a stream.</param>
+            <param name="Body">The complete response body, if any.</param>
+            <param name="SessionId">Set the <c>Mcp-Session-Id</c> response header to this, if non-null.</param>
+            <param name="Stream">When set, write <see cref="M:BlazorDX.Primitives.Forms.McpSse.Frame(System.String)"/> of each message from
+            <see cref="M:BlazorDX.Primitives.Forms.McpSession.ReadAllAsync(System.Threading.CancellationToken)"/> until it ends.</param>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpHttpResponse.#ctor(System.Int32,System.String,System.String,System.String,BlazorDX.Primitives.Forms.McpSession)">
+            <summary>
+            What the endpoint should send back. Either <see cref="P:BlazorDX.Primitives.Forms.McpHttpResponse.Body"/> (a complete response) or
+            <see cref="P:BlazorDX.Primitives.Forms.McpHttpResponse.Stream"/> (an open server-to-client stream) is set, never both.
+            </summary>
+            <param name="StatusCode">The HTTP status to return.</param>
+            <param name="ContentType">The <c>Content-Type</c>, when there is a body or a stream.</param>
+            <param name="Body">The complete response body, if any.</param>
+            <param name="SessionId">Set the <c>Mcp-Session-Id</c> response header to this, if non-null.</param>
+            <param name="Stream">When set, write <see cref="M:BlazorDX.Primitives.Forms.McpSse.Frame(System.String)"/> of each message from
+            <see cref="M:BlazorDX.Primitives.Forms.McpSession.ReadAllAsync(System.Threading.CancellationToken)"/> until it ends.</param>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpHttpResponse.StatusCode">
+            <summary>The HTTP status to return.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpHttpResponse.ContentType">
+            <summary>The <c>Content-Type</c>, when there is a body or a stream.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpHttpResponse.Body">
+            <summary>The complete response body, if any.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpHttpResponse.SessionId">
+            <summary>Set the <c>Mcp-Session-Id</c> response header to this, if non-null.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpHttpResponse.Stream">
+            <summary>When set, write <see cref="M:BlazorDX.Primitives.Forms.McpSse.Frame(System.String)"/> of each message from
+            <see cref="M:BlazorDX.Primitives.Forms.McpSession.ReadAllAsync(System.Threading.CancellationToken)"/> until it ends.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.McpSse">
+            <summary>
+            Server-Sent Events framing. Kept separate from the host because the framing is the only part
+            an endpoint has to get byte-exact, and it is worth being able to test on its own.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpSse.Frame(System.String)">
+            <summary>
+            Frames one message as an SSE <c>data:</c> event.
+            </summary>
+            <remarks>
+            <para>
+            Every line needs its own <c>data:</c> prefix. A JSON-RPC message containing a newline —
+            which any tool returning multi-line text produces — would otherwise be cut in half by the
+            first bare newline, and the client would see a truncated event followed by garbage.
+            </para>
+            <para>
+            The framing round-trips: a client joins the <c>data:</c> lines with <c>\n</c> and strips
+            one trailing <c>\n</c>, recovering the message exactly — including leading spaces, empty
+            lines, and a trailing newline. The one exception is <c>\r\n</c> inside the payload, which
+            normalises to <c>\n</c>. That is harmless for JSON-RPC, where a real carriage return inside
+            a string is escaped as <c>\\r</c> and a literal CRLF can only be insignificant whitespace.
+            </para>
+            </remarks>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.McpHttpHost">
+            <summary>
+            Serves an <see cref="T:BlazorDX.Primitives.Forms.McpToolServer"/> over MCP's HTTP transport: <c>POST</c> for
+            request/response, <c>GET</c> for a Server-Sent Events stream carrying server-initiated
+            messages, and <c>DELETE</c> to end a session.
+            </summary>
+            <remarks>
+            <para>
+            This type speaks in strings and status codes rather than <c>HttpContext</c>, deliberately.
+            <c>BlazorDX.Primitives</c> is browser-WASM safe and references the Blazor component packages
+            rather than the ASP.NET Core framework, so binding the transport to a web framework would cost
+            the whole library that guarantee for one feature. The trade is that a host writes a short
+            endpoint to move headers and the body across — see <c>samples/BlazorDX.McpServer</c> — and gets
+            a transport that is unit-testable without a web server in exchange.
+            </para>
+            <para>
+            <b>Sessions are optional.</b> Without an <see cref="T:BlazorDX.Primitives.Forms.McpSessionStore"/> this is a plain
+            request/response endpoint and <c>GET</c> answers <c>405</c>, which is what the protocol
+            prescribes for a server that cannot stream. With a store, <c>initialize</c> mints a session id,
+            every later request must carry it, and an unknown id answers <c>404</c> so the client knows to
+            initialize again rather than retrying forever.
+            </para>
+            </remarks>
+            <param name="server">The tool server handling JSON-RPC.</param>
+            <param name="sessions">Session store; omit for a request/response-only endpoint.</param>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpHttpHost.#ctor(BlazorDX.Primitives.Forms.McpToolServer,BlazorDX.Primitives.Forms.McpSessionStore)">
+            <summary>
+            Serves an <see cref="T:BlazorDX.Primitives.Forms.McpToolServer"/> over MCP's HTTP transport: <c>POST</c> for
+            request/response, <c>GET</c> for a Server-Sent Events stream carrying server-initiated
+            messages, and <c>DELETE</c> to end a session.
+            </summary>
+            <remarks>
+            <para>
+            This type speaks in strings and status codes rather than <c>HttpContext</c>, deliberately.
+            <c>BlazorDX.Primitives</c> is browser-WASM safe and references the Blazor component packages
+            rather than the ASP.NET Core framework, so binding the transport to a web framework would cost
+            the whole library that guarantee for one feature. The trade is that a host writes a short
+            endpoint to move headers and the body across — see <c>samples/BlazorDX.McpServer</c> — and gets
+            a transport that is unit-testable without a web server in exchange.
+            </para>
+            <para>
+            <b>Sessions are optional.</b> Without an <see cref="T:BlazorDX.Primitives.Forms.McpSessionStore"/> this is a plain
+            request/response endpoint and <c>GET</c> answers <c>405</c>, which is what the protocol
+            prescribes for a server that cannot stream. With a store, <c>initialize</c> mints a session id,
+            every later request must carry it, and an unknown id answers <c>404</c> so the client knows to
+            initialize again rather than retrying forever.
+            </para>
+            </remarks>
+            <param name="server">The tool server handling JSON-RPC.</param>
+            <param name="sessions">Session store; omit for a request/response-only endpoint.</param>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpHttpHost.Sessions">
+            <summary>The session store, or null when this host is request/response only.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpHttpHost.HandleAsync(BlazorDX.Primitives.Forms.McpHttpRequest,System.Threading.CancellationToken)">
+            <summary>Applies the transport rules to one request.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.McpSession">
+            <summary>
+            One client's connection to an <see cref="T:BlazorDX.Primitives.Forms.McpToolServer"/> over a transport that has no
+            connection of its own — HTTP. It holds the queue of messages the <em>server</em> wants to send
+            the client, which is the thing a request/response endpoint cannot express.
+            </summary>
+            <remarks>
+            <para>
+            Sessions exist for the server-to-client direction. A tool call is a request the client already
+            has an open response for; a progress update, a "the tool list changed" notice, or anything the
+            app decides to volunteer has no such response to ride on. The client opens a long-lived
+            <c>GET</c> that streams this queue instead.
+            </para>
+            <para>
+            The queue is <b>bounded and lossy by design</b>. A client that opened a session and never
+            drained it would otherwise grow the server's memory without limit, and a disconnected client is
+            exactly the case that happens in production. <see cref="M:BlazorDX.Primitives.Forms.McpSession.TryPost(System.String)"/> returns
+            <see langword="false"/> rather than blocking or growing, so a caller learns its notification
+            was dropped instead of discovering the leak later.
+            </para>
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpSession.Id">
+            <summary>The session id, sent to the client as <c>Mcp-Session-Id</c>.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpSession.Created">
+            <summary>When the session was created.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpSession.LastSeen">
+            <summary>When the client was last seen, used by <see cref="M:BlazorDX.Primitives.Forms.McpSessionStore.Sweep(System.TimeSpan)"/>.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpSession.TryPost(System.String)">
+            <summary>
+            Queues a JSON-RPC message for delivery to the client. Returns <see langword="false"/> if
+            the queue is full (a client that is not draining it) or the session has been terminated —
+            in both cases the message is dropped, and the caller is told so rather than left to assume
+            it arrived.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpSession.ReadAllAsync(System.Threading.CancellationToken)">
+            <summary>
+            Streams queued messages until the session is terminated or the token is cancelled. This is
+            what an SSE endpoint iterates.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Forms.McpSessionStore">
+            <summary>
+            The live <see cref="T:BlazorDX.Primitives.Forms.McpSession"/>s, keyed by id. Attach one to <see cref="T:BlazorDX.Primitives.Forms.McpHttpHost"/> to
+            serve MCP over HTTP; stdio needs none, because its connection <em>is</em> the session.
+            </summary>
+            <remarks>
+            Session ids are generated with <see cref="T:System.Security.Cryptography.RandomNumberGenerator"/>, not <see cref="T:System.Guid"/>:
+            the id is the only thing separating one caller's session from another's, so it is a credential
+            and has to be unguessable rather than merely unique.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpSessionStore.TimeProvider">
+            <summary>Clock source. Override in tests so expiry does not depend on wall time.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpSessionStore.QueueCapacity">
+            <summary>How many server-to-client messages one session may buffer before dropping.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpSessionStore.Count">
+            <summary>The number of live sessions.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpSessionStore.Create">
+            <summary>Mints a new session with a cryptographically random id.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpSessionStore.TryGet(System.String,BlazorDX.Primitives.Forms.McpSession@)">
+            <summary>Looks up a live session and marks it seen. Returns false for unknown or terminated ids.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpSessionStore.Terminate(System.String)">
+            <summary>
+            Ends a session and closes any stream holding it open. Returns whether it existed — a
+            second <c>DELETE</c> is not an error, it is a client retrying.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpSessionStore.Sweep(System.TimeSpan)">
+            <summary>
+            Drops sessions unseen for longer than <paramref name="idleTimeout"/> and returns how many
+            went. A client can vanish without a <c>DELETE</c> — a browser tab closing, a crash, a
+            network partition — so without a sweep the store only ever grows.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpSessionStore.Broadcast(System.String)">
+            <summary>
+            Queues a message to every live session, returning how many accepted it. The count is
+            deliberately not the session count: a session whose queue is full drops the message, and a
+            broadcast that quietly reached fewer clients than it claims is worse than one that says so.
             </summary>
         </member>
         <member name="T:BlazorDX.Primitives.Forms.McpStdioHost">
@@ -988,8 +1817,46 @@
             errored — is reported here, giving an audit trail of what the AI did. When null, no-op.
             </summary>
         </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpToolServer.NotifiesToolListChanged">
+            <summary>
+            Whether <c>initialize</c> advertises <c>tools.listChanged</c> — a promise that the server
+            sends <c>notifications/tools/list_changed</c> when its tool set changes.
+            </summary>
+            <remarks>
+            Off by default, and it should stay off unless something actually broadcasts
+            <see cref="P:BlazorDX.Primitives.Forms.McpToolServer.ToolListChangedNotification"/> over a session store. A client that is told the
+            list can change stops re-listing and waits for a notice; if none ever arrives it simply
+            works from a stale tool list forever, with no error anywhere to explain why.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpToolServer.ToolListChangedNotification">
+            <summary>
+            The JSON-RPC notification announcing that the tool list changed. Pass it to
+            <see cref="M:BlazorDX.Primitives.Forms.McpSessionStore.Broadcast(System.String)"/> after adding or removing tools.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpToolServer.ContentAuthorizer">
+            <summary>
+            Optional gate for resources and prompts. Separate from <see cref="P:BlazorDX.Primitives.Forms.McpToolServer.Authorizer"/> because
+            adding these to <see cref="T:BlazorDX.Primitives.Forms.IAiToolAuthorizer"/> would break every host implementing it, and
+            "may you read this" is a different question from "may you run this". When null, all
+            registered resources and prompts are allowed.
+            </summary>
+        </member>
         <member name="M:BlazorDX.Primitives.Forms.McpToolServer.Add(BlazorDX.Primitives.Forms.IAiTool)">
             <summary>Registers a tool (replacing any with the same name). Fluent.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpToolServer.Add(BlazorDX.Primitives.Forms.IAiResource)">
+            <summary>Registers a resource (replacing any with the same URI). Fluent.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpToolServer.Add(BlazorDX.Primitives.Forms.IAiPrompt)">
+            <summary>Registers a prompt (replacing any with the same name). Fluent.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpToolServer.Resources">
+            <summary>The registered resources, by URI.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Forms.McpToolServer.Prompts">
+            <summary>The registered prompts, by name.</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Forms.McpToolServer.Tools">
             <summary>The registered tools, by name.</summary>
@@ -997,6 +1864,258 @@
         <member name="M:BlazorDX.Primitives.Forms.McpToolServer.HandleAsync(System.String,System.Threading.CancellationToken)">
             <summary>
             Handles one JSON-RPC 2.0 request and returns the JSON-RPC response string.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpToolServer.ExpectsResponse(System.String)">
+            <summary>
+            Whether a message warrants a reply. JSON-RPC forbids answering a notification (a message
+            carrying no <c>id</c>), and every transport has to honour that, so the rule lives here
+            rather than being re-derived — and re-derived differently — in each host.
+            </summary>
+            <remarks>
+            Malformed JSON counts as warranting a response: the caller gets the parse error rather
+            than silence, which is the difference between a client that reports a bad request and one
+            that hangs waiting.
+            </remarks>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpToolServer.IsInitialize(System.String)">
+            <summary>
+            Whether a message is an <c>initialize</c> request — the point at which a session-based
+            transport mints a session, since it is the one request that arrives without one.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Forms.McpToolServer.ErrorJson(System.String,System.Int32,System.String)">
+            <summary>
+            Builds a JSON-RPC error object, so a transport can answer with a protocol-shaped body for
+            failures the tool server never sees — an expired session, an unreadable request.
+            </summary>
+            <param name="id">The request id as raw JSON, or <c>"null"</c> when it could not be read.</param>
+            <param name="code">The JSON-RPC error code.</param>
+            <param name="message">Human-readable message, returned to the caller.</param>
+        </member>
+        <member name="F:BlazorDX.Primitives.Forms.McpToolServer.SupportedProtocolVersions">
+            <summary>
+            Protocol revisions this server speaks, newest last. <c>2025-03-26</c> is the revision that
+            introduced the HTTP + Server-Sent Events transport (<see cref="T:BlazorDX.Primitives.Forms.McpHttpHost"/>).
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Geo.GeoPosition">
+            <summary>A longitude/latitude pair in degrees, in GeoJSON's order (RFC 7946 §3.1.1).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Geo.GeoPosition.#ctor(System.Double,System.Double)">
+            <summary>A longitude/latitude pair in degrees, in GeoJSON's order (RFC 7946 §3.1.1).</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Geo.GeoFeature">
+            <summary>
+            One GeoJSON feature, reduced to what a map draws: the <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Id"/> its data is keyed by, a
+            display <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Name"/>, and either the <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Rings"/> of a Polygon or MultiPolygon or a
+            <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Point"/>.
+            </summary>
+            <param name="Id">The feature's <c>id</c> (string or number); else its name; else its 1-based position.</param>
+            <param name="Name">
+            Its <c>name</c> property, matched in any case so Natural Earth's <c>NAME</c> works; else its id.
+            </param>
+            <param name="Rings">
+            Every ring of every polygon, outer rings and holes alike. A map fills them with the even-odd
+            rule, so a hole stays a hole. Empty for a point.
+            </param>
+            <param name="Point">The position of a Point feature; null for a region.</param>
+        </member>
+        <member name="M:BlazorDX.Primitives.Geo.GeoFeature.#ctor(System.String,System.String,System.Collections.Generic.IReadOnlyList{System.Collections.Generic.IReadOnlyList{BlazorDX.Primitives.Geo.GeoPosition}},System.Nullable{BlazorDX.Primitives.Geo.GeoPosition})">
+            <summary>
+            One GeoJSON feature, reduced to what a map draws: the <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Id"/> its data is keyed by, a
+            display <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Name"/>, and either the <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Rings"/> of a Polygon or MultiPolygon or a
+            <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Point"/>.
+            </summary>
+            <param name="Id">The feature's <c>id</c> (string or number); else its name; else its 1-based position.</param>
+            <param name="Name">
+            Its <c>name</c> property, matched in any case so Natural Earth's <c>NAME</c> works; else its id.
+            </param>
+            <param name="Rings">
+            Every ring of every polygon, outer rings and holes alike. A map fills them with the even-odd
+            rule, so a hole stays a hole. Empty for a point.
+            </param>
+            <param name="Point">The position of a Point feature; null for a region.</param>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoFeature.Id">
+            <summary>The feature's <c>id</c> (string or number); else its name; else its 1-based position.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoFeature.Name">
+            <summary>
+            Its <c>name</c> property, matched in any case so Natural Earth's <c>NAME</c> works; else its id.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoFeature.Rings">
+            <summary>
+            Every ring of every polygon, outer rings and holes alike. A map fills them with the even-odd
+            rule, so a hole stays a hole. Empty for a point.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoFeature.Point">
+            <summary>The position of a Point feature; null for a region.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Geo.GeoJsonReader">
+            <summary>
+            Reads a GeoJSON FeatureCollection into <see cref="T:BlazorDX.Primitives.Geo.GeoFeature"/>s, through the source-generated
+            <see cref="T:BlazorDX.Primitives.Geo.GeoJsonContext"/> (ADR 0002: no reflection, trim- and AOT-safe).
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Geo.GeoJsonReader.Read(System.String)">
+            <summary>
+            Reads a FeatureCollection. Polygon, MultiPolygon and Point geometries are kept; any other
+            geometry type, a position that is not two finite numbers, and a ring of fewer than three
+            positions are skipped.
+            </summary>
+            <exception cref="T:System.Text.Json.JsonException">
+            The text is not JSON, or not a FeatureCollection: not an object with a <c>features</c> array
+            (e.g. <c>null</c>, a bare Feature or geometry), or one whose <c>type</c> is something else.
+            </exception>
+        </member>
+        <member name="T:BlazorDX.Primitives.Geo.GeoJsonCollection">
+            <summary>Wire shape of a GeoJSON FeatureCollection (RFC 7946 §3.3).</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Geo.GeoJsonFeature">
+            <summary>Wire shape of a GeoJSON Feature (RFC 7946 §3.2).</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Geo.GeoJsonGeometry">
+            <summary>
+            Wire shape of a GeoJSON geometry. <see cref="P:BlazorDX.Primitives.Geo.GeoJsonGeometry.Coordinates"/> stays a <see cref="T:System.Text.Json.JsonElement"/>
+            because its nesting depends on <see cref="P:BlazorDX.Primitives.Geo.GeoJsonGeometry.Type"/>; <see cref="T:BlazorDX.Primitives.Geo.GeoJsonReader"/> walks it.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Geo.GeoJsonContext">
+            <summary>The source-generated <see cref="T:System.Text.Json.Serialization.JsonSerializerContext"/> for the GeoJSON wire types.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoJsonContext.GeoJsonCollection">
+            <summary>
+            Defines the source generated JSON serialization contract metadata for a given type.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoJsonContext.GeoJsonFeature">
+            <summary>
+            Defines the source generated JSON serialization contract metadata for a given type.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoJsonContext.GeoJsonGeometry">
+            <summary>
+            Defines the source generated JSON serialization contract metadata for a given type.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoJsonContext.DictionaryStringJsonElement">
+            <summary>
+            Defines the source generated JSON serialization contract metadata for a given type.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoJsonContext.ListGeoJsonFeature">
+            <summary>
+            Defines the source generated JSON serialization contract metadata for a given type.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoJsonContext.JsonElement">
+            <summary>
+            Defines the source generated JSON serialization contract metadata for a given type.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoJsonContext.String">
+            <summary>
+            Defines the source generated JSON serialization contract metadata for a given type.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoJsonContext.Default">
+            <summary>
+            The default <see cref="T:System.Text.Json.Serialization.JsonSerializerContext"/> associated with a default <see cref="T:System.Text.Json.JsonSerializerOptions"/> instance.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoJsonContext.GeneratedSerializerOptions">
+            <summary>
+            The source-generated options associated with this context.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Geo.GeoJsonContext.#ctor">
+            <inheritdoc/>
+        </member>
+        <member name="M:BlazorDX.Primitives.Geo.GeoJsonContext.#ctor(System.Text.Json.JsonSerializerOptions)">
+            <inheritdoc/>
+        </member>
+        <member name="M:BlazorDX.Primitives.Geo.GeoJsonContext.GetTypeInfo(System.Type)">
+            <inheritdoc/>
+        </member>
+        <member name="T:BlazorDX.Primitives.Geo.GeoProjectionKind">
+            <summary>The map projections <see cref="T:BlazorDX.Primitives.Geo.GeoProjection"/> draws with.</summary>
+        </member>
+        <member name="F:BlazorDX.Primitives.Geo.GeoProjectionKind.Equirectangular">
+            <summary>Plate carrée: longitude and latitude as plain x and y. Fine for small areas and world overviews.</summary>
+        </member>
+        <member name="F:BlazorDX.Primitives.Geo.GeoProjectionKind.WebMercator">
+            <summary>Web Mercator (EPSG:3857), the projection of web tile maps. Latitude is clamped to ±85.0511°.</summary>
+        </member>
+        <member name="F:BlazorDX.Primitives.Geo.GeoProjectionKind.Albers">
+            <summary>
+            Albers equal-area conic, the usual choice for a choropleth because it keeps areas true. Its
+            standard parallels sit at one sixth and five sixths of the data's latitude span and its
+            central meridian at the span's middle, so it suits whatever region the data covers.
+            </summary>
+        </member>
+        <member name="F:BlazorDX.Primitives.Geo.GeoProjectionKind.AlbersUsa">
+            <summary>
+            The United States as one composite, as US maps usually draw it: the lower 48 in Albers
+            equal-area (standard parallels 29.5° and 45.5° N, central meridian 96° W), with Alaska
+            (55° and 65° N, 154° W) at 0.35 scale and Hawaii (8° and 18° N, 157° W) at full scale moved
+            into framed insets at the lower left, under California and Arizona. A position north
+            of 50° N and west of 129° W (or east of 170° E, the far Aleutians) is Alaska's; one between
+            15° and 25° N and 165° and 150° W is Hawaii's; any other draws in the lower 48's
+            projection. <see cref="P:BlazorDX.Primitives.Geo.GeoProjection.Insets"/> frames each inset that holds a position.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Geo.GeoProjection">
+            <summary>
+            Projects longitude/latitude onto SVG coordinates, fitted into a width × height box with a
+            uniform scale, centred, north up. Pure math, no DOM: build one per layout, then
+            <see cref="M:BlazorDX.Primitives.Geo.GeoProjection.Project(BlazorDX.Primitives.Geo.GeoPosition)"/> every position.
+            </summary>
+            <remarks>
+            ponytail: no antimeridian handling. Data crossing ±180° (Alaska's Aleutians, Fiji, eastern
+            Russia) fits to its full longitude span and draws stretched; split or shift such features
+            before passing them, or add a wrap step here when a consumer needs one.
+            </remarks>
+        </member>
+        <member name="M:BlazorDX.Primitives.Geo.GeoProjection.#ctor(BlazorDX.Primitives.Geo.GeoProjectionKind,System.Collections.Generic.IReadOnlyList{BlazorDX.Primitives.Geo.GeoPosition},System.Double,System.Double,System.Double)">
+            <param name="kind">The projection.</param>
+            <param name="fitTo">The positions the box must hold; empty fits the whole world.</param>
+            <param name="width">The box width, in SVG user units.</param>
+            <param name="height">The box height.</param>
+            <param name="padding">Space kept clear on every side (room for point markers).</param>
+        </member>
+        <member name="P:BlazorDX.Primitives.Geo.GeoProjection.Insets">
+            <summary>
+            The frames of <see cref="F:BlazorDX.Primitives.Geo.GeoProjectionKind.AlbersUsa"/>'s insets (Alaska, then Hawaii) that
+            hold a fitted position, in SVG coordinates, each a little larger than what it holds. Empty
+            for every other projection.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Geo.GeoProjection.Project(BlazorDX.Primitives.Geo.GeoPosition)">
+            <summary>The SVG coordinates of <paramref name="position"/>: x grows east, y grows south.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Geo.GeoProjection.Conic">
+            <summary>An Albers equal-area conic on the unit sphere (Snyder, Map Projections: A Working Manual, eq. 14-1 to 14-6).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Geo.GeoProjection.Conic.#ctor(System.Double,System.Double,System.Double,System.Double)">
+            <summary>An Albers equal-area conic on the unit sphere (Snyder, Map Projections: A Working Manual, eq. 14-1 to 14-6).</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Grid.CsvWriter">
+            <summary>
+            The RFC 4180 CSV that DxDataGrid's export writes: a header row, then one row per item, CRLF line
+            ends, a field holding a comma, quote or line break quoted with its quotes doubled, and a field a
+            spreadsheet would run as a formula prefixed with <c>'</c> (CWE-1236).
+            </summary>
+        </member>
+        <member name="F:BlazorDX.Primitives.Grid.CsvWriter.MimeType">
+            <summary>The media type a .csv download is given.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.CsvWriter.Write(System.Collections.Generic.IReadOnlyList{System.String},System.Collections.Generic.IReadOnlyList{System.Collections.Generic.IReadOnlyList{System.String}})">
+            <summary>
+            The CSV of <paramref name="headers"/> then <paramref name="rows"/>, every field neutralized
+            and quoted as described on <see cref="T:BlazorDX.Primitives.Grid.CsvWriter"/>.
             </summary>
         </member>
         <member name="T:BlazorDX.Primitives.Grid.DataGridPrimitive`1">
@@ -1147,7 +2266,7 @@
             <summary>
             When true (the default), CSV/TSV export neutralizes cells that begin with a character a
             spreadsheet would treat as a formula/command (<c>= + - @</c>, tab, or a line break) by
-            prefixing a single quote — defeating CSV/formula injection (CWE-1236). Set false only when
+            prefixing a single quote, which defeats CSV/formula injection (CWE-1236). Set false only when
             exporting to a non-spreadsheet consumer that must receive the bytes verbatim.
             </summary>
         </member>
@@ -1271,6 +2390,9 @@
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.VisibleSlots">
             <summary>The display slots currently inside the virtualization window.</summary>
         </member>
+        <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.CellText(`0,System.Int32)">
+            <summary>The text a cell shows: its value in the column's format.</summary>
+        </member>
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ToggleGroup(System.Int32)">
             <summary>Toggles a group's expanded state and rebuilds the display list.</summary>
         </member>
@@ -1287,7 +2409,7 @@
             <summary>Sets (or clears) the contains-filter for a column and rebuilds the view.</summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.DistinctValues(System.Int32)">
-            <summary>The distinct values of a column (sorted, capped), for the filter menu.</summary>
+            <summary>The distinct texts a column shows (in the order of their values, capped), for the filter menu.</summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.IsValueChecked(System.Int32,System.String)">
             <summary>Whether a value is currently included (checked) for a column.</summary>
@@ -1337,7 +2459,7 @@
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.BeginEdit(System.Int32,System.Int32)">
             <summary>Enters edit mode for a cell, if the column is editable.</summary>
         </member>
-        <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.CancelEdit">
+        <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.CancelEditAsync">
             <summary>Cancels the in-progress edit without writing back.</summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.CommitEditAsync">
@@ -1410,9 +2532,10 @@
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.BuildPdf">
             <summary>
             Builds a paginated table PDF of the grid in display-column order over the
-            currently filtered rows in their sorted order. Cell text comes from the
-            generated accessor — no reflection. Hidden columns, group headers, and
-            aggregates are excluded, matching the CSV and Excel exports.
+            currently filtered rows in their sorted order. A cell prints what it shows, in
+            its column's format, or its value where the column shows a character the PDF's font
+            lacks; the CSV and Excel exports keep the value. Hidden columns, group headers, and
+            aggregates are excluded, as they are there.
             </summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ExportPdfAsync">
@@ -1512,6 +2635,31 @@
         </member>
         <member name="P:BlazorDX.Primitives.Grid.GridColumnAttribute.Order">
             <summary>Left-to-right column order; lower comes first.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.GridColumnAttribute.Format">
+            <summary>
+            The .NET format string a cell is shown in, in the current culture: <c>"N0"</c> shows 182000 as
+            182,000 in English and 182.000 in German, and <c>"d"</c> a date as the reader writes it. The value
+            itself is unchanged: sorting, CSV, Excel and the clipboard keep it. The PDF prints what the cells show,
+            or the column's values where its fonts lack a character. The text filter finds a number in either form
+            and a date as it shows; a remote data source gets the text as typed. A type that takes no format
+            (<c>string</c>, <c>bool</c>) ignores this.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.GridColumnAttribute.Align">
+            <summary>The side the column's text lines up on; by default numbers at the end, the rest at the start.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Grid.GridColumnAlign">
+            <summary>The side a grid column's header, filter, cells, editor and footer line up on.</summary>
+        </member>
+        <member name="F:BlazorDX.Primitives.Grid.GridColumnAlign.Auto">
+            <summary>A numeric column at the end, any other at the start.</summary>
+        </member>
+        <member name="F:BlazorDX.Primitives.Grid.GridColumnAlign.Start">
+            <summary>The start: the left, or the right under <c>dir="rtl"</c>.</summary>
+        </member>
+        <member name="F:BlazorDX.Primitives.Grid.GridColumnAlign.End">
+            <summary>The end: the right, or the left under <c>dir="rtl"</c>.</summary>
         </member>
         <member name="T:BlazorDX.Primitives.Grid.GridSortKey">
             <summary>A requested sort key: the column's index and header, and direction.</summary>
@@ -1698,6 +2846,12 @@
         <member name="P:BlazorDX.Primitives.Grid.GridColumnInfo.IsNumeric">
             <summary>Whether the column's values are numeric (and sortable by the Rust kernels).</summary>
         </member>
+        <member name="P:BlazorDX.Primitives.Grid.GridColumnInfo.Format">
+            <summary>The column's <see cref="P:BlazorDX.Primitives.Grid.GridColumnAttribute.Format"/>, or null when it has none.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.GridColumnInfo.Align">
+            <summary>The column's <see cref="P:BlazorDX.Primitives.Grid.GridColumnAttribute.Align"/>.</summary>
+        </member>
         <member name="T:BlazorDX.Primitives.Grid.IGridRowAccessor`1">
             <summary>
             Strongly-typed, reflection-free access to a row type's columns. The source
@@ -1711,7 +2865,20 @@
             <summary>The columns, already ordered by <see cref="P:BlazorDX.Primitives.Grid.GridColumnInfo.Order"/>.</summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.IGridRowAccessor`1.GetCellText(`0,System.Int32)">
-            <summary>Returns the display text for a cell.</summary>
+            <summary>Returns a cell's value as invariant text: what is exported, edited and compared.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.IGridRowAccessor`1.GetDisplayText(`0,System.Int32)">
+            <summary>
+            Returns the text a cell shows: its value in the column's <see cref="P:BlazorDX.Primitives.Grid.GridColumnInfo.Format"/> and the
+            current culture, or <see cref="M:BlazorDX.Primitives.Grid.IGridRowAccessor`1.GetCellText(`0,System.Int32)"/> without one. A number's text in a format depends on
+            nothing else in the row: the grid's filters keep it by value.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.IGridRowAccessor`1.CompareCells(`0,`0,System.Int32)">
+            <summary>
+            Orders two rows by a column: numbers, dates and times by their value, the rest by
+            <see cref="M:BlazorDX.Primitives.Grid.IGridRowAccessor`1.GetCellText(`0,System.Int32)"/>, ignoring case.
+            </summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.IGridRowAccessor`1.GetCellValue(`0,System.Int32)">
             <summary>Returns a cell's numeric value, or <see cref="F:System.Double.NaN"/> for non-numeric columns.</summary>
@@ -1737,7 +2904,7 @@
             <remarks>
             Rows are laid out as a simple grid on US-Letter pages, the header repeated in
             bold at the top of each page; cell text is left-aligned and truncated to its
-            column width. Text uses WinAnsi (ASCII) — characters outside it become '?'.
+            column width. Text uses Latin-1 and '€' — other characters become '?'.
             </remarks>
         </member>
         <member name="F:BlazorDX.Primitives.Grid.PdfWriter.MimeType">
@@ -1749,22 +2916,44 @@
             per-page header row, then each item of <paramref name="rows"/> is a row.
             </summary>
         </member>
+        <member name="M:BlazorDX.Primitives.Grid.PdfWriter.Prints(System.String)">
+            <summary>Whether the built-in fonts have every character of <paramref name="text"/>.</summary>
+        </member>
         <member name="T:BlazorDX.Primitives.Grid.PivotGridPrimitive`1">
             <summary>
             Tier 1 headless pivot table (cross-tab). Buckets rows by a row field and a
             column field, then aggregates a numeric value field within each bucket using
             the compute backend (Rust in the browser, managed C# on the server) — the same
             kernels the data grid uses. Row, column, and grand totals are aggregated from
-            the underlying values (not from the cells), so means stay correct. Renders
-            nothing itself; a Tier 2 component supplies the table markup.
+            the underlying values (not from the cells), so means stay correct. With two or
+            more <see cref="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.RowFields"/> the rows nest (Region &gt; Country &gt; City): every
+            parent row carries its level's subtotal, expands and collapses, and the active
+            row moves by the WAI-ARIA treegrid keys <see cref="T:BlazorDX.Primitives.Grid.TreeGridPrimitive`1"/> uses.
+            With two or more <see cref="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.ColumnFields"/> the columns nest the same way (Year &gt; Quarter):
+            every parent column expands and collapses, and its subtotal column follows its children.
+            Renders nothing itself; a Tier 2 component supplies the table markup.
             </summary>
             <typeparam name="TRow">The row type, bound through a generated accessor.</typeparam>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.RowField">
             <summary>Column index whose distinct values become pivot rows.</summary>
         </member>
+        <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.RowFields">
+            <summary>
+            Column indices nested as the row hierarchy, outermost first (Region, Country, City).
+            Two or more turn the rows into a tree with a subtotal on every parent row; unset,
+            <see cref="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.RowField"/> alone gives the flat cross-tab.
+            </summary>
+        </member>
         <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.ColumnField">
             <summary>Column index whose distinct values become pivot columns.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.ColumnFields">
+            <summary>
+            Column indices nested as the column hierarchy, outermost first (Year, Quarter). Two or more
+            give every parent column a subtotal column after its children; unset,
+            <see cref="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.ColumnField"/> alone gives one row of column headers.
+            </summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.ValueField">
             <summary>Numeric column index aggregated into the cells.</summary>
@@ -1773,13 +2962,73 @@
             <summary>Active compute backend name, for diagnostics UI.</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.RowKeys">
-            <summary>Distinct pivot-row keys, sorted.</summary>
+            <summary>Distinct pivot-row keys, sorted; with a hierarchy, every node's key, parents first.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.HasRowHierarchy">
+            <summary>Whether the rows nest (two or more <see cref="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.RowFields"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.VisibleRows">
+            <summary>The row nodes whose ancestors are all expanded, depth-first; <c>Row</c> is the node key.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.ActiveRowId">
+            <summary>Element id of the active row, for <c>aria-activedescendant</c>.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.HasActiveRow">
+            <summary>Whether a row is active (false only when the pivot has no rows).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.IsActiveRow(System.Int32)">
+            <summary>Whether the visible row at <paramref name="index"/> is the active row.</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.ColumnKeys">
-            <summary>Distinct pivot-column keys, sorted.</summary>
+            <summary>Distinct pivot-column keys, sorted; with a hierarchy, every node's key, parents first.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.HasColumnHierarchy">
+            <summary>Whether the columns nest (two or more <see cref="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.ColumnFields"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.VisibleColumns">
+            <summary>
+            The value columns in display order; <c>Row</c> is the column node key. A leaf or a collapsed
+            node is one column; an expanded node comes after its children, as its subtotal column.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.RowFieldHeader">
+            <summary>The row field's header; with a hierarchy, each level's joined by " › ".</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.ColumnFieldHeader">
+            <summary>The column field's header; with a hierarchy, each level's joined by " › ".</summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.Cell(System.String,System.String)">
             <summary>The aggregated value of one cell, or NaN when the bucket is empty.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.LeafCells">
+            <summary>The body cells of the innermost levels, collapsed or not: no subtotal rows or columns, no totals.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.RowLabel(System.String)">
+            <summary>The text of a node's own level: the last field value in its key.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.Toggle(System.String)">
+            <summary>Expands a collapsed node, or collapses an expanded one.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.ExpandAll">
+            <summary>Expands every node.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.CollapseAll">
+            <summary>Collapses every parent node, leaving the outermost level.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.ToggleColumn(System.String)">
+            <summary>Expands a collapsed column node, or collapses an expanded one.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.ExpandAllColumns">
+            <summary>Expands every column node.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.CollapseAllColumns">
+            <summary>Collapses every parent column node, leaving the outermost level.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.SetActiveRow(System.Int32)">
+            <summary>Makes the visible row at <paramref name="index"/> the active row (e.g. on click).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.PivotGridPrimitive`1.OnRowKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)">
+            <summary>Treegrid row keys: Up/Down/Home/End move, Right/Left expand/collapse or descend/ascend.</summary>
         </member>
         <member name="T:BlazorDX.Primitives.Grid.TreeGridRow`1">
             <summary>One visible row in a flattened tree: the row, its nesting depth, and state.</summary>
@@ -1788,6 +3037,20 @@
         <member name="M:BlazorDX.Primitives.Grid.TreeGridRow`1.#ctor(`0,System.Int32,System.Boolean,System.Boolean)">
             <summary>One visible row in a flattened tree: the row, its nesting depth, and state.</summary>
             <typeparam name="TRow">The row type.</typeparam>
+        </member>
+        <member name="T:BlazorDX.Primitives.Grid.TreeGridKeys">
+            <summary>
+            The WAI-ARIA treegrid row keys over a depth-first flattened row list, shared by
+            <see cref="T:BlazorDX.Primitives.Grid.TreeGridPrimitive`1"/> and <see cref="T:BlazorDX.Primitives.Grid.PivotGridPrimitive`1"/>.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.TreeGridKeys.Next``1(System.Collections.Generic.IReadOnlyList{BlazorDX.Primitives.Grid.TreeGridRow{``0}},System.Int32,System.String,System.Boolean@)">
+            <summary>
+            The active index after <paramref name="key"/>, or null when it is not a navigation key:
+            Up/Down step, Home/End jump, Right descends into an expanded row's first child, Left climbs
+            to the parent. <paramref name="toggle"/> is set, and the index left alone, when Right
+            expands a collapsed row or Left collapses an expanded one.
+            </summary>
         </member>
         <member name="T:BlazorDX.Primitives.Grid.TreeGridPrimitive`1">
             <summary>
@@ -1820,14 +3083,44 @@
         <member name="P:BlazorDX.Primitives.Grid.TreeGridPrimitive`1.VisibleRowCount">
             <summary>Total visible (flattened) rows, for aria-rowcount and virtualization.</summary>
         </member>
+        <member name="P:BlazorDX.Primitives.Grid.TreeGridPrimitive`1.ActiveRowId">
+            <summary>
+            The element id of the active (roving-focus) row, for <c>aria-activedescendant</c>.
+            Addressed by index into the flattened row list rather than a captured element
+            reference, so navigation works even when the active row is scrolled out of the
+            rendered window — the same reason <c>DataGridPrimitive</c> addresses its active cell
+            by slot rather than by element.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.TreeGridPrimitive`1.ActiveIndex">
+            <summary>The flattened-row position of the active row, or -1 when the tree is empty.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.TreeGridPrimitive`1.HasActiveRow">
+            <summary>Whether a row is currently active (false only when the tree has no rows).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.TreeGridPrimitive`1.IsActiveRow(System.Int32)">
+            <summary>Whether the flattened row at <paramref name="index"/> is the active row.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.TreeGridPrimitive`1.CellText(`0,System.Int32)">
+            <summary>The text a cell shows: its value in the column's format.</summary>
+        </member>
         <member name="M:BlazorDX.Primitives.Grid.TreeGridPrimitive`1.VisibleRows">
-            <summary>The flattened rows currently inside the virtualization window.</summary>
+            <summary>The flattened rows currently inside the virtualization window, paired with each row's absolute index into the full flattened list (needed to compare against <see cref="P:BlazorDX.Primitives.Grid.TreeGridPrimitive`1.ActiveIndex"/>).</summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.TreeGridPrimitive`1.Toggle(`0)">
             <summary>Toggles a node's expand state and rebuilds the visible list.</summary>
         </member>
-        <member name="M:BlazorDX.Primitives.Grid.TreeGridPrimitive`1.OnRowKeyDown(`0,System.String)">
-            <summary>Keyboard expand/collapse: Right opens, Left closes (or moves to a leaf's parent state).</summary>
+        <member name="M:BlazorDX.Primitives.Grid.TreeGridPrimitive`1.SetActiveRow(System.Int32)">
+            <summary>Makes the flattened row at <paramref name="index"/> the active row (e.g. on click).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.TreeGridPrimitive`1.OnKeyDownAsync(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)">
+            <summary>
+            Roving-row keyboard navigation, mirroring the WAI-ARIA tree pattern <c>DxTreeView</c>
+            already implements: Up/Down move the active row across the full flattened list (not
+            just the rendered window), Right expands a collapsed row or descends into an expanded
+            one's first child, Left collapses an expanded row or moves to its parent, Home/End jump
+            to the first/last row.
+            </summary>
         </member>
         <member name="T:BlazorDX.Primitives.Grid.XlsxWriter">
             <summary>
@@ -1927,6 +3220,11 @@
         <member name="F:BlazorDX.Primitives.Inputs.DatePickerPrimitive.CalendarCellCount">
             <summary>A calendar always shows six weeks so the layout never reflows.</summary>
         </member>
+        <member name="P:BlazorDX.Primitives.Inputs.DatePickerPrimitive.ResolvedPlaceholder">
+            <summary>
+            <see cref="P:BlazorDX.Primitives.Inputs.DatePickerPrimitive.Placeholder"/> if the consumer supplied one, otherwise the localized default.
+            </summary>
+        </member>
         <member name="P:BlazorDX.Primitives.Inputs.DatePickerPrimitive.Culture">
             <summary>Culture for the month label and selected-date text (defaults to current UI culture).</summary>
         </member>
@@ -1936,8 +3234,57 @@
         <member name="F:BlazorDX.Primitives.Inputs.DatePickerPrimitive.focusedDate">
             <summary>The day the keyboard cursor is on (drives aria-activedescendant).</summary>
         </member>
+        <member name="P:BlazorDX.Primitives.Inputs.DatePickerPrimitive.Fmt">
+            <summary>
+            The culture every date string in this component is formatted with. Protected rather than
+            private because the styled layer renders the day cells and their labels, and a second copy
+            of this expression there is a second thing to keep in step — the failure mode being a
+            French month header above day cells a screen reader announces in English.
+            </summary>
+        </member>
         <member name="M:BlazorDX.Primitives.Inputs.DatePickerPrimitive.CalendarDays">
             <summary>The 42 days of the calendar grid, starting on the Sunday on/before the 1st.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Inputs.DatePickerPrimitive.OnFirstControlKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)">
+            <summary>
+            Keydown on the panel's first control (the previous-month button): Shift+Tab leaves the
+            popup backwards, to the trigger, so it closes as it does when Tab leaves past the grid.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Interaction.CollectionEditPrimitive`1">
+            <summary>
+            Tier 1 headless editable list: reorder items by dragging or with the keyboard
+            (Alt+Arrow moves the focused item; Arrow alone moves focus — same contract as
+            <see cref="T:BlazorDX.Primitives.Interaction.SortablePrimitive"/>), plus add/remove a row. Generic over the item
+            type, unlike <see cref="T:BlazorDX.Primitives.Interaction.SortablePrimitive"/> (which is fixed to
+            <c>IReadOnlyList&lt;string&gt;</c> and has no add/remove), so it can back both an
+            array-of-scalar field (<c>T = string</c>) and an array-of-nested-object field
+            (<c>T</c> = the nested model type). Drag uses native HTML5 drag events — no JS
+            interop. Composes <see cref="T:BlazorDX.Primitives.Interaction.ListReorder"/> and <see cref="T:BlazorDX.Primitives.Navigation.RovingTabIndex"/>, the
+            same primitives <see cref="T:BlazorDX.Primitives.Interaction.SortablePrimitive"/> already uses. Renders no markup
+            itself.
+            </summary>
+            <typeparam name="T">The item type.</typeparam>
+        </member>
+        <member name="F:BlazorDX.Primitives.Interaction.CollectionEditPrimitive`1.Roving">
+            <summary>Roving state shared with the styled layer for focus/tabindex.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Interaction.CollectionEditPrimitive`1.NewItem">
+            <summary>Produces a new, blank item for <see cref="M:BlazorDX.Primitives.Interaction.CollectionEditPrimitive`1.AddAsync"/>.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Interaction.CollectionEditPrimitive`1.MoveByAsync(System.Int32,System.Int32)">
+            <summary>
+            Single-pointer (no-drag) reorder: moves the item at <paramref name="index"/>
+            by <paramref name="delta"/> slots. This is the WCAG 2.5.7 alternative to the
+            drag gesture, for pointer users who cannot press-hold-and-drag. Clamped by
+            <see cref="M:BlazorDX.Primitives.Interaction.CollectionEditPrimitive`1.ReorderAsync(System.Int32,System.Int32)"/>, so a no-op at the list edges.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Interaction.CollectionEditPrimitive`1.AddAsync">
+            <summary>Appends a new item (via <see cref="P:BlazorDX.Primitives.Interaction.CollectionEditPrimitive`1.NewItem"/>) and focuses it once rendered.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Interaction.CollectionEditPrimitive`1.RemoveAtAsync(System.Int32)">
+            <summary>Removes the item at <paramref name="index"/> and refocuses sensibly (the item now at that slot, or the new last item).</summary>
         </member>
         <member name="T:BlazorDX.Primitives.Interaction.ListReorder">
             <summary>
@@ -2108,11 +3455,23 @@
         <member name="F:BlazorDX.Primitives.Overlays.ComboBoxPrimitive`1.Roving">
             <summary>Roving state over the filtered options (highlight only; focus stays in the input).</summary>
         </member>
+        <member name="P:BlazorDX.Primitives.Overlays.ComboBoxPrimitive`1.ResolvedPlaceholder">
+            <summary>
+            <see cref="P:BlazorDX.Primitives.Overlays.ComboBoxPrimitive`1.Placeholder"/> if the consumer supplied one, otherwise the localized default.
+            </summary>
+        </member>
         <member name="P:BlazorDX.Primitives.Overlays.ComboBoxPrimitive`1.Filter">
             <summary>Current text in the input (also the filter term).</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Overlays.ComboBoxPrimitive`1.ActiveOptionId">
             <summary>The DOM id of the active option, for aria-activedescendant (empty when none).</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Overlays.ComboBoxPrimitiveResources">
+            <summary>
+            Resource-name anchor for <see cref="T:BlazorDX.Primitives.Overlays.ComboBoxPrimitive`1"/>, which is generic: the default localizer
+            factory derives a resource name from the <i>closed</i> type, so localizing against the
+            primitive itself would look for a different resource per type argument.
+            </summary>
         </member>
         <member name="T:BlazorDX.Primitives.Overlays.Command">
             <summary>One command in the palette: a title and the action to run.</summary>
@@ -2131,6 +3490,11 @@
         </member>
         <member name="F:BlazorDX.Primitives.Overlays.CommandPalettePrimitive.Roving">
             <summary>Roving state over the filtered commands (highlight only; focus stays in the input).</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Overlays.CommandPalettePrimitive.ResolvedPlaceholder">
+            <summary>
+            <see cref="P:BlazorDX.Primitives.Overlays.CommandPalettePrimitive.Placeholder"/> if the consumer supplied one, otherwise the localized default.
+            </summary>
         </member>
         <member name="T:BlazorDX.Primitives.Overlays.ContextMenuPrimitive">
             <summary>
@@ -2258,6 +3622,66 @@
         <member name="P:BlazorDX.Primitives.Overlays.MenuPrimitive.Trigger">
             <summary>The clickable anchor; clicking toggles the menu.</summary>
         </member>
+        <member name="T:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1">
+            <summary>
+            Tier 1 headless multi-select dropdown: an editable combobox whose text filters an anchored,
+            multiselectable listbox, with the chosen values kept in the order they were chosen. Focus stays in
+            the input and the active option is exposed through aria-activedescendant (the WAI-ARIA combobox
+            pattern). Option index 0 is "Select all", which toggles every visible, enabled option; option
+            <c>i + 1</c> is <c>Items[i]</c>. Renders no markup itself.
+            </summary>
+            <remarks>
+            Keys in the input: Down/Up open the list or move the active option; Enter toggles it; Space toggles
+            it too while the filter is empty or after an arrow key (once you are typing a filter, Space is a
+            space); Backspace in an empty filter removes the last chosen value; Escape and Tab close.
+            </remarks>
+            <typeparam name="TValue">The option value type.</typeparam>
+        </member>
+        <member name="F:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.Roving">
+            <summary>Roving state over [Select all, Items...] (highlight only; focus stays in the input).</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.Values">
+            <summary>The chosen values; two-way bindable with <c>@bind-Values</c>.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.FieldId">
+            <summary>The box around the chips and the input: the panel's anchor, and inside it a click is not "outside".</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.StatusId">
+            <summary>The polite status region the input is described by.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.Filter">
+            <summary>Current text in the input (the filter).</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.Selected">
+            <summary>The chosen values in the order they were chosen.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.Removed">
+            <summary>Text of the value the last removal took out (for the status region); null after any other change.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.ActiveOptionId">
+            <summary>The DOM id of the active option, for aria-activedescendant (empty when none).</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.AnySelectable">
+            <summary>Whether any visible option can be chosen (false: show the empty state, hide Select all).</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.AllSelected">
+            <summary>Whether every visible, enabled option is chosen (Select all's aria-selected).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.Matches(System.Int32)">
+            <summary>Whether <c>Items[item]</c> passes the filter (case-insensitive substring).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.TextOf(`0)">
+            <summary>The option text for a chosen value (its ToString when no option carries it).</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.Open">
+            <summary>Opens the list (the input's click handler); a no-op when it is already open.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.ToggleAsync(System.Int32)">
+            <summary>Toggles option <paramref name="index"/> (0 = Select all) and makes it the active option.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1.RemoveAsync(`0)">
+            <summary>Removes one chosen value (a chip's dismiss, or Backspace) and returns focus to the input.</summary>
+        </member>
         <member name="T:BlazorDX.Primitives.Overlays.PopoverPrimitive">
             <summary>
             Tier 1 headless popover: a floating panel anchored to a trigger. Composes the
@@ -2295,11 +3719,23 @@
         <member name="F:BlazorDX.Primitives.Overlays.SelectPrimitive`1.Roving">
             <summary>Roving-tabindex state, shared with the styled layer for highlight/tabindex.</summary>
         </member>
+        <member name="P:BlazorDX.Primitives.Overlays.SelectPrimitive`1.ResolvedPlaceholder">
+            <summary>
+            <see cref="P:BlazorDX.Primitives.Overlays.SelectPrimitive`1.Placeholder"/> if the consumer supplied one, otherwise the localized default.
+            </summary>
+        </member>
         <member name="P:BlazorDX.Primitives.Overlays.SelectPrimitive`1.HasSelection">
             <summary>Whether any option is currently selected (false shows the placeholder).</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Overlays.SelectPrimitive`1.DisplayText">
             <summary>The label of the selected option, or the placeholder when none is selected.</summary>
+        </member>
+        <member name="T:BlazorDX.Primitives.Overlays.SelectPrimitiveResources">
+            <summary>
+            Resource-name anchor for <see cref="T:BlazorDX.Primitives.Overlays.SelectPrimitive`1"/>, which is generic: the default localizer
+            factory derives a resource name from the <i>closed</i> type, so localizing against the
+            primitive itself would look for a different resource per type argument.
+            </summary>
         </member>
         <member name="T:BlazorDX.Primitives.Overlays.TooltipPrimitive">
             <summary>
@@ -2831,6 +4267,93 @@
             <summary>
             Toggles a value. In single mode this selects exactly the value; in multiple
             mode it adds the value if absent or removes it if present.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.DxStrings`1">
+            <summary>
+            Per-component localized-string lookup where localization is <b>optional</b>: every call site
+            supplies the English text, and that text is what renders when no <see cref="T:Microsoft.Extensions.Localization.IStringLocalizer`1"/>
+            is registered. A consumer who never localizes needs no <c>AddLocalization()</c> call and sees
+            no behavior change — which is the whole point.
+            </summary>
+            <remarks>
+            <para>
+            The alternative — <c>[Inject] IStringLocalizer&lt;T&gt;</c> directly, as ADR 0016's two pilots
+            originally did — resolves <b>unconditionally at component activation</b>, so a consumer who
+            hasn't called <c>AddLocalization()</c> gets an <see cref="T:System.InvalidOperationException"/> rather
+            than English. At two components that was an obscure edge; across the ~83 components carrying
+            user-facing text it would silently become a mandatory registration for the entire library.
+            See docs/adr/0021-optional-localization-and-rollout-guardrails.md and docs/localization.md.
+            </para>
+            <para>
+            The fallback also covers a <i>registered but incomplete</i> localizer:
+            <see cref="P:Microsoft.Extensions.Localization.LocalizedString.ResourceNotFound"/> means the key had no resource entry, in which
+            case <see cref="T:Microsoft.Extensions.Localization.IStringLocalizer"/> returns the raw <i>key</i> as its value. Rendering
+            "SelectAllRows" to a user is worse than rendering "Select all rows", so a not-found lookup
+            falls back too — this is the same class of bug ADR 0016 hit during Phase 0, where a broken
+            lookup returning the key was indistinguishable from a correct one.
+            </para>
+            <para>
+            Resolution is deferred and cached: the service lookup happens on first use, not at activation,
+            so a component that never renders a localized string never touches DI at all.
+            </para>
+            </remarks>
+            <typeparam name="T">
+            The type naming the resource file — normally the component itself (<c>DxAlert</c> →
+            <c>DxAlert.resx</c>). A generic component must use a non-generic marker type instead (see
+            <c>DxDataGridResources</c>): the default factory derives the resource name from the
+            <i>closed</i> generic type, so <c>DxDataGrid&lt;Person&gt;</c> and <c>DxDataGrid&lt;Order&gt;</c>
+            would each look for a differently-named resource.
+            </typeparam>
+        </member>
+        <member name="M:BlazorDX.DxStrings`1.#ctor(System.IServiceProvider)">
+            <summary>
+            Per-component localized-string lookup where localization is <b>optional</b>: every call site
+            supplies the English text, and that text is what renders when no <see cref="T:Microsoft.Extensions.Localization.IStringLocalizer`1"/>
+            is registered. A consumer who never localizes needs no <c>AddLocalization()</c> call and sees
+            no behavior change — which is the whole point.
+            </summary>
+            <remarks>
+            <para>
+            The alternative — <c>[Inject] IStringLocalizer&lt;T&gt;</c> directly, as ADR 0016's two pilots
+            originally did — resolves <b>unconditionally at component activation</b>, so a consumer who
+            hasn't called <c>AddLocalization()</c> gets an <see cref="T:System.InvalidOperationException"/> rather
+            than English. At two components that was an obscure edge; across the ~83 components carrying
+            user-facing text it would silently become a mandatory registration for the entire library.
+            See docs/adr/0021-optional-localization-and-rollout-guardrails.md and docs/localization.md.
+            </para>
+            <para>
+            The fallback also covers a <i>registered but incomplete</i> localizer:
+            <see cref="P:Microsoft.Extensions.Localization.LocalizedString.ResourceNotFound"/> means the key had no resource entry, in which
+            case <see cref="T:Microsoft.Extensions.Localization.IStringLocalizer"/> returns the raw <i>key</i> as its value. Rendering
+            "SelectAllRows" to a user is worse than rendering "Select all rows", so a not-found lookup
+            falls back too — this is the same class of bug ADR 0016 hit during Phase 0, where a broken
+            lookup returning the key was indistinguishable from a correct one.
+            </para>
+            <para>
+            Resolution is deferred and cached: the service lookup happens on first use, not at activation,
+            so a component that never renders a localized string never touches DI at all.
+            </para>
+            </remarks>
+            <typeparam name="T">
+            The type naming the resource file — normally the component itself (<c>DxAlert</c> →
+            <c>DxAlert.resx</c>). A generic component must use a non-generic marker type instead (see
+            <c>DxDataGridResources</c>): the default factory derives the resource name from the
+            <i>closed</i> generic type, so <c>DxDataGrid&lt;Person&gt;</c> and <c>DxDataGrid&lt;Order&gt;</c>
+            would each look for a differently-named resource.
+            </typeparam>
+        </member>
+        <member name="P:BlazorDX.DxStrings`1.Item(System.String,System.String)">
+            <summary>
+            The localized text for <paramref name="key"/>, falling back to <paramref name="english"/>
+            when no localizer is registered or the key has no resource entry.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.DxStrings`1.Item(System.String,System.String,System.Object[])">
+            <summary>
+            Composite-formatting overload: <paramref name="english"/> is a composite format string
+            (<c>"{0} of {1} columns"</c>) used both as the fallback and — deliberately — with the same
+            argument order the resource entry must use, so a translator sees the same placeholders.
             </summary>
         </member>
     </members>

@@ -7,7 +7,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>DxKanban: drag a card between columns; keyboard reorder within / move across.</summary>
-public sealed class KanbanTests : TestContext
+public sealed class KanbanTests : AsyncBunitContext
 {
     private static List<KanbanColumn> Board() =>
     [
@@ -23,7 +23,7 @@ public sealed class KanbanTests : TestContext
     {
         int changes = 0;
         List<KanbanColumn> cols = Board();
-        IRenderedComponent<DxKanban> board = RenderComponent<DxKanban>(p => p
+        IRenderedComponent<DxKanban> board = Render<DxKanban>(p => p
             .Add(k => k.Columns, cols)
             .Add(k => k.OnChange, EventCallback.Factory.Create(this, () => changes++)));
 
@@ -41,7 +41,7 @@ public sealed class KanbanTests : TestContext
     [Fact]
     public void Alt_arrow_reorders_within_a_column()
     {
-        IRenderedComponent<DxKanban> board = RenderComponent<DxKanban>(p => p.Add(k => k.Columns, Board()));
+        IRenderedComponent<DxKanban> board = Render<DxKanban>(p => p.Add(k => k.Columns, Board()));
 
         // Move "A" (first card of column 0) down → order becomes B, A, C.
         board.FindAll(".dx-kanban-column")[0].QuerySelectorAll(".dx-kanban-card")[0]
@@ -55,7 +55,7 @@ public sealed class KanbanTests : TestContext
     [Fact]
     public void Ctrl_arrow_moves_a_card_to_the_adjacent_column()
     {
-        IRenderedComponent<DxKanban> board = RenderComponent<DxKanban>(p => p.Add(k => k.Columns, Board()));
+        IRenderedComponent<DxKanban> board = Render<DxKanban>(p => p.Add(k => k.Columns, Board()));
 
         board.FindAll(".dx-kanban-column")[0].QuerySelectorAll(".dx-kanban-card")[0]
             .KeyDown(new KeyboardEventArgs { Key = "ArrowRight", CtrlKey = true });

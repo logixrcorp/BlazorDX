@@ -13,7 +13,7 @@ public partial class DataGridPrimitive<TRow>
     // Rebuilds the flat slot list from the current (filtered) row order and grouping.
     private void RebuildSlots()
     {
-        int[] order = FilteredOrder();
+        int[] order = visibleOrder = FilteredOrder();
         List<GridRowSlot> rebuilt = new(order.Length);
 
         if (!IsGrouped)
@@ -50,7 +50,7 @@ public partial class DataGridPrimitive<TRow>
         Dictionary<string, Group> byKey = new(StringComparer.OrdinalIgnoreCase);
         foreach (int rowIndex in order)
         {
-            string key = Accessor.GetCellText(Items[rowIndex], GroupByColumn);
+            string key = CellText(Items[rowIndex], GroupByColumn);
             if (!byKey.TryGetValue(key, out Group? group))
             {
                 group = new Group(key);
@@ -61,7 +61,8 @@ public partial class DataGridPrimitive<TRow>
             group.RowIndices.Add(rowIndex);
         }
 
-        built.Sort((left, right) => string.Compare(left.Key, right.Key, StringComparison.OrdinalIgnoreCase));
+        built.Sort((left, right) =>
+            Accessor.CompareCells(Items[left.RowIndices[0]], Items[right.RowIndices[0]], GroupByColumn));
         return built;
     }
 

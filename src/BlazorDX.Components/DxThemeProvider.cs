@@ -6,7 +6,8 @@ namespace BlazorDX.Components;
 /// <summary>
 /// Scopes a theme over its children by setting <c>data-dx-theme</c> (light/dark)
 /// and optional inline token overrides. Everything inside inherits the tokens via
-/// CSS custom properties — no per-component wiring. Requires dx-theme.css.
+/// CSS custom properties — no per-component wiring. Requires dx-theme.css. It sets the text
+/// colour and paints no background: put the dark theme on a dark one, such as var(--dx-surface).
 /// </summary>
 public sealed class DxThemeProvider : ComponentBase
 {

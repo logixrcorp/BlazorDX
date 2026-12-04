@@ -87,6 +87,9 @@ public sealed class Ticket
     /// <summary>True when the resolution SLA has elapsed and the record is still unresolved.</summary>
     public bool SlaBreached => !IsResolved && DateTime.Now > ResolveDueAt;
 
+    /// <summary>True when an unresolved record has used 70% of its resolution SLA.</summary>
+    public bool SlaAtRisk => !IsResolved && !SlaBreached && SlaConsumedPercent >= 70;
+
     /// <summary>0–100% of the resolution SLA window consumed (clamped).</summary>
     public double SlaConsumedPercent
     {
@@ -113,8 +116,8 @@ public sealed class Ticket
         Short = ShortDescription,
         Group = AssignmentGroup,
         AssignedTo = AssignedTo,
-        Ci = ConfigItem ?? "—",
-        Sla = IsResolved ? "Met" : SlaBreached ? "Breached" : "On track",
+        Ci = ConfigItem ?? string.Empty,
+        Sla = ItilUi.SlaLabel(this),
         Updated = Updated.ToString("MMM d, HH:mm"),
     };
 }

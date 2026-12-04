@@ -15,7 +15,7 @@ namespace BlazorDX.Components.Tests;
 /// the one exception (it composes DxTooltip, which needs IAnchorInterop), so the DI registration
 /// below covers the whole class rather than adding a second test class just for that.
 /// </summary>
-public sealed class EditorialTests : TestContext
+public sealed class EditorialTests : AsyncBunitContext
 {
     public EditorialTests()
     {
@@ -25,7 +25,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void Layout_renders_text_only_hero_by_default()
     {
-        IRenderedComponent<DxEditorialLayout> layout = RenderComponent<DxEditorialLayout>(p => p
+        IRenderedComponent<DxEditorialLayout> layout = Render<DxEditorialLayout>(p => p
             .Add(l => l.Title, "A Title")
             .Add(l => l.Published, new DateOnly(2026, 7, 17)));
 
@@ -39,7 +39,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void Layout_renders_photo_hero_when_HeroImageSrc_set()
     {
-        IRenderedComponent<DxEditorialLayout> layout = RenderComponent<DxEditorialLayout>(p => p
+        IRenderedComponent<DxEditorialLayout> layout = Render<DxEditorialLayout>(p => p
             .Add(l => l.Title, "A Title")
             .Add(l => l.Published, new DateOnly(2026, 7, 17))
             .Add(l => l.HeroImageSrc, "hero.jpg")
@@ -56,11 +56,11 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void Layout_shows_reading_minutes_only_when_set_and_wraps_a_default_footer()
     {
-        IRenderedComponent<DxEditorialLayout> withMinutes = RenderComponent<DxEditorialLayout>(p => p
+        IRenderedComponent<DxEditorialLayout> withMinutes = Render<DxEditorialLayout>(p => p
             .Add(l => l.Title, "T").Add(l => l.Published, new DateOnly(2026, 1, 1)).Add(l => l.ReadingMinutes, 7));
         Assert.Contains("7 min read", withMinutes.Find(".dx-editorial-meta").TextContent);
 
-        IRenderedComponent<DxEditorialLayout> withoutMinutes = RenderComponent<DxEditorialLayout>(p => p
+        IRenderedComponent<DxEditorialLayout> withoutMinutes = Render<DxEditorialLayout>(p => p
             .Add(l => l.Title, "T").Add(l => l.Published, new DateOnly(2026, 1, 1)));
         Assert.DoesNotContain("min read", withoutMinutes.Find(".dx-editorial-meta").TextContent);
 
@@ -72,7 +72,7 @@ public sealed class EditorialTests : TestContext
     public void Footer_renders_custom_cards_over_defaults()
     {
         DxEditorialFooter.FooterCard[] cards = [new("Eyebrow", "Title", "Body", "/somewhere", External: true)];
-        IRenderedComponent<DxEditorialFooter> footer = RenderComponent<DxEditorialFooter>(p => p
+        IRenderedComponent<DxEditorialFooter> footer = Render<DxEditorialFooter>(p => p
             .Add(f => f.Cards, cards));
 
         var card = footer.Find("a.dx-editorial-footer-card");
@@ -85,13 +85,13 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void Figure_renders_caption_only_when_set()
     {
-        IRenderedComponent<DxEditorialFigure> withCaption = RenderComponent<DxEditorialFigure>(p => p
+        IRenderedComponent<DxEditorialFigure> withCaption = Render<DxEditorialFigure>(p => p
             .Add(f => f.Caption, "A caption")
             .AddChildContent("<img src=\"x.jpg\" alt=\"x\" />"));
         Assert.Equal("A caption", withCaption.Find("figcaption").TextContent);
         Assert.NotNull(withCaption.Find(".dx-editorial-figure-art img"));
 
-        IRenderedComponent<DxEditorialFigure> withoutCaption = RenderComponent<DxEditorialFigure>(p => p
+        IRenderedComponent<DxEditorialFigure> withoutCaption = Render<DxEditorialFigure>(p => p
             .AddChildContent("<img src=\"x.jpg\" alt=\"x\" />"));
         Assert.Empty(withoutCaption.FindAll("figcaption"));
     }
@@ -99,13 +99,13 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void Spread_reverses_column_order_and_renders_spec_card_only_when_set()
     {
-        IRenderedComponent<DxEditorialSpread> plain = RenderComponent<DxEditorialSpread>(p => p
+        IRenderedComponent<DxEditorialSpread> plain = Render<DxEditorialSpread>(p => p
             .Add(s => s.ImageSrc, "x.jpg").Add(s => s.ImageAlt, "alt")
             .Add(s => s.Title, "A Title"));
         Assert.DoesNotContain("dx-editorial-spread--reverse", plain.Find("section").ClassName);
         Assert.Empty(plain.FindAll(".dx-editorial-spread-spec"));
 
-        IRenderedComponent<DxEditorialSpread> reversedWithSpec = RenderComponent<DxEditorialSpread>(p => p
+        IRenderedComponent<DxEditorialSpread> reversedWithSpec = Render<DxEditorialSpread>(p => p
             .Add(s => s.ImageSrc, "x.jpg").Add(s => s.ImageAlt, "alt")
             .Add(s => s.Title, "A Title").Add(s => s.Reverse, true)
             .Add(s => s.SpecLabel, "Verified by").Add(s => s.SpecValue, "A Test"));
@@ -117,12 +117,12 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void PullQuote_renders_attribution_only_when_set()
     {
-        IRenderedComponent<DxEditorialPullQuote> withAttribution = RenderComponent<DxEditorialPullQuote>(p => p
+        IRenderedComponent<DxEditorialPullQuote> withAttribution = Render<DxEditorialPullQuote>(p => p
             .Add(q => q.Attribution, "Someone").AddChildContent("A quote."));
         Assert.Equal("A quote.", withAttribution.Find("blockquote").TextContent);
         Assert.Equal("Someone", withAttribution.Find("cite").TextContent);
 
-        IRenderedComponent<DxEditorialPullQuote> withoutAttribution = RenderComponent<DxEditorialPullQuote>(p => p
+        IRenderedComponent<DxEditorialPullQuote> withoutAttribution = Render<DxEditorialPullQuote>(p => p
             .AddChildContent("A quote."));
         Assert.Empty(withoutAttribution.FindAll("cite"));
     }
@@ -130,12 +130,12 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void Sidebar_renders_icon_and_caveat_only_when_set()
     {
-        IRenderedComponent<DxEditorialSidebar> bare = RenderComponent<DxEditorialSidebar>(p => p
+        IRenderedComponent<DxEditorialSidebar> bare = Render<DxEditorialSidebar>(p => p
             .Add(s => s.Title, "A Title").AddChildContent("Body"));
         Assert.Empty(bare.FindAll(".dx-editorial-sidebar-title span"));
         Assert.Empty(bare.FindAll(".dx-editorial-sidebar-caveat"));
 
-        IRenderedComponent<DxEditorialSidebar> full = RenderComponent<DxEditorialSidebar>(p => p
+        IRenderedComponent<DxEditorialSidebar> full = Render<DxEditorialSidebar>(p => p
             .Add(s => s.Title, "A Title").Add(s => s.Icon, "🔒")
             .Add(s => s.Caveat, (RenderFragment)(b => b.AddContent(0, "A caveat")))
             .AddChildContent("Body"));
@@ -147,7 +147,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void Dissipation_renders_the_requested_dot_count_with_an_accessible_label()
     {
-        IRenderedComponent<DxEditorialDissipation> dots = RenderComponent<DxEditorialDissipation>(p => p
+        IRenderedComponent<DxEditorialDissipation> dots = Render<DxEditorialDissipation>(p => p
             .Add(d => d.DotCount, 6).Add(d => d.AriaLabel, "Fading out"));
 
         var root = dots.Find(".dx-editorial-dissipation");
@@ -159,7 +159,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void ScrollyStage_carries_the_index_as_a_data_attribute_for_the_ghost_numeral()
     {
-        IRenderedComponent<DxEditorialScrollyStage> stage = RenderComponent<DxEditorialScrollyStage>(p => p
+        IRenderedComponent<DxEditorialScrollyStage> stage = Render<DxEditorialScrollyStage>(p => p
             .Add(s => s.Index, "01").Add(s => s.Title, "A Stage").Add(s => s.Glyph, "✉")
             .AddChildContent("Body"));
 
@@ -172,7 +172,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void Scrollytelling_renders_intro_and_forwards_stage_children()
     {
-        IRenderedComponent<DxEditorialScrollytelling> scrolly = RenderComponent<DxEditorialScrollytelling>(p => p
+        IRenderedComponent<DxEditorialScrollytelling> scrolly = Render<DxEditorialScrollytelling>(p => p
             .Add(s => s.Intro, "Follow along")
             .AddChildContent<DxEditorialScrollyStage>(stage => stage
                 .Add(s => s.Index, "01").Add(s => s.Title, "A Stage")));
@@ -189,7 +189,7 @@ public sealed class EditorialTests : TestContext
             new("First section", "first"),
             new("Second section", "second"),
         ];
-        IRenderedComponent<DxEditorialTableOfContents> toc = RenderComponent<DxEditorialTableOfContents>(p => p
+        IRenderedComponent<DxEditorialTableOfContents> toc = Render<DxEditorialTableOfContents>(p => p
             .Add(t => t.Entries, entries).Add(t => t.Heading, "On this page"));
 
         Assert.Equal("On this page", toc.Find(".dx-editorial-toc-heading").TextContent);
@@ -203,7 +203,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void ReadingProgress_renders_a_decorative_fixed_bar()
     {
-        IRenderedComponent<DxEditorialReadingProgress> bar = RenderComponent<DxEditorialReadingProgress>();
+        IRenderedComponent<DxEditorialReadingProgress> bar = Render<DxEditorialReadingProgress>();
 
         var root = bar.Find(".dx-editorial-reading-progress");
         Assert.Equal("true", root.GetAttribute("aria-hidden"));
@@ -212,7 +212,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void DropCap_wraps_content_in_a_marker_paragraph_without_altering_it()
     {
-        IRenderedComponent<DxEditorialDropCap> p = RenderComponent<DxEditorialDropCap>(cfg => cfg
+        IRenderedComponent<DxEditorialDropCap> p = Render<DxEditorialDropCap>(cfg => cfg
             .AddChildContent("Once upon a time."));
 
         var root = p.Find("p.dx-editorial-dropcap");
@@ -222,7 +222,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void AuthorBio_derives_initials_from_name_and_links_the_name_when_a_profile_url_is_set()
     {
-        IRenderedComponent<DxEditorialAuthorBio> bio = RenderComponent<DxEditorialAuthorBio>(p => p
+        IRenderedComponent<DxEditorialAuthorBio> bio = Render<DxEditorialAuthorBio>(p => p
             .Add(a => a.Name, "Ada Lovelace")
             .Add(a => a.Role, "Contributor")
             .Add(a => a.ProfileUrl, "/authors/ada")
@@ -239,7 +239,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void AuthorBio_renders_plain_name_text_without_a_profile_url()
     {
-        IRenderedComponent<DxEditorialAuthorBio> bio = RenderComponent<DxEditorialAuthorBio>(p => p
+        IRenderedComponent<DxEditorialAuthorBio> bio = Render<DxEditorialAuthorBio>(p => p
             .Add(a => a.Name, "Grace Hopper"));
 
         Assert.Empty(bio.FindAll(".dx-editorial-author-bio-name a"));
@@ -251,7 +251,7 @@ public sealed class EditorialTests : TestContext
     public void TagList_renders_a_link_per_tag()
     {
         DxEditorialTagList.Tag[] tags = [new("Security", "/topics/security"), new("WebAssembly", "/topics/wasm")];
-        IRenderedComponent<DxEditorialTagList> list = RenderComponent<DxEditorialTagList>(p => p.Add(t => t.Tags, tags));
+        IRenderedComponent<DxEditorialTagList> list = Render<DxEditorialTagList>(p => p.Add(t => t.Tags, tags));
 
         var links = list.FindAll("a.dx-editorial-tag");
         Assert.Equal(2, links.Count);
@@ -267,7 +267,7 @@ public sealed class EditorialTests : TestContext
             new("Title A", "Summary A", "/a", "Article"),
             new("Title B", "Summary B", "/b"),
         ];
-        IRenderedComponent<DxEditorialRelated> related = RenderComponent<DxEditorialRelated>(p => p
+        IRenderedComponent<DxEditorialRelated> related = Render<DxEditorialRelated>(p => p
             .Add(r => r.Entries, entries).Add(r => r.Heading, "More reading"));
 
         Assert.Equal("More reading", related.Find(".dx-editorial-related-heading").TextContent);
@@ -280,7 +280,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void Related_renders_nothing_when_entries_are_empty()
     {
-        IRenderedComponent<DxEditorialRelated> related = RenderComponent<DxEditorialRelated>(p => p
+        IRenderedComponent<DxEditorialRelated> related = Render<DxEditorialRelated>(p => p
             .Add(r => r.Entries, Array.Empty<DxEditorialRelated.RelatedEntry>()));
 
         Assert.Empty(related.FindAll("section"));
@@ -289,7 +289,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void SeriesNav_renders_both_links_when_both_sides_given()
     {
-        IRenderedComponent<DxEditorialSeriesNav> nav = RenderComponent<DxEditorialSeriesNav>(p => p
+        IRenderedComponent<DxEditorialSeriesNav> nav = Render<DxEditorialSeriesNav>(p => p
             .Add(n => n.PreviousTitle, "Part One").Add(n => n.PreviousRoute, "/part-one")
             .Add(n => n.NextTitle, "Part Three").Add(n => n.NextRoute, "/part-three"));
 
@@ -302,7 +302,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void SeriesNav_renders_only_next_and_applies_the_single_modifier_when_previous_is_omitted()
     {
-        IRenderedComponent<DxEditorialSeriesNav> nav = RenderComponent<DxEditorialSeriesNav>(p => p
+        IRenderedComponent<DxEditorialSeriesNav> nav = Render<DxEditorialSeriesNav>(p => p
             .Add(n => n.NextTitle, "Part Two").Add(n => n.NextRoute, "/part-two"));
 
         var root = nav.Find("nav.dx-editorial-series-nav");
@@ -314,7 +314,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void SeriesNav_renders_nothing_when_neither_side_is_given()
     {
-        IRenderedComponent<DxEditorialSeriesNav> nav = RenderComponent<DxEditorialSeriesNav>();
+        IRenderedComponent<DxEditorialSeriesNav> nav = Render<DxEditorialSeriesNav>();
 
         Assert.Empty(nav.FindAll("nav"));
     }
@@ -322,12 +322,12 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void InsetFigure_applies_the_right_modifier_and_renders_the_caption_when_set()
     {
-        IRenderedComponent<DxEditorialInsetFigure> left = RenderComponent<DxEditorialInsetFigure>(p => p
+        IRenderedComponent<DxEditorialInsetFigure> left = Render<DxEditorialInsetFigure>(p => p
             .Add(f => f.Caption, "A caption").AddChildContent("<img src=\"x.jpg\" alt=\"x\" />"));
         Assert.DoesNotContain("dx-editorial-inset-figure--right", left.Find("figure").ClassName);
         Assert.Equal("A caption", left.Find("figcaption").TextContent);
 
-        IRenderedComponent<DxEditorialInsetFigure> right = RenderComponent<DxEditorialInsetFigure>(p => p
+        IRenderedComponent<DxEditorialInsetFigure> right = Render<DxEditorialInsetFigure>(p => p
             .Add(f => f.Right, true).AddChildContent("<img src=\"x.jpg\" alt=\"x\" />"));
         Assert.Contains("dx-editorial-inset-figure--right", right.Find("figure").ClassName);
         Assert.Empty(right.FindAll("figcaption"));
@@ -341,7 +341,7 @@ public sealed class EditorialTests : TestContext
             new("256-bit", "AES-GCM key size", "Authenticated encryption"),
             new("0", "Plaintext copies stored"),
         ];
-        IRenderedComponent<DxEditorialStatRow> row = RenderComponent<DxEditorialStatRow>(p => p.Add(s => s.Stats, stats));
+        IRenderedComponent<DxEditorialStatRow> row = Render<DxEditorialStatRow>(p => p.Add(s => s.Stats, stats));
 
         var values = row.FindAll(".dx-editorial-stat-value");
         Assert.Equal(2, values.Count);
@@ -352,13 +352,13 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void FootnoteRef_and_Footnotes_link_to_each_other_by_number()
     {
-        IRenderedComponent<DxEditorialFootnoteRef> reference = RenderComponent<DxEditorialFootnoteRef>(p => p.Add(r => r.Number, 1));
+        IRenderedComponent<DxEditorialFootnoteRef> reference = Render<DxEditorialFootnoteRef>(p => p.Add(r => r.Number, 1));
         var refLink = reference.Find("sup.dx-editorial-footnote-ref a");
         Assert.Equal("fnref-1", refLink.GetAttribute("id"));
         Assert.Equal("#fn-1", refLink.GetAttribute("href"));
 
         DxEditorialFootnotes.FootnoteEntry[] entries = [new(1, "MCP: Model Context Protocol.")];
-        IRenderedComponent<DxEditorialFootnotes> footnotes = RenderComponent<DxEditorialFootnotes>(p => p.Add(f => f.Entries, entries));
+        IRenderedComponent<DxEditorialFootnotes> footnotes = Render<DxEditorialFootnotes>(p => p.Add(f => f.Entries, entries));
         var item = footnotes.Find("li");
         Assert.Equal("fn-1", item.GetAttribute("id"));
         Assert.Contains("MCP: Model Context Protocol.", item.TextContent);
@@ -368,7 +368,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void Footnotes_renders_nothing_when_entries_are_empty()
     {
-        IRenderedComponent<DxEditorialFootnotes> footnotes = RenderComponent<DxEditorialFootnotes>(p => p
+        IRenderedComponent<DxEditorialFootnotes> footnotes = Render<DxEditorialFootnotes>(p => p
             .Add(f => f.Entries, Array.Empty<DxEditorialFootnotes.FootnoteEntry>()));
 
         Assert.Empty(footnotes.FindAll("section"));
@@ -377,7 +377,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void GlossaryTerm_renders_a_focusable_trigger_and_the_definition_panel()
     {
-        IRenderedComponent<DxEditorialGlossaryTerm> term = RenderComponent<DxEditorialGlossaryTerm>(p => p
+        IRenderedComponent<DxEditorialGlossaryTerm> term = Render<DxEditorialGlossaryTerm>(p => p
             .Add(t => t.Term, "ECDH").Add(t => t.Definition, "Elliptic-Curve Diffie-Hellman."));
 
         var trigger = term.Find(".dx-editorial-glossary-term");
@@ -388,7 +388,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void ShareBar_encodes_url_and_title_into_real_share_intent_links()
     {
-        IRenderedComponent<DxEditorialShareBar> bar = RenderComponent<DxEditorialShareBar>(p => p
+        IRenderedComponent<DxEditorialShareBar> bar = Render<DxEditorialShareBar>(p => p
             .Add(s => s.Url, "https://example.com/a b").Add(s => s.Title, "A & B"));
 
         var links = bar.FindAll("a.dx-editorial-share-link");
@@ -405,7 +405,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void ShareBar_omits_the_email_link_when_ShowEmail_is_false()
     {
-        IRenderedComponent<DxEditorialShareBar> bar = RenderComponent<DxEditorialShareBar>(p => p
+        IRenderedComponent<DxEditorialShareBar> bar = Render<DxEditorialShareBar>(p => p
             .Add(s => s.Url, "https://example.com").Add(s => s.Title, "T").Add(s => s.ShowEmail, false));
 
         Assert.Equal(2, bar.FindAll("a.dx-editorial-share-link").Count);
@@ -415,7 +415,7 @@ public sealed class EditorialTests : TestContext
     public void NewsletterSignup_invokes_OnSubscribe_with_the_typed_email_on_submit()
     {
         string? submitted = null;
-        IRenderedComponent<DxEditorialNewsletterSignup> form = RenderComponent<DxEditorialNewsletterSignup>(p => p
+        IRenderedComponent<DxEditorialNewsletterSignup> form = Render<DxEditorialNewsletterSignup>(p => p
             .Add(f => f.OnSubscribe, EventCallback.Factory.Create<string>(this, v => submitted = v)));
 
         Assert.Empty(form.FindAll(".dx-editorial-newsletter-description"));
@@ -429,7 +429,7 @@ public sealed class EditorialTests : TestContext
     public void NewsletterSignup_does_not_invoke_OnSubscribe_when_the_email_is_blank()
     {
         var invoked = false;
-        IRenderedComponent<DxEditorialNewsletterSignup> form = RenderComponent<DxEditorialNewsletterSignup>(p => p
+        IRenderedComponent<DxEditorialNewsletterSignup> form = Render<DxEditorialNewsletterSignup>(p => p
             .Add(f => f.OnSubscribe, EventCallback.Factory.Create<string>(this, _ => invoked = true)));
 
         form.Find("form").Submit();
@@ -440,7 +440,7 @@ public sealed class EditorialTests : TestContext
     [Fact]
     public void Listen_renders_a_native_audio_element_with_the_given_source()
     {
-        IRenderedComponent<DxEditorialListen> listen = RenderComponent<DxEditorialListen>(p => p
+        IRenderedComponent<DxEditorialListen> listen = Render<DxEditorialListen>(p => p
             .Add(l => l.AudioSrc, "narration.mp3"));
 
         var audio = listen.Find("audio.dx-editorial-listen-audio");

@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Culture-aware formatting/parsing and RTL direction.</summary>
-public sealed class DxGlobalizationTests : TestContext
+public sealed class DxGlobalizationTests : AsyncBunitContext
 {
     private static readonly CultureInfo De = new("de-DE");
 
@@ -21,7 +21,7 @@ public sealed class DxGlobalizationTests : TestContext
     [Fact]
     public void Numeric_formats_for_the_bound_culture()
     {
-        IRenderedComponent<DxNumeric<decimal>> num = RenderComponent<DxNumeric<decimal>>(parameters => parameters
+        IRenderedComponent<DxNumeric<decimal>> num = Render<DxNumeric<decimal>>(parameters => parameters
             .Add(n => n.Value, 1234.5m)
             .Add(n => n.Format, "N2")
             .Add(n => n.Culture, De));
@@ -34,7 +34,7 @@ public sealed class DxGlobalizationTests : TestContext
     public void Numeric_parses_culture_specific_input()
     {
         decimal? bound = null;
-        IRenderedComponent<DxNumeric<decimal>> num = RenderComponent<DxNumeric<decimal>>(parameters => parameters
+        IRenderedComponent<DxNumeric<decimal>> num = Render<DxNumeric<decimal>>(parameters => parameters
             .Add(n => n.Culture, De)
             .Add(n => n.ValueChanged, v => bound = v));
 
@@ -48,7 +48,7 @@ public sealed class DxGlobalizationTests : TestContext
         // Without a Culture, the invariant '.' decimal still round-trips under the
         // test host's default culture.
         decimal? bound = null;
-        IRenderedComponent<DxNumeric<decimal>> num = RenderComponent<DxNumeric<decimal>>(parameters => parameters
+        IRenderedComponent<DxNumeric<decimal>> num = Render<DxNumeric<decimal>>(parameters => parameters
             .Add(n => n.ValueChanged, v => bound = v));
 
         num.Find(".dx-num-input").Change("12.5");
@@ -58,7 +58,7 @@ public sealed class DxGlobalizationTests : TestContext
     [Fact]
     public void ThemeProvider_sets_the_text_direction()
     {
-        IRenderedComponent<DxThemeProvider> theme = RenderComponent<DxThemeProvider>(parameters => parameters
+        IRenderedComponent<DxThemeProvider> theme = Render<DxThemeProvider>(parameters => parameters
             .Add(t => t.Direction, "rtl")
             .Add(t => t.ChildContent, (Microsoft.AspNetCore.Components.RenderFragment)(b => b.AddContent(0, "x"))));
 
@@ -68,7 +68,7 @@ public sealed class DxGlobalizationTests : TestContext
     [Fact]
     public void DatePicker_month_label_uses_the_bound_culture()
     {
-        IRenderedComponent<DxDatePicker> picker = RenderComponent<DxDatePicker>(parameters => parameters
+        IRenderedComponent<DxDatePicker> picker = Render<DxDatePicker>(parameters => parameters
             .Add(p => p.Culture, De));
 
         picker.Find(".dx-date-trigger").Click();   // open the calendar

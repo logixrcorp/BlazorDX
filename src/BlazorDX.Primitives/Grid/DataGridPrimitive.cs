@@ -20,6 +20,7 @@ namespace BlazorDX.Primitives.Grid;
 public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
 {
     private int[] rowOrder = [];
+    private int[] visibleOrder = [];   // FilteredOrder as RebuildSlots last found it
     private int[] columnOrder = [];
     private readonly List<(int Column, bool Descending)> sortKeys = new();
     private readonly HashSet<int> hiddenColumns = new();
@@ -91,7 +92,7 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
     /// <summary>
     /// When true (the default), CSV/TSV export neutralizes cells that begin with a character a
     /// spreadsheet would treat as a formula/command (<c>= + - @</c>, tab, or a line break) by
-    /// prefixing a single quote — defeating CSV/formula injection (CWE-1236). Set false only when
+    /// prefixing a single quote, which defeats CSV/formula injection (CWE-1236). Set false only when
     /// exporting to a non-spreadsheet consumer that must receive the bytes verbatim.
     /// </summary>
     [Parameter] public bool SanitizeExportFormulas { get; set; } = true;
@@ -399,7 +400,8 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
     protected TRow RowAt(int rowIndex) =>
         RemoteGrouped ? RemoteGroupRowAt(rowIndex) : RemoteMode ? remoteRows[rowIndex] : Items[rowIndex];
 
-    protected string CellText(TRow row, int columnIndex) => Accessor.GetCellText(row, columnIndex);
+    /// <summary>The text a cell shows: its value in the column's format.</summary>
+    protected string CellText(TRow row, int columnIndex) => Accessor.GetDisplayText(row, columnIndex);
 
     protected string GroupKey(int groupIndex) =>
         RemoteGrouped ? RemoteGroupKey(groupIndex) : groups[groupIndex].Key;
@@ -440,7 +442,7 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
     protected bool HasActiveFilters => columnFilters.Count > 0;
 
     /// <summary>Number of data rows currently passing the filters.</summary>
-    protected int VisibleRowCount => FilteredOrder().Length;
+    protected int VisibleRowCount => visibleOrder.Length;
 
     /// <summary>Sets (or clears) the contains-filter for a column and rebuilds the view.</summary>
     protected void SetFilter(int columnIndex, string? text)
@@ -468,7 +470,7 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
 
     // ---- Excel-style value filter ----
 
-    /// <summary>The distinct values of a column (sorted, capped), for the filter menu.</summary>
+    /// <summary>The distinct texts a column shows (in the order of their values, capped), for the filter menu.</summary>
     protected IReadOnlyList<string> DistinctValues(int actualColumn)
     {
         if (!ReferenceEquals(distinctItems, Items))
@@ -483,17 +485,18 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
         }
 
         const int cap = 500;   // keep the menu bounded on high-cardinality columns
-        SortedSet<string> values = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, TRow> values = new(StringComparer.OrdinalIgnoreCase);
         foreach (TRow row in Items)
         {
-            values.Add(Accessor.GetCellText(row, actualColumn));
+            values.TryAdd(CellText(row, actualColumn), row);
             if (values.Count >= cap)
             {
                 break;
             }
         }
 
-        string[] list = values.ToArray();
+        string[] list = [.. values.Keys.Order(Comparer<string>.Create((left, right) =>
+            Accessor.CompareCells(values[left], values[right], actualColumn)))];
         distinctCache[actualColumn] = list;
         return list;
     }
@@ -542,39 +545,12 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
             return rowOrder;
         }
 
-        List<int> kept = new(rowOrder.Length);
-        foreach (int rowIndex in rowOrder)
-        {
-            if (RowMatchesFilters(rowIndex))
-            {
-                kept.Add(rowIndex);
-            }
-        }
-
-        return kept.ToArray();
-    }
-
-    private bool RowMatchesFilters(int rowIndex)
-    {
-        foreach (KeyValuePair<int, string> filter in columnFilters)
-        {
-            if (Accessor.GetCellText(Items[rowIndex], filter.Key)
-                .IndexOf(filter.Value, StringComparison.OrdinalIgnoreCase) < 0)
-            {
-                return false;
-            }
-        }
-
-        foreach (KeyValuePair<int, HashSet<string>> filter in excludedValues)
-        {
-            if (filter.Value.Count > 0
-                && filter.Value.Contains(Accessor.GetCellText(Items[rowIndex], filter.Key)))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        Predicate<TRow>[] filters =
+        [
+            .. columnFilters.Select(filter => TextFilter(filter.Key, filter.Value)),
+            .. excludedValues.Where(filter => filter.Value.Count > 0).Select(filter => ValueFilter(filter.Key, filter.Value)),
+        ];
+        return Array.FindAll(rowOrder, rowIndex => Array.TrueForAll(filters, matches => matches(Items[rowIndex])));
     }
 
     // ---- Selection ----
@@ -606,7 +582,7 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
     {
         get
         {
-            int[] visible = FilteredOrder();
+            int[] visible = visibleOrder;
             return visible.Length > 0 && Array.TrueForAll(visible, selectedRows.Contains);
         }
     }
@@ -629,7 +605,7 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
     /// <summary>Selects all visible rows, or clears them if all are already selected.</summary>
     protected void ToggleSelectAll()
     {
-        int[] visible = FilteredOrder();
+        int[] visible = visibleOrder;
         if (AllVisibleSelected)
         {
             foreach (int rowIndex in visible)
@@ -703,7 +679,7 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
 
         EditingRow = rowIndex;
         EditingColumn = columnIndex;
-        EditDraft = Accessor.GetCellText(Items[rowIndex], columnIndex);
+        EditDraft = EditText(Items[rowIndex], columnIndex);
         focusEditPending = true;
         StateHasChanged();
     }
@@ -727,7 +703,7 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
 
         int rowIndex = EditingRow;
         int columnIndex = EditingColumn;
-        Accessor.SetCellText(Items[rowIndex], columnIndex, EditDraft);
+        Accessor.SetCellText(Items[rowIndex], columnIndex, InvariantText(EditDraft, columnIndex));
         EditingRow = -1;
         EditingColumn = -1;
 
@@ -817,31 +793,22 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
             return;
         }
 
-        if (sortKeys.Count == 1)
-        {
-            (int column, _) = sortKeys[0];
-            rowOrder = Columns[column].IsNumeric ? await SortNumericAsync(column) : SortText(column);
-            return;
-        }
-
-        rowOrder = MultiKeySort();
+        rowOrder = sortKeys is [(int column, _)] && Columns[column].IsNumeric
+            ? await SortNumericAsync(column)
+            : MultiKeySort();
     }
 
-    // Managed multi-key stable sort: compare keys in priority order, breaking final
+    // Managed stable sort by one key or more: compare keys in priority order, breaking final
     // ties by row index so the result is deterministic.
     private int[] MultiKeySort()
     {
         int[] order = BuildIdentityOrder(Items.Count);
+        (int Column, bool Descending)[] keys = [.. sortKeys];   // read in every comparison, where a list is slow
         Array.Sort(order, (left, right) =>
         {
-            foreach ((int column, bool descending) in sortKeys)
+            foreach ((int column, bool descending) in keys)
             {
-                int comparison = Columns[column].IsNumeric
-                    ? Accessor.GetCellValue(Items[left], column).CompareTo(Accessor.GetCellValue(Items[right], column))
-                    : string.Compare(
-                        Accessor.GetCellText(Items[left], column),
-                        Accessor.GetCellText(Items[right], column),
-                        StringComparison.OrdinalIgnoreCase);
+                int comparison = Accessor.CompareCells(Items[left], Items[right], column);
                 if (comparison != 0)
                 {
                     return descending ? -comparison : comparison;
@@ -922,21 +889,6 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
         }
 
         return await Compute.SortAsync(values, SortDescending);
-    }
-
-    private int[] SortText(int columnIndex)
-    {
-        int[] order = BuildIdentityOrder(Items.Count);
-        Array.Sort(order, (left, right) =>
-        {
-            int comparison = string.Compare(
-                Accessor.GetCellText(Items[left], columnIndex),
-                Accessor.GetCellText(Items[right], columnIndex),
-                StringComparison.OrdinalIgnoreCase);
-            return SortDescending ? -comparison : comparison;
-        });
-
-        return order;
     }
 
     private int EstimateVisibleCount(int viewportHeight) =>

@@ -23,7 +23,8 @@ namespace BlazorDX.Documents;
 /// Formula cells round-trip as their source: a <c>&lt;f&gt;EXPR&lt;/f&gt;</c> surfaces as
 /// <c>=EXPR</c> (the cached <c>&lt;v&gt;</c> is used only for plain value cells), so an
 /// edited workbook saved by <see cref="XlsxWorkbookWriter"/> reads its formulas back
-/// intact. Deferred (Phase 3+): number formats, styles, and merged cells are not yet
+/// intact. <see cref="ReadValues"/> reads a formula cell as its cached value instead, for a
+/// read-only view. Deferred (Phase 3+): number formats, styles, and merged cells are not yet
 /// interpreted (cells carry their raw text). Dates therefore appear as their
 /// underlying serial number.
 /// </para>
@@ -106,7 +107,24 @@ public static class XlsxReader
     /// </summary>
     /// <param name="stream">A seekable stream positioned at the start of an <c>.xlsx</c> file.</param>
     /// <returns>The parsed workbook.</returns>
-    public static Workbook Read(Stream stream)
+    public static Workbook Read(Stream stream) => Read(stream, cachedValues: false);
+
+    /// <summary>
+    /// Parses an <c>.xlsx</c> for display. It reads like <see cref="Read(byte[])"/>, except that a
+    /// formula cell reads as the value the file saved for it, and as its <c>=EXPR</c> only when
+    /// the file saved none. Nothing is recalculated. An editor needs the formulas, so it reads
+    /// with <see cref="Read(byte[])"/>.
+    /// </summary>
+    /// <param name="bytes">The raw bytes of an <c>.xlsx</c> file.</param>
+    /// <returns>The parsed workbook.</returns>
+    public static Workbook ReadValues(byte[] bytes)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        using MemoryStream stream = new(bytes, writable: false);
+        return Read(stream, cachedValues: true);
+    }
+
+    private static Workbook Read(Stream stream, bool cachedValues)
     {
         ArgumentNullException.ThrowIfNull(stream);
         using ZipArchive zip = new(stream, ZipArchiveMode.Read, leaveOpen: true);
@@ -124,7 +142,7 @@ public static class XlsxReader
         {
             string? partPath = relId.Length != 0 && relationships.TryGetValue(relId, out string? p) ? p : null;
             ZipArchiveEntry? entry = partPath is null ? null : zip.GetEntry(partPath);
-            sheets.Add(ReadWorksheet(name, entry, sharedStrings));
+            sheets.Add(ReadWorksheet(name, entry, sharedStrings, cachedValues));
         }
 
         return new Workbook(sheets);
@@ -281,7 +299,7 @@ public static class XlsxReader
 
     // Parses one worksheet part into a dense, padded grid. A missing/empty part
     // yields an empty sheet (no rows, zero columns) so the model stays well-formed.
-    private static Worksheet ReadWorksheet(string name, ZipArchiveEntry? entry, IReadOnlyList<string> sharedStrings)
+    private static Worksheet ReadWorksheet(string name, ZipArchiveEntry? entry, IReadOnlyList<string> sharedStrings, bool cachedValues)
     {
         if (entry is null)
         {
@@ -304,7 +322,7 @@ public static class XlsxReader
                 continue;
             }
 
-            List<string> row = ReadRow(reader, sharedStrings);
+            List<string> row = ReadRow(reader, sharedStrings, cachedValues);
             totalCells += row.Count;
             if (totalCells > MaxCellsPerSheet)
             {
@@ -370,7 +388,7 @@ public static class XlsxReader
 
     // Reads one <row>: places each cell at the column its A1 reference encodes,
     // filling gaps (sparse cells) with "". Returns a dense, left-anchored row.
-    private static List<string> ReadRow(XmlReader reader, IReadOnlyList<string> sharedStrings)
+    private static List<string> ReadRow(XmlReader reader, IReadOnlyList<string> sharedStrings, bool cachedValues)
     {
         List<string> cells = [];
         if (reader.IsEmptyElement)
@@ -400,7 +418,7 @@ public static class XlsxReader
             string? cellType = reader.GetAttribute("t");
             int column = cellRef is not null ? ColumnIndex(cellRef) : cells.Count;
 
-            string value = ReadCellValue(reader, cellType, sharedStrings);
+            string value = ReadCellValue(reader, cellType, sharedStrings, cachedValues);
 
             // Fill any gap left by sparse (omitted) cells with empty strings.
             if (column < 0)
@@ -435,8 +453,9 @@ public static class XlsxReader
     // A formula cell (<f>EXPR</f>) surfaces as its source text prefixed with "=", so an
     // edited workbook's formulas round-trip; the cached <v> is kept only when there is
     // no <f> (a plain value cell). This makes the reader the faithful inverse of
-    // <see cref="XlsxWorkbookWriter"/>.
-    private static string ReadCellValue(XmlReader reader, string? cellType, IReadOnlyList<string> sharedStrings)
+    // <see cref="XlsxWorkbookWriter"/>. With cachedValues (ReadValues) a formula cell that
+    // has a cached <v> reads as that value instead.
+    private static string ReadCellValue(XmlReader reader, string? cellType, IReadOnlyList<string> sharedStrings, bool cachedValues)
     {
         if (reader.IsEmptyElement)
         {
@@ -475,8 +494,9 @@ public static class XlsxReader
             }
         }
 
-        // A formula cell round-trips as its "=EXPR" source, not the cached value.
-        if (formula is not null)
+        // A formula cell round-trips as its "=EXPR" source, not the cached value, unless
+        // the caller asked for cached values and the file has one.
+        if (formula is not null && !(cachedValues && value is not null))
         {
             return "=" + formula;
         }

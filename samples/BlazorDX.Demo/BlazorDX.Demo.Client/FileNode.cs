@@ -16,7 +16,7 @@ public sealed class FileNode
     [GridColumn("Kind", Order = 1)]
     public string Kind { get; set; } = string.Empty;
 
-    [GridColumn("Size", Order = 2)]
+    [GridColumn("Size", Order = 2, Align = GridColumnAlign.End)]
     public string Size { get; set; } = string.Empty;
 
     public IReadOnlyList<FileNode> Children { get; init; } = [];

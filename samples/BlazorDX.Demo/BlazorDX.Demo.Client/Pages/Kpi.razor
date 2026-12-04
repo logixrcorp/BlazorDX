@@ -1,0 +1,40 @@
+@page "/kpi"
+@rendermode InteractiveWebAssembly
+@using BlazorDX.Components
+
+<PageMeta Title="Blazor KPI card demo"
+          Description="DxKpiCard tiles show a value, its change against the previous period by icon and text, an optional target and a sparkline." />
+
+<h1>BlazorDX KPI card</h1>
+
+<p class="dx-demo-meta">
+    A dashboard tile (<code>DxKpiCard</code>): a value formatted for the culture, the change against the
+    previous period by icon and text (green or red only as a third cue, set by
+    <code>HigherIsBetter</code>), an optional target with progress and an optional sparkline. Revenue
+    and churn drill down: the label is a real button whose hit area covers the card.
+</p>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;">
+    <DxKpiCard Label="Revenue" Value="1284000" Format="C0" Previous="1142000" ComparisonLabel="vs last month"
+               Target="1500000" Trend="revenueTrend" OnClick="@(() => Drill("Revenue"))" />
+    <DxKpiCard Label="Churn rate" Value="0.042" Format="P1" Previous="0.038" ComparisonLabel="vs last month"
+               HigherIsBetter="false" Trend="churnTrend" OnClick="@(() => Drill("Churn rate"))" />
+    <DxKpiCard Label="Median first response (min)" Value="42" Previous="55" ComparisonLabel="vs last week"
+               HigherIsBetter="false" />
+    <DxKpiCard Label="Active users" Value="18240" Format="N0" Previous="18240" ComparisonLabel="vs last week"
+               Target="20000" />
+</div>
+
+<p class="dx-demo-meta" role="status">@drilled</p>
+
+@code {
+    private string drilled = "";
+
+    private static readonly IReadOnlyList<ChartPoint> revenueTrend =
+        [.. new double[] { 980, 1010, 1060, 1040, 1120, 1142, 1284 }.Select(y => new ChartPoint(Y: y))];
+
+    private static readonly IReadOnlyList<ChartPoint> churnTrend =
+        [.. new double[] { 4.6, 4.4, 4.1, 3.9, 3.8, 4.2 }.Select(y => new ChartPoint(Y: y))];
+
+    private void Drill(string kpi) => drilled = $"Drilled into {kpi}.";
+}

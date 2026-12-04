@@ -33,6 +33,12 @@ public sealed class DxRadialGauge : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+
+    private DxStrings<DxChartResources>? s;
+
+    private DxStrings<DxChartResources> S => s ??= new(Services);
+
     private double Fraction
     {
         get
@@ -63,10 +69,8 @@ public sealed class DxRadialGauge : ComponentBase
         builder.AddAttribute(6, "aria-valuenow", F(Value));
         builder.AddAttribute(7, "aria-valuemin", F(Min));
         builder.AddAttribute(8, "aria-valuemax", F(Max));
-        if (!string.IsNullOrEmpty(Label))
-        {
-            builder.AddAttribute(9, "aria-label", Label);
-        }
+        // Never an unnamed meter: without Label it is a localized "Radial gauge".
+        builder.AddAttribute(9, "aria-label", string.IsNullOrEmpty(Label) ? S["RadialGaugeLabel", "Radial gauge"] : Label);
 
         // Track (full sweep).
         Arc(builder, 10, "dx-gauge-track", cx, cy, r, StartAngle, StartAngle + Sweep, stroke, null);

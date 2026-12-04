@@ -65,9 +65,9 @@ public sealed class DxDocumentViewer : ComponentBase
     [Parameter] public string? Class { get; set; }
 
     /// <summary>
-    /// Shows the action toolbar (title, kind badge, and — per kind — zoom, download,
-    /// print, open-in-new-tab). On by default. The accessible download fallback link
-    /// below an embedded PDF is shown regardless, so turning the toolbar off never
+    /// Shows the action toolbar (the title, the kind badge, and whichever of zoom, download,
+    /// print and open-in-new-tab the kind supports). On by default. The accessible download
+    /// fallback link below an embedded PDF is shown regardless, so turning the toolbar off never
     /// strips the only way to obtain the file.
     /// </summary>
     [Parameter] public bool ShowToolbar { get; set; } = true;
@@ -403,7 +403,7 @@ public sealed class DxDocumentViewer : ComponentBase
                     // browsers without an inline PDF plugin can still get the file.
                     builder.OpenElement(226, "p");
                     builder.AddAttribute(227, "class", "dx-docview-pdf-fallback");
-                    builder.AddContent(228, S["PdfFallbackPrompt", "Can't see the PDF above? "]);
+                    builder.AddContent(228, S["PdfFallbackPrompt", "Some browsers cannot show a PDF inline. "]);
                     builder.OpenElement(229, "a");
                     builder.AddAttribute(230, "href", doc.Source);
                     builder.AddAttribute(231, "download", doc.Name);

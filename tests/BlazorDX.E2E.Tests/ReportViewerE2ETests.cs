@@ -81,5 +81,26 @@ public sealed class ReportViewerE2ETests(PlaywrightFixture fx)
         await Assertions.Expect(output).ToContainTextAsync("East", new() { Timeout = 15_000 });
         // No error panel.
         Assert.Equal(0, await page.Locator("#dx-report .dx-report-error").CountAsync());
+        // The page's sanitizer keeps the report's table (the default one shows HTML source), in dollars.
+        await Assertions.Expect(output.Locator("table td").Last).ToContainTextAsync("$");
+    }
+
+    [SkippableFact]
+    public async Task Every_link_and_frame_on_the_page_answers_200()
+    {
+        Skip.IfNot(fx.Ready, fx.SkipReason);
+        IPage page = await fx.NewPageAsync();
+        await page.GotoAsync($"{fx.BaseUrl}/reports",
+            new PageGotoOptions { WaitUntil = WaitUntilState.Load, Timeout = 60_000 });
+
+        // The render-mode export links once carried no Region, which the report requires: 400.
+        string[] urls = await page.Locator("main a[href^='/'], main iframe[src^='/']").EvaluateAllAsync<string[]>(
+            "els => els.map(e => e.getAttribute('href') ?? e.getAttribute('src'))");
+        Assert.NotEmpty(urls);
+        foreach (string url in urls)
+        {
+            IAPIResponse response = await page.APIRequest.GetAsync(fx.BaseUrl + url);
+            Assert.True(response.Status == 200, $"{url} answered {response.Status}");
+        }
     }
 }

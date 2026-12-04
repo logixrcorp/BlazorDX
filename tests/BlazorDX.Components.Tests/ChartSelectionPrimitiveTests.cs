@@ -145,6 +145,18 @@ public sealed class ChartSelectionPrimitiveTests
     }
 
     [Fact]
+    public void MoveActive_moves_from_the_last_point_when_the_count_shrank_since()
+    {
+        ChartSelectionPrimitive s = new();
+        s.SetActive(4, 5);
+
+        Assert.True(s.MoveActive("ArrowLeft", 2));   // a legend hid a series: two points left
+
+        Assert.Equal(0, s.ActiveIndex);   // one back from the new last point, not 3 (past the end)
+        Assert.Equal(0, s.TipIndex);
+    }
+
+    [Fact]
     public void SetHovered_tracks_the_hovered_index_independently_of_active()
     {
         ChartSelectionPrimitive s = new();

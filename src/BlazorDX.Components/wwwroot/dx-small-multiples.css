@@ -1,0 +1,26 @@
+/* rtl-clean — logical properties only. See docs/localization.md. */
+/* DxSmallMultiples — one chart per facet in a grid that fills a row before starting the next, so
+   the layout, reading order and Tab order agree; under dir="rtl" a row runs right to left. As many
+   columns as fit, each --dx-small-multiple-size wide (set it to the charts' Width, so each draws at
+   its own size) and never wider than the container. No dense packing: it would break that order. */
+.dx-small-multiples-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, min(100%, var(--dx-small-multiple-size, 240px)));
+  gap: 16px 24px;
+}
+
+.dx-small-multiples-note {
+  margin-block: 0 8px;
+  color: var(--dx-text-muted, #475569);
+  font-size: 0.875rem;
+}
+
+.dx-small-multiple {
+  min-inline-size: 0;
+}
+
+.dx-small-multiple-title {
+  margin-block: 0 4px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}

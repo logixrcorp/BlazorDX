@@ -3,13 +3,14 @@
 @using BlazorDX.Components
 @using BlazorDX.Primitives.Overlays
 
-<PageTitle>Elements</PageTitle>
+<PageMeta Title="Blazor buttons, badges and cards demo"
+          Description="Buttons, button groups, a toolbar, a split button, badges, chips, avatars, cards and a slider, all themed by CSS variables." />
 
 <h1>BlazorDX Elements</h1>
 
 <p class="dx-demo-meta">
-    Small building blocks — buttons, badges, chips, avatars, cards, and a slider —
-    that compose into richer UIs. All token-themed.
+    Small building blocks that compose into larger UIs: buttons, badges, chips, avatars, cards
+    and a slider. Each one takes its colors from the theme tokens.
 </p>
 
 <h2 style="font-size:16px">Buttons</h2>
@@ -53,9 +54,9 @@
     }
     @if (tags.Count == 0)
     {
-        <span class="dx-demo-meta">All removed — </span>
+        <span class="dx-demo-meta">All removed.</span>
     }
-    <button class="dx-demo-button" @onclick="ResetTags">Reset</button>
+    <button class="dx-btn dx-btn-primary" @onclick="ResetTags">Reset</button>
 </div>
 
 <h2 style="font-size:16px; margin-top:24px">Avatars</h2>

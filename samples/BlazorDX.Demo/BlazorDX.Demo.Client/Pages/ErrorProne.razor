@@ -1,4 +1,4 @@
-<p class="dx-demo-meta">✅ This component is rendering normally.</p>
+<p class="dx-demo-meta">This component is rendering normally.</p>
 
 @code {
     /// <summary>When true, throws during render to trip the surrounding error boundary.</summary>
@@ -8,7 +8,7 @@
     {
         if (Boom)
         {
-            throw new InvalidOperationException("Simulated component failure — the button asked me to throw.");
+            throw new InvalidOperationException("Simulated component failure. The button asked me to throw.");
         }
     }
 }

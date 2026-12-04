@@ -223,8 +223,9 @@ path); **WCAG 2.2 AA gate** (axe clean + target-size + drag-alternative + manual
   + robustness (race guard, name-collision, bounds, focus, dropped-metadata validation).
   ⏳ *Deferred:* the **HTMX/static-SSR nav-listing half** of the hybrid, and Rust hashing.
 - ✅ **Scheduler** — Week/Month/Day, 2-D keyboard nav (incl. PageUp/Down), multi-day &
-  midnight events, ARIA grid/application roles. ⏳ *Deferred (marked in code):*
-  drag-to-move/create, RRULE recurrence, Rust overlap-lane kernel (layout is C#).
+  midnight events, ARIA grid/application roles. Drag-to-move/create and core RRULE
+  recurrence have shipped since. ⏳ *Deferred (marked in code):* the Rust overlap-lane
+  kernel (layout is C#).
 - ✅ **PDF viewer** — native engine + accessible toolbar + `Source` XSS allowlist + embed
   `title`/download fallback. Page-nav/zoom delegated to the native viewer.
 - ✅ **Cross-cutting** — axe gate wired to `/files` `/scheduler` `/docviewer` (**12/12 axe
@@ -256,7 +257,7 @@ semantics with correct `aria-rowcount`/`colcount` under virtualization (Excel), 
 semantic HTML (headings/lists/table headers/reading order) out of OOXML (Word); the
 **static-SSR viewer works with JavaScript disabled** (no-JS fallback).
 
-**Status (Phase 2 — in progress):**
+**Status (Phase 2 — complete):**
 
 - ✅ **Excel viewer** — the new **`BlazorDX.Documents`** package (per [ADR 0010](adr/0010-documents-and-reporting-integration.md));
   a hand-rolled C# `.xlsx` reader (`XlsxReader`, round-trip-verified against `XlsxWriter`,
@@ -294,6 +295,20 @@ screen-reader pass** ([checklist](accessibility-screen-reader-checklist.md)).
 **Acceptance:** round-trip fidelity tests; recalc correctness vs reference; trim-clean;
 **WCAG 2.2 AA gate** — editing is fully keyboard-operable, cell/formula errors surface via
 3.3.1, and editor toolbar toggles expose `aria-pressed`.
+
+**Status (Phase 3 — shipped from 0.3.0, short of its acceptance):**
+
+- ✅ **Excel editor** — `DxSpreadsheetViewer` with `Editable`: formula bar, insert/delete row
+  and column, `.xlsx` download, and dependency-graph incremental recalc (`FormulaEngine`,
+  `IncrementalWorkbook`). The engine is **C#** in `BlazorDX.Documents.Parsing`, not the Rust
+  kernel planned above. ⏳ Structural edits do not rewrite formula references.
+- ✅ **Word editor** — `DxWordEditor` on `DxRichTextEditor`: `.docx` round-trip through
+  `DocxWriter`, find & replace, and model-state undo/redo
+  ([ADR 0015](adr/0015-model-driven-editing-core.md) Phases A–C). ⏳ ADR 0015 Phases D–E.
+- ✅ **Toolbar toggles** — Bold, Italic, Underline and Strikethrough expose `aria-pressed`, and
+  it follows the selection: the model-driven core reads the `WordDocument`, the execCommand path
+  the browser's `queryCommandState`. Unreleased (see the CHANGELOG).
+- ⬜ **Not met:** the manual screen-reader pass. axe runs on `/excel-edit` and `/word-edit`.
 
 ### Phase 4 — Reporting integrations (server-side, Microsoft components)
 

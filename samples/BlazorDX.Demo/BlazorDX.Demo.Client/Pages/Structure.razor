@@ -2,20 +2,21 @@
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 
-<PageTitle>Structure &amp; Navigation</PageTitle>
+<PageMeta Title="Blazor navigation and structure demo"
+          Description="Breadcrumbs, dividers, a push-layout drawer, a timeline, a carousel, a tree view and a splitter from BlazorDX." />
 
 <h1>BlazorDX Structure &amp; Navigation</h1>
 
 <p class="dx-demo-meta">
-    Breadcrumbs, dividers, a persistent push-layout drawer, a timeline, and a
-    keyboard-navigable carousel. Slide: <strong>@(slide + 1)</strong> of 3.
+    Breadcrumbs, dividers, a drawer, a timeline, a carousel, a tree view and a splitter.
+    Carousel slide <strong>@(slide + 1)</strong> of 3.
 </p>
 
 <DxBreadcrumbs Items="crumbs" />
 
-<DxDivider Label="Drawer (pushes content, not a modal)" />
+<DxDivider Label="Drawer (pushes the content aside)" />
 
-<button class="dx-demo-button" @onclick="() => drawerOpen = !drawerOpen">
+<button class="dx-btn dx-btn-primary" @onclick="() => drawerOpen = !drawerOpen">
     @(drawerOpen ? "Collapse" : "Expand") drawer
 </button>
 
@@ -29,8 +30,8 @@
             <div>Settings</div>
         </Panel>
         <ChildContent>
-            <p>Main content reflows as the panel collapses — no overlay, no focus trap.
-                This is the difference between a <em>drawer</em> and a <em>sheet</em>.</p>
+            <p>The main content reflows as the panel opens and closes. A <em>drawer</em> has no
+                overlay and does not trap focus, which is how it differs from a <em>sheet</em>.</p>
         </ChildContent>
     </DxDrawer>
 </div>
@@ -41,7 +42,7 @@
 
 <DxDivider Label="Carousel" />
 
-<DxCarousel @bind-Index="slide" Slides="slides" AriaLabel="Feature highlights" />
+<DxCarousel @bind-Index="slide" Slides="slides" AriaLabel="Component notes" />
 
 <DxDivider Label="Tree view" />
 
@@ -81,9 +82,9 @@
 
     private readonly IReadOnlyList<RenderFragment> slides =
     [
-        @<div><h3>Headless first</h3><p>Behavior and ARIA, zero CSS opinions.</p></div>,
-        @<div><h3>Rust-powered</h3><p>Heavy compute compiled to wasm.</p></div>,
-        @<div><h3>Secure by default</h3><p>No reflection, scoped state.</p></div>,
+        @<div><h2>Drawer</h2><p>Pushes the page content aside instead of covering it.</p></div>,
+        @<div><h2>Timeline</h2><p>Lists dated events, each with an optional marker colour.</p></div>,
+        @<div><h2>Carousel</h2><p>The previous and next buttons also answer the arrow keys.</p></div>,
     ];
 
     private TreeNode? selectedNode;

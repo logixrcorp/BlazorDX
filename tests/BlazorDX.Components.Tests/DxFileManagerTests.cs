@@ -11,7 +11,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Folder-tree flattening, selection, breadcrumb, and open routing.</summary>
-public sealed class DxFileManagerTests : TestContext
+public sealed class DxFileManagerTests : AsyncBunitContext
 {
     private static readonly DateOnly Day = new(2026, 6, 1);
 
@@ -41,7 +41,7 @@ public sealed class DxFileManagerTests : TestContext
     ];
 
     private IRenderedComponent<DxFileManager> Render(EventCallback<FileSystemEntry>? onOpen = null) =>
-        RenderComponent<DxFileManager>(parameters =>
+        Render<DxFileManager>(parameters =>
         {
             parameters.Add(f => f.Roots, Roots());
             if (onOpen is { } cb)
@@ -252,9 +252,7 @@ public sealed class DxFileManagerTests : TestContext
         // AngleSharp's Id is nullable in general (not every element has one); this one always
         // does, since BuildTree stamps it explicitly on every node.
         string topOfTree = fm.Find(".dx-fm-tree [role='treeitem']").Id!;
-        // Contains, not Equal: the label's TextContent is "📁src" — BuildTree renders the
-        // folder glyph as its own content node immediately before the name.
-        Assert.Contains("src", fm.Find(".dx-fm-node-label").TextContent);
+        Assert.Equal("src", fm.Find(".dx-fm-node-label").TextContent);
         Assert.Contains(topOfTree, dnd.FocusedIds);
 
         // Cancelling the same arm (a second press) must not re-trigger it — focus already
@@ -268,7 +266,7 @@ public sealed class DxFileManagerTests : TestContext
     public void Keyboard_single_pointer_move_relocates_the_item_and_announces_it()
     {
         MoveResult? moved = null;
-        IRenderedComponent<DxFileManager> fm = RenderComponent<DxFileManager>(parameters =>
+        IRenderedComponent<DxFileManager> fm = Render<DxFileManager>(parameters =>
         {
             parameters.Add(f => f.Roots, Roots());
             parameters.Add(f => f.OnItemMove,
@@ -299,7 +297,7 @@ public sealed class DxFileManagerTests : TestContext
     public void Move_into_a_descendant_is_rejected_and_announced()
     {
         MoveResult? moved = null;
-        IRenderedComponent<DxFileManager> fm = RenderComponent<DxFileManager>(parameters =>
+        IRenderedComponent<DxFileManager> fm = Render<DxFileManager>(parameters =>
         {
             parameters.Add(f => f.Roots, Roots());
             parameters.Add(f => f.OnItemMove,
@@ -360,7 +358,7 @@ public sealed class DxFileManagerTests : TestContext
     public void Move_onto_a_name_collision_is_blocked_with_a_distinct_message()
     {
         MoveResult? moved = null;
-        IRenderedComponent<DxFileManager> fm = RenderComponent<DxFileManager>(parameters =>
+        IRenderedComponent<DxFileManager> fm = Render<DxFileManager>(parameters =>
         {
             parameters.Add(f => f.Roots, CollidingRoots());
             parameters.Add(f => f.OnItemMove,
@@ -393,7 +391,7 @@ public sealed class DxFileManagerTests : TestContext
         // so focus must fall back to the status region (exercised in OnAfterRender) —
         // the point of this test is that the focus/announce path runs cleanly.
         MoveResult? moved = null;
-        IRenderedComponent<DxFileManager> fm = RenderComponent<DxFileManager>(parameters =>
+        IRenderedComponent<DxFileManager> fm = Render<DxFileManager>(parameters =>
         {
             parameters.Add(f => f.Roots, Roots());
             parameters.Add(f => f.OnItemMove,
@@ -430,7 +428,7 @@ public sealed class DxFileManagerTests : TestContext
     public void An_upload_announces_and_focuses_the_status_region()
     {
         IReadOnlyList<IBrowserFile>? uploaded = null;
-        IRenderedComponent<DxFileManager> fm = RenderComponent<DxFileManager>(parameters =>
+        IRenderedComponent<DxFileManager> fm = Render<DxFileManager>(parameters =>
         {
             parameters.Add(f => f.Roots, Roots());
             parameters.Add(f => f.OnUpload,
@@ -456,7 +454,7 @@ public sealed class DxFileManagerTests : TestContext
         // is exercised here: placing an item where it already lives must be rejected
         // and announced, never throw or duplicate the entry.
         MoveResult? moved = null;
-        IRenderedComponent<DxFileManager> fm = RenderComponent<DxFileManager>(parameters =>
+        IRenderedComponent<DxFileManager> fm = Render<DxFileManager>(parameters =>
         {
             parameters.Add(f => f.Roots, Roots());
             parameters.Add(f => f.OnItemMove,
@@ -491,7 +489,7 @@ public sealed class DxFileManagerTests : TestContext
             new() { Name = "c.txt", Size = 3, Modified = Day },
         ];
 
-        IRenderedComponent<DxFileManager> fm = RenderComponent<DxFileManager>(parameters =>
+        IRenderedComponent<DxFileManager> fm = Render<DxFileManager>(parameters =>
             parameters.Add(f => f.Roots, roots));
 
         foreach (string name in new[] { "a.txt", "b.txt", "c.txt" })
@@ -545,7 +543,7 @@ public sealed class DxFileManagerTests : TestContext
             new StubFileHashInterop([new FileHashResult("note.txt", content.Length, Sha256Hex(content))]));
 
         IReadOnlyList<FileIntegrityResult>? verified = null;
-        IRenderedComponent<DxFileManager> fm = RenderComponent<DxFileManager>(parameters =>
+        IRenderedComponent<DxFileManager> fm = Render<DxFileManager>(parameters =>
         {
             parameters.Add(f => f.Roots, Roots());
             parameters.Add(f => f.VerifyIntegrity, true);
@@ -570,7 +568,7 @@ public sealed class DxFileManagerTests : TestContext
             new StubFileHashInterop([new FileHashResult("note.txt", 5, Sha256Hex("tampered"))]));
 
         IReadOnlyList<FileIntegrityResult>? verified = null;
-        IRenderedComponent<DxFileManager> fm = RenderComponent<DxFileManager>(parameters =>
+        IRenderedComponent<DxFileManager> fm = Render<DxFileManager>(parameters =>
         {
             parameters.Add(f => f.Roots, Roots());
             parameters.Add(f => f.VerifyIntegrity, true);
@@ -590,7 +588,7 @@ public sealed class DxFileManagerTests : TestContext
     {
         // The default no-op bridge (e.g. off-browser) supplies no client hash.
         IReadOnlyList<FileIntegrityResult>? verified = null;
-        IRenderedComponent<DxFileManager> fm = RenderComponent<DxFileManager>(parameters =>
+        IRenderedComponent<DxFileManager> fm = Render<DxFileManager>(parameters =>
         {
             parameters.Add(f => f.Roots, Roots());
             parameters.Add(f => f.VerifyIntegrity, true);
@@ -609,7 +607,7 @@ public sealed class DxFileManagerTests : TestContext
     public void Upload_does_not_verify_when_integrity_is_off()
     {
         bool raised = false;
-        IRenderedComponent<DxFileManager> fm = RenderComponent<DxFileManager>(parameters =>
+        IRenderedComponent<DxFileManager> fm = Render<DxFileManager>(parameters =>
         {
             parameters.Add(f => f.Roots, Roots());
             parameters.Add(f => f.OnUploadVerified,

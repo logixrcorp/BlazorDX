@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
@@ -50,6 +51,8 @@ public sealed class GridAccessorGenerator : IIncrementalGenerator
 
         EmitColumns(source, model);
         EmitGetCellText(source, model);
+        EmitGetDisplayText(source, model);
+        EmitCompareCells(source, model);
         EmitGetCellValue(source, model);
         EmitCanEditColumn(source, model);
         EmitSetCellText(source, model);
@@ -65,8 +68,11 @@ public sealed class GridAccessorGenerator : IIncrementalGenerator
         foreach (GridColumnModel column in model.Columns)
         {
             string isNumeric = column.IsNumeric ? "true" : "false";
+            string format = column.Format is null ? "null" : Literal(column.Format);
             source.AppendLine(
-                $"        new {AccessorNamespace}.GridColumnInfo(\"{column.Header}\", {column.Order}, {isNumeric}),");
+                $"        new {AccessorNamespace}.GridColumnInfo({Literal(column.Header)}, {column.Order}, {isNumeric})");
+            source.AppendLine(
+                $"            {{ Format = {format}, Align = ({AccessorNamespace}.GridColumnAlign){column.Align} }},");
         }
 
         source.AppendLine("    };");
@@ -75,6 +81,8 @@ public sealed class GridAccessorGenerator : IIncrementalGenerator
             $"    public global::System.Collections.Generic.IReadOnlyList<{AccessorNamespace}.GridColumnInfo> Columns => _columns;");
         source.AppendLine();
     }
+
+    private static string Literal(string text) => SymbolDisplay.FormatLiteral(text, quote: true);
 
     private static void EmitGetCellText(StringBuilder source, GridRowModel model)
     {
@@ -92,6 +100,60 @@ public sealed class GridAccessorGenerator : IIncrementalGenerator
         source.AppendLine();
     }
 
+    // Only for a row with a format: without one the interface's default is the cell text. That is also what shows for a
+    // date outside the culture's calendar, which ToString refuses: an unset one in Persian, 9999-12-31 in Saudi Arabic.
+    // ponytail: an exception for each such cell, 40 µs in the browser; compare with the calendar's range if 100,000 of them filter slowly.
+    private static void EmitGetDisplayText(StringBuilder source, GridRowModel model)
+    {
+        if (model.Columns.All(static column => column.Format is null))
+        {
+            return;
+        }
+
+        source.AppendLine($"    public string GetDisplayText({model.TypeName} row, int columnIndex)");
+        source.AppendLine("    {");
+        source.AppendLine("        try { return columnIndex switch {");
+        for (int index = 0; index < model.Columns.Length; index++)
+        {
+            if (model.Columns[index].Format is string format)
+            {
+                source.AppendLine(
+                    $"        {index} => ((global::System.IFormattable?)row.{model.Columns[index].PropertyName})?"
+                    + $".ToString({Literal(format)}, global::System.Globalization.CultureInfo.CurrentCulture) ?? string.Empty,");
+            }
+        }
+
+        source.AppendLine("        _ => GetCellText(row, columnIndex),");
+        source.AppendLine("        }; }");
+        source.AppendLine("        catch (global::System.ArgumentOutOfRangeException) { return GetCellText(row, columnIndex); }");
+        source.AppendLine("    }");
+        source.AppendLine();
+    }
+
+    private static void EmitCompareCells(StringBuilder source, GridRowModel model)
+    {
+        source.AppendLine($"    public int CompareCells({model.TypeName} left, {model.TypeName} right, int columnIndex) => columnIndex switch");
+        source.AppendLine("    {");
+        for (int index = 0; index < model.Columns.Length; index++)
+        {
+            GridColumnModel column = model.Columns[index];
+            if (column.IsDate)
+            {
+                source.AppendLine(
+                    $"        {index} => global::System.Nullable.Compare<{column.TypeFqn}>(left.{column.PropertyName}, right.{column.PropertyName}),");
+            }
+            else if (column.IsNumeric)
+            {
+                source.AppendLine($"        {index} => GetCellValue(left, {index}).CompareTo(GetCellValue(right, {index})),");
+            }
+        }
+
+        source.AppendLine(
+            "        _ => string.Compare(GetCellText(left, columnIndex), GetCellText(right, columnIndex), global::System.StringComparison.OrdinalIgnoreCase),");
+        source.AppendLine("    };");
+        source.AppendLine();
+    }
+
     private static void EmitGetCellValue(StringBuilder source, GridRowModel model)
     {
         source.AppendLine($"    public double GetCellValue({model.TypeName} row, int columnIndex) => columnIndex switch");
@@ -105,7 +167,7 @@ public sealed class GridAccessorGenerator : IIncrementalGenerator
 
             string property = model.Columns[index].PropertyName;
             source.AppendLine(
-                $"        {index} => global::System.Convert.ToDouble(row.{property}, global::System.Globalization.CultureInfo.InvariantCulture),");
+                $"        {index} => (double?)row.{property} ?? double.NaN,");
         }
 
         source.AppendLine("        _ => double.NaN,");
@@ -154,7 +216,7 @@ public sealed class GridAccessorGenerator : IIncrementalGenerator
                 // Typed, invariant-culture parse; reject (leave unchanged) on bad input.
                 source.AppendLine($"            case {index}:");
                 source.AppendLine(
-                    $"                if ({column.ParseTypeFqn}.TryParse(value, "
+                    $"                if ({column.TypeFqn}.TryParse(value, "
                     + "global::System.Globalization.NumberStyles.Any, "
                     + "global::System.Globalization.CultureInfo.InvariantCulture, out var __v" + index + "))");
                 source.AppendLine($"                    row.{column.PropertyName} = __v{index};");

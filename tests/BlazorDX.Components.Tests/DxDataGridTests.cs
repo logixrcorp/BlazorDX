@@ -26,7 +26,7 @@ public sealed class WidgetRow
 /// inheritance, the Tier 1 primitive's windowing — with the managed compute and
 /// no-op DOM bridges standing in for the browser services.
 /// </summary>
-public sealed class DxDataGridTests : TestContext
+public sealed class DxDataGridTests : AsyncBunitContext
 {
     private static readonly List<WidgetRow> Rows =
     [
@@ -45,7 +45,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Renders_header_and_rows_with_grid_semantics()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
 
@@ -59,7 +59,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Reports_total_row_count_for_assistive_tech()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
 
@@ -76,7 +76,7 @@ public sealed class DxDataGridTests : TestContext
         // own DxStrings<DxDataGridResources> field for why the closed generic would miss.
         Services.AddSingleton<IStringLocalizer<DxDataGridResources>>(new FakeStringLocalizer<DxDataGridResources>());
 
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Selectable, true));
@@ -90,7 +90,7 @@ public sealed class DxDataGridTests : TestContext
     {
         // Services.AddLocalization() is already called in the constructor -- this proves
         // DxDataGridResources.resx's own real value round-trips, not a registered fake.
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Selectable, true));
@@ -109,7 +109,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Grouping_renders_a_header_per_group_with_counts()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Grouped)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.GroupByColumn, 0));
@@ -122,7 +122,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Collapsing_a_group_hides_its_data_rows()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Grouped)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.GroupByColumn, 0));
@@ -138,7 +138,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Ctrl_arrow_right_reorders_columns_and_cells()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
 
@@ -162,7 +162,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Dragging_a_header_onto_another_reorders_columns()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
 
@@ -175,7 +175,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Selectable_renders_a_checkbox_per_row_plus_header()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Selectable, true));
@@ -188,7 +188,7 @@ public sealed class DxDataGridTests : TestContext
     public void Clicking_a_row_checkbox_selects_it_and_raises_event()
     {
         IReadOnlyList<WidgetRow>? selected = null;
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Selectable, true)
@@ -208,7 +208,7 @@ public sealed class DxDataGridTests : TestContext
     public void Select_all_header_selects_every_row()
     {
         IReadOnlyList<WidgetRow>? selected = null;
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Selectable, true)
@@ -222,7 +222,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Filterable_renders_an_input_per_column()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Filterable, true));
@@ -233,7 +233,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Typing_a_filter_narrows_the_visible_rows()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Filterable, true));
@@ -269,7 +269,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Double_click_opens_an_inline_editor_for_editable_cell()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, new List<WidgetRow> { new() { Name = "Alpha", Quantity = 10 } })
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Editable, true));
@@ -286,7 +286,7 @@ public sealed class DxDataGridTests : TestContext
     {
         var rows = new List<WidgetRow> { new() { Name = "Alpha", Quantity = 10 } };
         WidgetRow? edited = null;
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Editable, true)
@@ -307,7 +307,7 @@ public sealed class DxDataGridTests : TestContext
     public void Escape_cancels_the_edit_without_writing_back()
     {
         var rows = new List<WidgetRow> { new() { Name = "Alpha", Quantity = 10 } };
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Editable, true));
@@ -324,7 +324,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Cells_are_not_editable_unless_editable_is_set()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, new List<WidgetRow> { new() { Name = "Alpha", Quantity = 10 } })
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
 
@@ -334,7 +334,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Each_header_has_a_resize_handle()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
 
@@ -344,7 +344,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Dragging_the_resize_handle_sets_an_explicit_column_width()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
 
@@ -374,7 +374,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Resize_clamps_to_a_minimum_width()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
 
@@ -390,7 +390,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Pinned_columns_get_sticky_positioning_with_cumulative_offsets()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.PinnedColumns, 1));
@@ -410,7 +410,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Pinned_offset_accounts_for_the_selection_column()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Selectable, true)
@@ -427,7 +427,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void No_pinning_leaves_cells_unstyled()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
 
@@ -438,7 +438,7 @@ public sealed class DxDataGridTests : TestContext
     [Fact]
     public void Group_headers_show_per_group_subtotals()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Grouped)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.GroupByColumn, 0)

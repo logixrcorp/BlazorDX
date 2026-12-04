@@ -3,27 +3,28 @@
 @using BlazorDX.Components
 @using BlazorDX.Primitives.Overlays
 
-<PageTitle>Sheet &amp; Context Menu</PageTitle>
+<PageMeta Title="Blazor sheet and context menu demo"
+          Description="DxSheet slides in from a screen edge with the dialog focus trap and scroll lock. DxContextMenu opens at the cursor on right-click." />
 
 <h1>BlazorDX Sheet &amp; Context Menu</h1>
 
 <p class="dx-demo-meta">
-    The <strong>Sheet</strong> is literally a <code>DialogPrimitive</code> anchored to a
-    screen edge — same focus trap, scroll lock, and Escape/click-outside dismissal, with a
-    slide transition. The <strong>Context Menu</strong> reuses the roving-tabindex and
+    The <strong>Sheet</strong> is a <code>DialogPrimitive</code> anchored to a screen edge,
+    with the same focus trap, scroll lock and Escape or click-outside dismissal, plus a slide
+    transition. The <strong>Context Menu</strong> reuses the roving-tabindex and
     dismissal primitives but opens at the cursor on right-click. Last action:
     <strong>@lastAction</strong>.
 </p>
 
 <div style="display:flex; gap:24px; align-items:center; margin-top:12px">
-    <button class="dx-demo-button" @onclick="() => sheetOpen = true">Open right sheet</button>
+    <button class="dx-btn dx-btn-primary" @onclick="() => sheetOpen = true">Open right sheet</button>
 </div>
 
 <DxSheet @bind-Open="sheetOpen" Side="right" AriaLabel="Settings panel">
     <h2 style="margin-top:0">Settings</h2>
     <p>This panel slid in from the right edge. Press <kbd>Esc</kbd>, click the backdrop,
         or use the button below to dismiss it. Focus is trapped inside while open.</p>
-    <button class="dx-demo-button" @onclick="() => sheetOpen = false">Close</button>
+    <button class="dx-btn dx-btn-primary" @onclick="() => sheetOpen = false">Close</button>
 </DxSheet>
 
 <h2 style="margin-top:32px">Right-click the region below</h2>

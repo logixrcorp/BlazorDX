@@ -6,7 +6,10 @@ namespace BlazorDX.SourceGen;
 /// <summary>One column discovered on a row type.</summary>
 /// <param name="Editable">Whether the property has a usable (non-init-only) setter.</param>
 /// <param name="IsString">Whether the property type is <c>string</c> (assigned directly on edit).</param>
-/// <param name="ParseTypeFqn">Fully-qualified non-nullable type used to parse edited text (numeric columns).</param>
+/// <param name="TypeFqn">Fully-qualified non-nullable type, to parse edited text and to compare dates.</param>
+/// <param name="Format">The format string, or null for none or for a type that takes none.</param>
+/// <param name="Align">The <c>GridColumnAlign</c> value.</param>
+/// <param name="IsDate">Whether the type is a date or a time, whose text does not sort in its order.</param>
 internal sealed record GridColumnModel(
     string Header,
     int Order,
@@ -14,7 +17,10 @@ internal sealed record GridColumnModel(
     bool IsNumeric,
     bool Editable,
     bool IsString,
-    string ParseTypeFqn);
+    string TypeFqn,
+    string? Format,
+    int Align,
+    bool IsDate);
 
 /// <summary>
 /// Everything the emitter needs about a <c>[GridRow]</c> type. Columns are stored
@@ -61,16 +67,26 @@ internal static class GridRowAnalysis
             string header = columnAttribute.ConstructorArguments.Length > 0
                 ? columnAttribute.ConstructorArguments[0].Value?.ToString() ?? property.Name
                 : property.Name;
-            int order = ReadOrder(columnAttribute);
 
             bool editable = property.SetMethod is { IsInitOnly: false }
                 && property.SetMethod.DeclaredAccessibility == Accessibility.Public;
             bool isString = property.Type.SpecialType == SpecialType.System_String;
-            string parseTypeFqn = Underlying(property.Type)
-                .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            ITypeSymbol type = Underlying(property.Type);
 
             builder.Add(new GridColumnModel(
-                header, order, property.Name, IsNumeric(property.Type), editable, isString, parseTypeFqn));
+                header,
+                ReadNamed(columnAttribute, "Order") as int? ?? 0,
+                property.Name,
+                IsNumeric(property.Type),
+                editable,
+                isString,
+                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                type.AllInterfaces.Any(static i => i.ToDisplayString() == "System.IFormattable")
+                    ? ReadNamed(columnAttribute, "Format") as string
+                    : null,
+                ReadNamed(columnAttribute, "Align") as int? ?? 0,
+                type.ToDisplayString() is "System.DateTime" or "System.DateTimeOffset" or "System.DateOnly"
+                    or "System.TimeOnly" or "System.TimeSpan"));
         }
 
         builder.Sort(static (left, right) => left.Order.CompareTo(right.Order));
@@ -90,18 +106,8 @@ internal static class GridRowAnalysis
         return null;
     }
 
-    private static int ReadOrder(AttributeData columnAttribute)
-    {
-        foreach (KeyValuePair<string, TypedConstant> named in columnAttribute.NamedArguments)
-        {
-            if (named.Key == "Order" && named.Value.Value is int order)
-            {
-                return order;
-            }
-        }
-
-        return 0;
-    }
+    private static object? ReadNamed(AttributeData columnAttribute, string name) =>
+        columnAttribute.NamedArguments.FirstOrDefault(named => named.Key == name).Value.Value;
 
     // Unwraps Nullable<T> to its underlying type (e.g. int? -> int), else returns the type.
     private static ITypeSymbol Underlying(ITypeSymbol type) =>

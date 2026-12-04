@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>DxDocumentViewer format dispatch, the document switcher, zoom, kind inference, and the accessible PDF toolbar.</summary>
-public sealed class DxDocumentViewerTests : TestContext
+public sealed class DxDocumentViewerTests : AsyncBunitContext
 {
     private sealed class RecordingViewerInterop : IDocumentViewerInterop
     {
@@ -29,7 +29,7 @@ public sealed class DxDocumentViewerTests : TestContext
     }
 
     private IRenderedComponent<DxDocumentViewer> Render(params ViewerDocument[] docs) =>
-        RenderComponent<DxDocumentViewer>(p => p.Add(c => c.Documents, docs));
+        Render<DxDocumentViewer>(p => p.Add(c => c.Documents, docs));
 
     [Theory]
     [InlineData("photo.png", DocumentKind.Image)]
@@ -152,6 +152,8 @@ public sealed class DxDocumentViewerTests : TestContext
         var link = v.Find(".dx-docview-pdf-fallback a");
         Assert.Equal("/files/doc.pdf", link.GetAttribute("href"));
         Assert.Equal("doc.pdf", link.GetAttribute("download"));
+        // DX-33: a plain statement, not a question the link answers.
+        Assert.Equal("Some browsers cannot show a PDF inline. Download the PDF.", v.Find(".dx-docview-pdf-fallback").TextContent);
     }
 
     [Fact]
@@ -191,7 +193,7 @@ public sealed class DxDocumentViewerTests : TestContext
     [Fact]
     public void Toolbar_can_be_turned_off_but_the_download_fallback_remains()
     {
-        IRenderedComponent<DxDocumentViewer> v = RenderComponent<DxDocumentViewer>(p => p
+        IRenderedComponent<DxDocumentViewer> v = Render<DxDocumentViewer>(p => p
             .Add(c => c.Documents, new[] { new ViewerDocument("doc.pdf", DocumentKind.Pdf, "/files/doc.pdf") })
             .Add(c => c.ShowToolbar, false));
 
@@ -203,7 +205,7 @@ public sealed class DxDocumentViewerTests : TestContext
     [Fact]
     public void Individual_action_buttons_can_be_toggled_off()
     {
-        IRenderedComponent<DxDocumentViewer> v = RenderComponent<DxDocumentViewer>(p => p
+        IRenderedComponent<DxDocumentViewer> v = Render<DxDocumentViewer>(p => p
             .Add(c => c.Documents, new[] { new ViewerDocument("doc.pdf", DocumentKind.Pdf, "/files/doc.pdf") })
             .Add(c => c.ShowPrint, false)
             .Add(c => c.ShowOpenInNewTab, false));

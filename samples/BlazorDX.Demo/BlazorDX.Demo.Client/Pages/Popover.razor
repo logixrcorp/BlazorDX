@@ -2,7 +2,8 @@
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 
-<PageTitle>Popover</PageTitle>
+<PageMeta Title="Blazor popover demo"
+          Description="DxPopover anchors to its trigger, flips or shifts to stay in the viewport, and closes on Escape or an outside click." />
 
 <h1>BlazorDX Popover</h1>
 
@@ -15,7 +16,7 @@
 <div style="display:flex; justify-content:space-between; align-items:flex-start; min-height:60vh">
     <DxPopover @bind-Open="topOpen" Side="bottom" Align="start">
         <Trigger>
-            <span class="dx-demo-button">Open (prefers below)</span>
+            <span class="dx-btn dx-btn-primary">Open (prefers below)</span>
         </Trigger>
         <ChildContent>
             <strong>Anchored popover</strong>
@@ -27,7 +28,7 @@
 <div style="display:flex; justify-content:flex-end">
     <DxPopover @bind-Open="bottomOpen" Side="bottom" Align="end">
         <Trigger>
-            <span class="dx-demo-button">Near bottom edge (flips up)</span>
+            <span class="dx-btn dx-btn-primary">Near bottom edge (flips up)</span>
         </Trigger>
         <ChildContent>
             <strong>Collision handling</strong>

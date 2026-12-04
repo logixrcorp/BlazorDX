@@ -5,37 +5,38 @@
    library's own no-JS checks exist to catch. audit.js adds progress, saving and export on top,
    and the page is fully readable and answerable without it. *@
 
-<PageTitle>Screen reader audit — BlazorDX</PageTitle>
+<PageMeta Title="BlazorDX screen reader audit checklist"
+          Description="A checklist for a manual screen reader pass over the BlazorDX demo. Progress can be saved and exported in the browser." NoIndex="true" />
 
 <section class="dx-audit" data-audit-root>
 
-    <header class="dx-audit-top">
-        <p class="dx-audit-eyebrow">Manual accessibility pass</p>
+    <header>
         <h1>Screen reader audit</h1>
-        <p class="dx-audit-lede">
-            Every BlazorDX route is checked automatically by axe-core on three browser engines, and
-            passes. This is the half automation cannot do: whether someone using a screen reader can
-            actually operate the components. That pass has never been run.
+        <p class="dx-lede">
+            CI runs axe-core on every component demo page in Chromium, Firefox and WebKit, and a
+            serious or critical finding fails the build. Automated checks cannot tell whether someone
+            using a screen reader can operate the components. This page is for that manual pass,
+            which has never been run.
         </p>
     </header>
 
-    <div class="dx-audit-card">
+    <div>
         <h2>How this works</h2>
         <p>
             Open a section's link in a second tab, work through its checks with your screen reader
             running, and mark what you find. Your answers are saved in this browser as you go, so you
             can stop and come back. Nothing is sent anywhere.
         </p>
-        <p class="dx-audit-emphasis">
-            <strong>&ldquo;Issue&rdquo; is the most useful answer here.</strong> This exists to find
-            problems, not to collect ticks — one specific note about something that read wrongly is
-            worth more than a clean sweep.
+        <p>
+            <strong>&ldquo;Issue&rdquo; is the most useful answer here.</strong> The pass is meant
+            to find problems. One specific note about something that read wrongly is worth more than
+            a clean sweep.
         </p>
     </div>
 
-    <div class="dx-audit-card">
+    <div>
         <h2>Your setup</h2>
-        <p class="dx-audit-hint">Included in the report, because a finding is only reproducible if
+        <p class="dx-demo-meta">Included in the report, because a finding is only reproducible if
             we know what produced it.</p>
         <div class="dx-audit-grid">
             <p class="dx-audit-field">
@@ -57,16 +58,15 @@
         </div>
     </div>
 
-    <div class="dx-audit-card" data-audit-progress hidden>
+    <div data-audit-progress hidden>
         <h2>Progress</h2>
-        <p class="dx-audit-progress-row">
-            <span class="dx-audit-num" data-audit-done>0</span>
-            <span>of @AuditChecklist.TotalChecks checks answered</span>
+        <p>
+            <strong data-audit-done>0</strong> of @AuditChecklist.TotalChecks checks answered
         </p>
         <p class="dx-audit-tallies">
-            <span class="dx-audit-tally dx-audit-pass">Pass: <span data-audit-t-pass>0</span></span>
-            <span class="dx-audit-tally dx-audit-issue">Issue: <span data-audit-t-issue>0</span></span>
-            <span class="dx-audit-tally dx-audit-na">Not applicable: <span data-audit-t-na>0</span></span>
+            <span>Pass: <span data-audit-t-pass>0</span></span>
+            <span>Issue: <span data-audit-t-issue>0</span></span>
+            <span>Not applicable: <span data-audit-t-na>0</span></span>
         </p>
         <p class="dx-audit-status" role="status" data-audit-save-status></p>
     </div>
@@ -78,12 +78,12 @@
             <h2 id="@($"{area.Id}-h")">@area.Title</h2>
             @if (area.Route is not null)
             {
-                <a class="dx-audit-route" href="@area.Route" target="_blank" rel="noopener">
+                <a href="@area.Route" target="_blank" rel="noopener">
                     Open <code>@area.Route</code><span class="dx-audit-vh"> in a new tab</span>
                 </a>
             }
         </div>
-        <p class="dx-audit-note">@area.Note</p>
+        <p class="dx-demo-meta">@area.Note</p>
 
         <ol class="dx-audit-checks">
             @foreach (string check in area.Checks)
@@ -92,11 +92,11 @@
                 string name = $"c{index}";
                 <li>
                     <fieldset>
-                        <legend><span class="dx-audit-cnum">@index</span> @check</legend>
+                        <legend>@index. @check</legend>
                         <span class="dx-audit-opts">
                             @foreach ((string value, string label) in Options)
                             {
-                                <span class="dx-audit-opt dx-audit-opt-@value">
+                                <span class="dx-audit-opt">
                                     <input type="radio" name="@name" id="@($"{name}-{value}")"
                                            value="@value" checked="@(value == "todo")" />
                                     <label for="@($"{name}-{value}")">@label</label>
@@ -115,14 +115,14 @@
     </section>
 }
 
-    <section class="dx-audit-card" aria-labelledby="audit-report-h" data-audit-report-card hidden>
+    <section aria-labelledby="audit-report-h" data-audit-report-card hidden>
         <h2 id="audit-report-h">Generate the report</h2>
         <p>Produces Markdown covering your setup, the tallies, and every check you marked, with your
             notes. Select it and copy, or use the copy button.</p>
-        <p class="dx-audit-actions">
-            <button type="button" data-audit-generate>Generate report</button>
-            <button type="button" class="dx-audit-secondary" data-audit-copy>Copy to clipboard</button>
-            <button type="button" class="dx-audit-secondary" data-audit-reset>Clear my answers</button>
+        <p class="dx-actions">
+            <button type="button" class="dx-btn dx-btn-primary" data-audit-generate>Generate report</button>
+            <button type="button" class="dx-btn dx-btn-secondary" data-audit-copy>Copy to clipboard</button>
+            <button type="button" class="dx-btn dx-btn-secondary" data-audit-reset>Clear my answers</button>
         </p>
         <label class="dx-audit-vh" for="audit-report">Generated Markdown report</label>
         <textarea id="audit-report" data-audit-output readonly
@@ -130,7 +130,7 @@
         <p class="dx-audit-status" role="status" data-audit-report-status></p>
     </section>
 
-    <footer class="dx-audit-foot">
+    <footer class="dx-demo-meta">
         <p>
             Checks are transcribed from <code>docs/accessibility-screen-reader-checklist.md</code>.
             Send the generated report back on the pull request, or open an issue.

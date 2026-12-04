@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Actions" xml:space="preserve">
+    <value>Diagramm exportieren</value>
+  </data>
+  <data name="DownloadSvg" xml:space="preserve">
+    <value>SVG herunterladen</value>
+  </data>
+  <data name="DownloadPng" xml:space="preserve">
+    <value>PNG herunterladen</value>
+  </data>
+  <data name="Downloaded" xml:space="preserve">
+    <value>{0} heruntergeladen</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>{0} konnte nicht exportiert werden</value>
+  </data>
+  <data name="MoreOptions" xml:space="preserve">
+    <value>Weitere Optionen</value>
+  </data>
+  <data name="DownloadCsv" xml:space="preserve">
+    <value>CSV herunterladen</value>
+  </data>
+  <data name="DownloadXlsx" xml:space="preserve">
+    <value>Excel herunterladen</value>
+  </data>
+  <data name="ShowTable" xml:space="preserve">
+    <value>Als Tabelle anzeigen</value>
+  </data>
+  <data name="HideTable" xml:space="preserve">
+    <value>Tabelle ausblenden</value>
+  </data>
+  <data name="TableShown" xml:space="preserve">
+    <value>Tabelle unter dem Diagramm angezeigt</value>
+  </data>
+  <data name="TableHidden" xml:space="preserve">
+    <value>Tabelle ausgeblendet</value>
+  </data>
+  <data name="TableCaption" xml:space="preserve">
+    <value>Diagrammdaten</value>
+  </data>
+  <data name="ColumnSeries" xml:space="preserve">
+    <value>Reihe</value>
+  </data>
+  <data name="ColumnCategory" xml:space="preserve">
+    <value>Kategorie</value>
+  </data>
+  <data name="ColumnX" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="ColumnValue" xml:space="preserve">
+    <value>Wert</value>
+  </data>
+  <data name="ColumnValueN" xml:space="preserve">
+    <value>Wert {0}</value>
+  </data>
+</root>

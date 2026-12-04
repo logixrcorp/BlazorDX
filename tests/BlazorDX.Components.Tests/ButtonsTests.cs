@@ -11,7 +11,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Button family: Button, ButtonGroup, Toolbar, and the DxMenu-composing SplitButton.</summary>
-public sealed class ButtonsTests : TestContext
+public sealed class ButtonsTests : AsyncBunitContext
 {
     public ButtonsTests()
     {
@@ -24,7 +24,7 @@ public sealed class ButtonsTests : TestContext
     public void Button_renders_variant_and_fires_click()
     {
         int clicks = 0;
-        IRenderedComponent<DxButton> button = RenderComponent<DxButton>(p => p
+        IRenderedComponent<DxButton> button = Render<DxButton>(p => p
             .Add(b => b.Text, "Save")
             .Add(b => b.Variant, "danger")
             .Add(b => b.OnClick, EventCallback.Factory.Create<MouseEventArgs>(this, _ => clicks++)));
@@ -39,7 +39,7 @@ public sealed class ButtonsTests : TestContext
     [Fact]
     public void Button_disabled_renders_disabled_attribute()
     {
-        IRenderedComponent<DxButton> button = RenderComponent<DxButton>(p => p
+        IRenderedComponent<DxButton> button = Render<DxButton>(p => p
             .Add(b => b.Text, "X")
             .Add(b => b.Disabled, true));
         Assert.True(button.Find("button").HasAttribute("disabled"));
@@ -48,7 +48,7 @@ public sealed class ButtonsTests : TestContext
     [Fact]
     public void Button_splats_extra_attributes()
     {
-        IRenderedComponent<DxButton> button = RenderComponent<DxButton>(p => p
+        IRenderedComponent<DxButton> button = Render<DxButton>(p => p
             .Add(b => b.Text, "X")
             .AddUnmatched("title", "Tooltip text")
             .AddUnmatched("data-test", "y"));
@@ -61,13 +61,13 @@ public sealed class ButtonsTests : TestContext
     [Fact]
     public void ButtonGroup_and_Toolbar_have_the_right_roles()
     {
-        IRenderedComponent<DxButtonGroup> group = RenderComponent<DxButtonGroup>(p => p
+        IRenderedComponent<DxButtonGroup> group = Render<DxButtonGroup>(p => p
             .Add(g => g.AriaLabel, "Style")
             .AddChildContent("<button class=\"dx-btn\">A</button>"));
         Assert.Equal("group", group.Find(".dx-btn-group").GetAttribute("role"));
         Assert.Equal("Style", group.Find(".dx-btn-group").GetAttribute("aria-label"));
 
-        IRenderedComponent<DxToolbar> toolbar = RenderComponent<DxToolbar>(p => p
+        IRenderedComponent<DxToolbar> toolbar = Render<DxToolbar>(p => p
             .AddChildContent("<span>x</span>"));
         Assert.Equal("toolbar", toolbar.Find(".dx-toolbar").GetAttribute("role"));
     }
@@ -76,7 +76,7 @@ public sealed class ButtonsTests : TestContext
     public void SplitButton_renders_primary_and_a_menu_trigger()
     {
         string action = "(none)";
-        IRenderedComponent<DxSplitButton> split = RenderComponent<DxSplitButton>(p => p
+        IRenderedComponent<DxSplitButton> split = Render<DxSplitButton>(p => p
             .Add(s => s.Text, "Save")
             .Add(s => s.OnClick, EventCallback.Factory.Create<MouseEventArgs>(this, _ => action = "primary"))
             .Add(s => s.Items, new List<MenuItem>

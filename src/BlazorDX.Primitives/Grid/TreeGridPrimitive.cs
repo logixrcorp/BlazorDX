@@ -9,6 +9,60 @@ namespace BlazorDX.Primitives.Grid;
 public readonly record struct TreeGridRow<TRow>(TRow Row, int Depth, bool HasChildren, bool Expanded);
 
 /// <summary>
+/// The WAI-ARIA treegrid row keys over a depth-first flattened row list, shared by
+/// <see cref="TreeGridPrimitive{TRow}"/> and <see cref="PivotGridPrimitive{TRow}"/>.
+/// </summary>
+internal static class TreeGridKeys
+{
+    /// <summary>
+    /// The active index after <paramref name="key"/>, or null when it is not a navigation key:
+    /// Up/Down step, Home/End jump, Right descends into an expanded row's first child, Left climbs
+    /// to the parent. <paramref name="toggle"/> is set, and the index left alone, when Right
+    /// expands a collapsed row or Left collapses an expanded one.
+    /// </summary>
+    internal static int? Next<T>(IReadOnlyList<TreeGridRow<T>> rows, int active, string key, out bool toggle)
+    {
+        TreeGridRow<T> row = rows[active];
+        toggle = false;
+        switch (key)
+        {
+            case "ArrowDown":
+                return Math.Min(active + 1, rows.Count - 1);
+            case "ArrowUp":
+                return Math.Max(active - 1, 0);
+            case "ArrowRight":
+                toggle = row.HasChildren && !row.Expanded;
+                return row.HasChildren && row.Expanded ? active + 1 : active;   // the first child is next
+            case "ArrowLeft":
+                toggle = row.HasChildren && row.Expanded;
+                return toggle ? active : ParentIndex(rows, active);
+            case "Home":
+                return 0;
+            case "End":
+                return rows.Count - 1;
+            default:
+                return null;
+        }
+    }
+
+    // The flatten is depth-first pre-order, so a node's parent is the nearest preceding
+    // entry at a shallower depth (a root is its own).
+    private static int ParentIndex<T>(IReadOnlyList<TreeGridRow<T>> rows, int childIndex)
+    {
+        int depth = rows[childIndex].Depth;
+        for (int i = childIndex - 1; i >= 0; i--)
+        {
+            if (rows[i].Depth < depth)
+            {
+                return i;
+            }
+        }
+
+        return childIndex;
+    }
+}
+
+/// <summary>
 /// Tier 1 headless tree grid: a hierarchical table. Roots come from
 /// <see cref="Items"/>; children come from a host-supplied
 /// <see cref="ChildrenSelector"/>. The tree is flattened to the rows currently
@@ -95,7 +149,8 @@ public class TreeGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
         ClampActiveIndex();
     }
 
-    protected string CellText(TRow row, int columnIndex) => Accessor.GetCellText(row, columnIndex);
+    /// <summary>The text a cell shows: its value in the column's format.</summary>
+    protected string CellText(TRow row, int columnIndex) => Accessor.GetDisplayText(row, columnIndex);
 
     protected bool HasChildren(TRow row) => ChildrenSelector(row).Count > 0;
 
@@ -152,53 +207,18 @@ public class TreeGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
             return;
         }
 
-        TreeGridRow<TRow> row = flattened[activeIndex];
-        switch (args.Key)
+        if (TreeGridKeys.Next(flattened, activeIndex, args.Key, out bool toggle) is not int next)
         {
-            case "ArrowDown":
-                if (activeIndex < flattened.Count - 1)
-                {
-                    activeIndex += 1;
-                }
+            return;   // not a navigation key
+        }
 
-                break;
-            case "ArrowUp":
-                if (activeIndex > 0)
-                {
-                    activeIndex -= 1;
-                }
-
-                break;
-            case "ArrowRight":
-                if (row.HasChildren && !row.Expanded)
-                {
-                    Toggle(row.Row);
-                }
-                else if (row.HasChildren)
-                {
-                    activeIndex += 1;   // depth-first flatten: the first child is always next
-                }
-
-                break;
-            case "ArrowLeft":
-                if (row.HasChildren && row.Expanded)
-                {
-                    Toggle(row.Row);
-                }
-                else if (row.Depth > 0)
-                {
-                    activeIndex = ParentIndex(activeIndex);
-                }
-
-                break;
-            case "Home":
-                activeIndex = 0;
-                break;
-            case "End":
-                activeIndex = flattened.Count - 1;
-                break;
-            default:
-                return;   // not a navigation key
+        if (toggle)
+        {
+            Toggle(flattened[activeIndex].Row);
+        }
+        else
+        {
+            activeIndex = next;
         }
 
         StateHasChanged();
@@ -221,22 +241,6 @@ public class TreeGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
         {
             activeIndex = flattened.Count - 1;
         }
-    }
-
-    // The flatten is depth-first pre-order, so a node's parent is the nearest preceding
-    // entry at a shallower depth.
-    private int ParentIndex(int childIndex)
-    {
-        int depth = flattened[childIndex].Depth;
-        for (int i = childIndex - 1; i >= 0; i--)
-        {
-            if (flattened[i].Depth < depth)
-            {
-                return i;
-            }
-        }
-
-        return childIndex;
     }
 
     // Scrolls the container so the active row sits inside the viewport, mirroring

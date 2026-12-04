@@ -1,0 +1,40 @@
+@page "/formatting"
+@rendermode InteractiveWebAssembly
+@using BlazorDX.Components
+
+<PageMeta Title="Blazor conditional formatting demo"
+          Description="Data bars, colour scales, icon sets and thresholds on DxDataGrid columns. Cell text keeps 4.5:1 contrast, and icons and thresholds are read to screen readers." />
+
+<h1>BlazorDX conditional formatting</h1>
+
+<p class="dx-demo-meta">
+    One <code>ConditionalFormat</code> per column: <strong>Revenue</strong> has a data bar beneath the
+    value, <strong>Margin %</strong> a red, yellow and green colour scale (each cell's text turns black or
+    white for at least 4.5:1), <strong>Growth %</strong> an icon set (▲ ● ▼, read as High, Medium or Low),
+    and <strong>Returns %</strong> two thresholds: above 6 and below 2 turn the cell bold and coloured,
+    and a screen reader hears the rule after the value. The same rules apply to the pivot's measure on
+    <a href="/pivot">/pivot</a>.
+</p>
+
+<DxDataGrid TRow="SalesRepRow" Items="reps" Accessor="accessor" ConditionalFormats="formats"
+            RowHeight="36" ViewportHeight="480" />
+
+@code {
+    private readonly IReadOnlyList<SalesRepRow> reps = SalesRepRow.Sample();
+    private readonly SalesRepRowGridAccessor accessor = new();
+
+    private readonly Dictionary<int, ConditionalFormat> formats = new()
+    {
+        [1] = new() { DataBar = true },
+        [2] = new() { ColorScale = ["#f8696b", "#ffeb84", "#63be7b"] },
+        [3] = new() { IconSet = true },
+        [4] = new()
+        {
+            Thresholds =
+            [
+                new(ThresholdOperator.GreaterThan, 6) { Color = "#f4b6b6", Label = "high returns" },
+                new(ThresholdOperator.LessThan, 2) { Color = "#b7e1c4", Label = "low returns" },
+            ],
+        },
+    };
+}

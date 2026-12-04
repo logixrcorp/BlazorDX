@@ -1,0 +1,167 @@
+@using BlazorDX.Components
+@using BlazorDX.Primitives.Geo
+@using BlazorDX.Primitives.Overlays
+
+<h2 id="tile-map">Tile map with <code>DxTileMap</code></h2>
+<p class="dx-demo-meta">
+    The 50 states and DC as equal tiles: no boundary data needed, and Rhode Island is as easy to
+    read as Texas. The arrow keys move across the grid to the nearest tile on that side. Two states
+    have no data, shown with a dashed border.
+</p>
+<div class="dx-demo-chart" style="--w:568px" role="region" tabindex="0" aria-labelledby="tile-map">
+    <DxTileMap Values="subscriptions" Label="Active subscriptions by state" OnSelected="e => tileSelected = Describe(e)" />
+</div>
+<p class="dx-demo-meta">Selected: <strong>@tileSelected</strong></p>
+
+<h2 style="margin-top:32px">Regions and points with <code>DxMap</code></h2>
+<p class="dx-demo-meta">
+    Four fictional sales territories from a hand-written GeoJSON FeatureCollection, shaded by
+    sales, with a bubble per office sized by its headcount. Bellhaven has a lake cut out of it
+    (a polygon hole), Driftmark has an island (a MultiPolygon) and no sales data, and the head
+    office is a GeoJSON Point. BlazorDX ships no boundaries; the two maps below load real ones.
+</p>
+<DxRadioGroup TValue="GeoProjectionKind" Items="projections" @bind-Value="projection" AriaLabel="Projection" />
+<DxMap GeoJson="@Territories" Values="sales" Points="offices" Projection="projection"
+       Label="Sales by territory, with offices" Width="640" Height="420"
+       OnSelected="e => mapSelected = Describe(e)" />
+<p class="dx-demo-meta">Selected: <strong>@mapSelected</strong></p>
+
+<h2 style="margin-top:32px">Natural Earth boundaries</h2>
+<p class="dx-demo-meta">
+    Natural Earth's public-domain 1:110m countries and US states, trimmed to names, codes and
+    two-decimal coordinates and served as static files from the demo's <code>wwwroot/geo</code>
+    (its README says how). The server fetches both as it renders the page and hands the text to
+    these maps' WebAssembly component as parameters, so the browser never fetches them, however it
+    reaches the page; the component parses it with <code>GeoJsonReader.Read</code>, sorts the
+    regions by name (the keyboard's order) and passes the features. The values are made up.
+</p>
+@if (countries is null || states is null)
+{
+    <p class="dx-demo-meta">The boundary files could not be loaded.</p>
+}
+else
+{
+    <h3>World, @countries.Count countries</h3>
+    <p class="dx-demo-meta">
+        A made-up score per country; Antarctica has none. Natural Earth splits Russia, Fiji and
+        Antarctica at the 180th meridian, so they draw whole in both projections.
+        <code>Zoomable</code>: the wheel, the buttons under the map or + and - zoom; drag or
+        Shift+arrows to pan; 0 or Reset shows the whole world, and "Zoom to" fits the focused
+        country, so Luxembourg is as easy to hit as Brazil.
+    </p>
+    <DxRadioGroup TValue="GeoProjectionKind" Items="worldProjections" @bind-Value="worldProjection" AriaLabel="World map projection" />
+    <DxMap Features="countries" Values="worldScores" Projection="worldProjection"
+           Label="Made-up score by country" Width="720" Height="380" Zoomable
+           OnSelected="e => worldSelected = Describe(e)" />
+    <p class="dx-demo-meta">Selected: <strong>@worldSelected</strong></p>
+
+    <h3>United States, Albers with Alaska and Hawaii insets</h3>
+    <p class="dx-demo-meta">
+        The tile map's made-up subscriptions again, on the 50 states and DC, in
+        <code>GeoProjectionKind.AlbersUsa</code>: Alaska (at 0.35 scale) and Hawaii move into framed
+        insets at the lower left, so the lower 48 fill the width. Zoomable too, for the small
+        states of the Northeast.
+    </p>
+    <DxMap Features="states" Values="subscriptions" Projection="GeoProjectionKind.AlbersUsa"
+           Label="Active subscriptions by state, on state boundaries" Width="720" Height="420" Zoomable
+           OnSelected="e => statesSelected = Describe(e)" />
+    <p class="dx-demo-meta">Selected: <strong>@statesSelected</strong></p>
+}
+
+@code {
+    private const string Territories = """
+        {
+          "type": "FeatureCollection",
+          "features": [
+            { "type": "Feature", "id": "aldermoor", "properties": { "name": "Aldermoor" },
+              "geometry": { "type": "Polygon", "coordinates": [
+                [[-110, 48], [-97, 48], [-97, 40], [-110, 40], [-110, 48]] ] } },
+            { "type": "Feature", "id": "bellhaven", "properties": { "name": "Bellhaven" },
+              "geometry": { "type": "Polygon", "coordinates": [
+                [[-97, 48], [-82, 48], [-82, 40], [-97, 40], [-97, 48]],
+                [[-92, 46], [-88, 46], [-88, 43.5], [-92, 43.5], [-92, 46]] ] } },
+            { "type": "Feature", "id": "cindervale", "properties": { "name": "Cindervale" },
+              "geometry": { "type": "Polygon", "coordinates": [
+                [[-110, 40], [-97, 40], [-97, 31], [-106, 31], [-110, 34], [-110, 40]] ] } },
+            { "type": "Feature", "id": "driftmark", "properties": { "name": "Driftmark" },
+              "geometry": { "type": "MultiPolygon", "coordinates": [
+                [[[-97, 40], [-82, 40], [-82, 31], [-97, 31], [-97, 40]]],
+                [[[-80.5, 31], [-78, 31], [-78, 28.5], [-80.5, 28.5], [-80.5, 31]]] ] } },
+            { "type": "Feature", "id": "hq", "properties": { "name": "Head office" },
+              "geometry": { "type": "Point", "coordinates": [-97, 40] } }
+          ]
+        }
+        """;
+
+    private readonly Dictionary<string, double> sales = new()
+    {
+        ["aldermoor"] = 182_000,
+        ["bellhaven"] = 264_000,
+        ["cindervale"] = 97_000,
+        ["hq"] = 40,
+    };
+
+    private readonly IReadOnlyList<MapPoint> offices =
+    [
+        new("Ashford Landing", Latitude: 45.5, Longitude: -104, Value: 18),
+        new("Brookmere", Latitude: 42, Longitude: -86, Value: 31),
+        new("Coldwater Gap", Latitude: 34.5, Longitude: -103, Value: 6),
+        new("Dunmore", Latitude: 35, Longitude: -90, Value: 12),
+    ];
+
+    // Every state but North Dakota and Wyoming, with a made-up but stable value.
+    private readonly Dictionary<string, double> subscriptions =
+        "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI"
+            .Split(' ')
+            .ToDictionary(code => code, code => (double)(((code[0] * 37) + (code[1] * 11)) % 900 + 100));
+
+    private readonly IReadOnlyList<ListOption<GeoProjectionKind>> projections =
+    [
+        new(GeoProjectionKind.Albers, "Albers equal-area"),
+        new(GeoProjectionKind.WebMercator, "Web Mercator"),
+        new(GeoProjectionKind.Equirectangular, "Equirectangular"),
+    ];
+
+    private readonly IReadOnlyList<ListOption<GeoProjectionKind>> worldProjections =
+    [
+        new(GeoProjectionKind.Equirectangular, "Equirectangular"),
+        new(GeoProjectionKind.WebMercator, "Web Mercator"),
+    ];
+
+    private GeoProjectionKind projection = GeoProjectionKind.Albers;
+    private GeoProjectionKind worldProjection = GeoProjectionKind.Equirectangular;
+    private string tileSelected = "(none)";
+    private string mapSelected = "(none)";
+    private string worldSelected = "(none)";
+    private string statesSelected = "(none)";
+    private IReadOnlyList<GeoFeature>? countries;
+    private IReadOnlyList<GeoFeature>? states;
+    private Dictionary<string, double> worldScores = [];
+
+    /// <summary>The countries file's text, fetched by the static <c>/maps</c> page; null if it could not be.</summary>
+    [Parameter] public string? CountriesJson { get; set; }
+
+    /// <summary>The US states file's text, fetched by the static <c>/maps</c> page; null if it could not be.</summary>
+    [Parameter] public string? StatesJson { get; set; }
+
+    // Not OnInitialized: the server's prerender first renders this before the page's fetch is done.
+    protected override void OnParametersSet()
+    {
+        if (CountriesJson is null || StatesJson is null)
+        {
+            return;
+        }
+
+        // By name, so the arrow keys and Home and End go through them alphabetically.
+        countries = [.. GeoJsonReader.Read(CountriesJson).OrderBy(f => f.Name, StringComparer.InvariantCulture)];
+        states = [.. GeoJsonReader.Read(StatesJson).OrderBy(f => f.Name, StringComparer.InvariantCulture)];
+
+        // Keyed by feature id (ISO alpha-3, or Natural Earth's own code for the three without one);
+        // a made-up but stable value for every country but Antarctica.
+        worldScores = countries.Where(f => f.Id != "ATA")
+            .ToDictionary(f => f.Id, f => (double)(((f.Id[0] * 37) + (f.Id[1] * 11) + (f.Id[2] * 7)) % 90 + 10));
+    }
+
+    private static string Describe(MapSelectionEventArgs e) =>
+        e.Value is { } v ? $"{e.Name} ({e.Id}): {v:N0}" : $"{e.Name} ({e.Id}): no data";
+}

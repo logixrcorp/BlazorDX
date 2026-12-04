@@ -1,0 +1,111 @@
+/* rtl-clean — logical properties only. See docs/localization.md. */
+/* DxSlicer — one filter field's picker. Inputs take .dx-input (dx-input.css), buttons .dx-btn
+   (dx-display.css), the dropdown DxMultiSelect's own sheet; this sheet lays them out. */
+.dx-slicer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 14rem;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--dx-border, #cbd5e1);
+  border-radius: var(--dx-radius, 8px);
+  background: var(--dx-surface, #ffffff);
+  color: var(--dx-text, #0f172a);
+}
+
+.dx-slicer-label {
+  padding-inline: 4px;
+  font-weight: 600;
+}
+
+.dx-slicer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dx-slicer-count {
+  flex: 1 1 auto;
+  color: var(--dx-text-muted, #475569);
+  font-size: 14px;
+}
+
+.dx-slicer-bar .dx-btn {
+  min-block-size: 28px;
+  padding: 4px 10px;
+}
+
+.dx-slicer-bar .dx-btn:focus-visible {
+  outline: 2px solid var(--dx-accent, #2563eb);
+  outline-offset: 2px;
+}
+
+.dx-slicer-bar .dx-btn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ponytail: a fixed height; the list scrolls past about eight values. */
+.dx-slicer-items {
+  max-block-size: 15rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A 28px row: the checkbox and its text are one target (WCAG 2.5.8). */
+.dx-slicer-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 28px;
+  padding-inline: 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.dx-slicer-item:hover {
+  background: var(--dx-surface-alt, #f1f5f9);
+}
+
+.dx-slicer-item input {
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+  accent-color: var(--dx-accent, #2563eb);
+}
+
+.dx-slicer-item input:focus-visible {
+  outline: 2px solid var(--dx-accent, #2563eb);
+  outline-offset: 2px;
+}
+
+.dx-slicer-empty {
+  margin: 0;
+  color: var(--dx-text-muted, #475569);
+  font-size: 14px;
+}
+
+.dx-slicer-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dx-slicer-bound {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dx-text-muted, #475569);
+}
+
+/* DxFilterBookmarks is laid out as a slicer panel: its name box is one row of the column, not a range bound. */
+.dx-filterbookmarks .dx-slicer-bound {
+  flex: none;
+}

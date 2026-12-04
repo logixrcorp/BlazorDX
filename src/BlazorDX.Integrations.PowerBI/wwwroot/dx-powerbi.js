@@ -13,7 +13,12 @@
 // full embed loop is provable without a live Azure tenant — when that stub is
 // present this module never touches the CDN.
 
-const SDK_URL = "https://cdn.jsdelivr.net/npm/powerbi-client@2/dist/powerbi.min.js";
+// Pinned to one release with its subresource-integrity hash (jsDelivr's published sha256 for
+// this file), so the browser refuses the script if the CDN ever serves different bytes. To
+// upgrade, change both: https://data.jsdelivr.com/v1/package/npm/powerbi-client@<version>/flat
+// lists each file's base64 sha256.
+const SDK_URL = "https://cdn.jsdelivr.net/npm/powerbi-client@2.25.0/dist/powerbi.min.js";
+const SDK_INTEGRITY = "sha256-MMl8KkwCuFfnZxE2k0TLmn79s57R1m2Bm3KJ28j4xfo=";
 
 // One in-flight CDN load shared across every embed call, so concurrent components
 // do not each inject a script tag.
@@ -40,6 +45,9 @@ function loadSdk() {
         }
         const script = document.createElement("script");
         script.src = SDK_URL;
+        script.integrity = SDK_INTEGRITY;
+        // A cross-origin script must be fetched in CORS mode for the integrity check to run.
+        script.crossOrigin = "anonymous";
         script.async = true;
         script.setAttribute("data-dx-powerbi-sdk", "true");
         script.addEventListener("load", () => resolve());
@@ -70,9 +78,10 @@ function resolveElement(element) {
 
 /**
  * Embeds the report described by configJson into the element with the given id.
- * Returns once embed() has been called; load/render/error events are wired when
- * the SDK exposes them so the host container can react (we surface them to the DOM
- * via data-* attributes for the demo/E2E to observe — no console noise).
+ * Resolves when the report first renders and rejects if it reports an error before
+ * that, so the component can clear its loading text or show its error. An embed
+ * object without events resolves at once. The state is mirrored to the element's
+ * data-dx-powerbi-state for the demo and E2E to observe, with no console output.
  */
 export async function embed(elementId, configJson) {
     const element = resolveElement(elementId);
@@ -119,19 +128,23 @@ export async function embed(elementId, configJson) {
     };
 
     const report = service.embed(element, embedConfig);
-
-    // Wire lifecycle events when the embed object supports them. We mark the host
-    // element with data-* state rather than logging, so the demo/E2E can observe
-    // progress without any console output.
-    if (report && typeof report.on === "function") {
-        element.setAttribute("data-dx-powerbi-state", "embedding");
-        report.on("loaded", () => element.setAttribute("data-dx-powerbi-state", "loaded"));
-        report.on("rendered", () => element.setAttribute("data-dx-powerbi-state", "rendered"));
-        report.on("error", () => element.setAttribute("data-dx-powerbi-state", "error"));
-    } else {
+    if (!report || typeof report.on !== "function") {
         element.setAttribute("data-dx-powerbi-state", "embedded");
+        return true;
     }
 
+    element.setAttribute("data-dx-powerbi-state", "embedding");
+    report.on("loaded", () => element.setAttribute("data-dx-powerbi-state", "loaded"));
+    await new Promise((resolve, reject) => {
+        report.on("rendered", () => {
+            element.setAttribute("data-dx-powerbi-state", "rendered");
+            resolve();
+        });
+        report.on("error", () => {
+            element.setAttribute("data-dx-powerbi-state", "error");
+            reject(new Error("dx-powerbi: the report reported an error while loading."));
+        });
+    });
     return true;
 }
 

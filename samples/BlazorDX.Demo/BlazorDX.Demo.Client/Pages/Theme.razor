@@ -3,24 +3,25 @@
 @using BlazorDX.Components
 @using BlazorDX.Primitives.Navigation
 
-<PageTitle>Theming</PageTitle>
+<PageMeta Title="Blazor theming demo"
+          Description="DxThemeProvider switches light and dark themes and the accent colour for a subtree, through shared CSS-variable tokens." />
 
 <h1>BlazorDX Theming</h1>
 
 <p class="dx-demo-meta">
     Every component reads a shared set of CSS-variable design tokens. Flip the
-    theme or accent below and the whole subtree follows — no per-component wiring,
+    theme or accent below and the whole subtree follows, with no per-component wiring and
     no <code>!important</code>. Theme: <strong>@theme</strong>, accent: <strong>@(accent ?? "default")</strong>.
 </p>
 
 <div style="display:flex; gap:8px; margin-bottom:8px">
-    <button class="dx-demo-button" @onclick='() => theme = "light"'>Light</button>
-    <button class="dx-demo-button" style="background:#0f172a" @onclick='() => theme = "dark"'>Dark</button>
+    <button class="dx-btn dx-btn-primary" @onclick='() => theme = "light"'>Light</button>
+    <button class="dx-btn dx-btn-secondary" @onclick='() => theme = "dark"'>Dark</button>
 </div>
 <div style="display:flex; gap:8px; margin-bottom:16px">
-    <button class="dx-demo-button" @onclick='() => accent = null'>Default accent</button>
-    <button class="dx-demo-button" style="background:#15803d" @onclick='() => accent = "#15803d"'>Green</button>
-    <button class="dx-demo-button" style="background:#7c3aed" @onclick='() => accent = "#7c3aed"'>Violet</button>
+    <button class="dx-btn dx-btn-primary" @onclick='() => accent = null'>Default accent</button>
+    <button class="dx-btn dx-btn-primary" style="background:#1d4f91" @onclick='() => accent = "#1d4f91"'>Blue</button>
+    <button class="dx-btn dx-btn-primary" style="background:#8f3a1c" @onclick='() => accent = "#8f3a1c"'>Brick</button>
 </div>
 
 <DxThemeProvider Theme="@theme" Accent="@accent">
@@ -30,7 +31,10 @@
         <DxRating @bind-Value="stars" />
     </div>
 
-    <DxTabs Items="tabs" @bind-SelectedIndex="tab" />
+    @* The provider sets the text colour and paints no background, so the tabs get a card of their own. *@
+    <div class="dx-theme-card">
+        <DxTabs Items="tabs" @bind-SelectedIndex="tab" />
+    </div>
 </DxThemeProvider>
 
 @code {

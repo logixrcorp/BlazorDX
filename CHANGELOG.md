@@ -9,6 +9,641 @@ All notable changes to BlazorDX are documented here. The format is loosely based
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-04
+
+### Added
+
+- **Cross-highlighting and a selected state on every discrete-mark chart (DX-19).** Each chart with
+  discrete marks (bar, stacked bar, combo, pie, scatter, bubble, funnel, waterfall, candlestick,
+  heatmap, radar, bullet, treemap, sunburst, Sankey, chord, network, parallel coordinates, word
+  cloud), `DxGraph` (passed to its kind) and `DxMap` and `DxTileMap` (by region, point or postal
+  code; a map's marks are images in its one tab stop, so its status alone says what is selected)
+  takes `Highlight`, a set of keys to emphasise: the marks it leaves out fade and the ones it holds are
+  outlined (a line thickens, a word is underlined; a faded word turns the muted text colour, not
+  30 % opacity, so it keeps 4.5:1), so the two differ by more than colour. Every
+  chart but the combo also takes `Selected`: its marks are outlined and carry `aria-pressed`, and a
+  polite status says "Selected: North" or "Nothing selected", then "Highlighted: Widgets, Gadgets"
+  for the highlighted marks the selection does not name, when it changes, naming each mark as it
+  shows (a `Tag`-keyed bar by its `Category`, a Sankey or network node by its `Label`, a map's mark
+  by its name). The box plot and histogram take neither: a box or bin sums many rows, which no key
+  names. A `ChartPoint` mark is keyed by its string `Tag`, else its `Category`, or its `Series`, as
+  `FilterState.Toggle` keys a selection; a tree mark by its label or an ancestor's; a Sankey or
+  network node by its `Id`; a map's mark by its id. `FilterState`
+  gains a highlight mode (`Highlighting`, which raises `Changed`) and `Highlight(rows, keys, field)`,
+  the field's values among the rows that match every filter; `DxFilterBar` then says "Highlighting
+  …" instead of "Filtered by …". With neither parameter set a chart renders exactly as before. The
+  [`/dashboard`](samples/BlazorDX.Demo/BlazorDX.Demo.Client/Pages/Dashboard.razor) demo switches
+  between filter and highlight, and its charts fade and outline instead of greying; English, German
+  and French.
+- **A chart's data as a table, a CSV or a workbook: `DxChartExport.Points` (DX-21).** Given the
+  chart's points, `DxChartExport` swaps its two buttons for one "More options" menu, as on a Power BI
+  visual: Download CSV and Download Excel export the points through DxDataGrid's own writers (now
+  public as `CsvWriter` and `XlsxWriter` in `BlazorDX.Primitives.Grid`), Show as table lists them in
+  a captioned table under the chart (a row per point, the series and category as row headers,
+  numbers in the current culture, a negative one still "-4" under `dir="rtl"`), and Download SVG and
+  Download PNG stay. `ColumnLabels` and `Caption` name the columns and the table; each action is
+  announced. Without `Points` the wrapper is unchanged. English, German and French; demo `/export`.
+- **Filter state in the URL, bookmarks, drill-through and synced slicers (DX-22).** `FilterState`
+  gains `ToQuery()` (the selection as one compact string) and `LoadQuery(text, fields)`, which reads it
+  back as untrusted input: bounded lengths and counts, no control or bidi-override characters, only the
+  fields a page declares, and a range rebuilt only from a range label. `SetRange(field, from, to)` is the
+  range filter that survives the text; `DxSlicer`'s number and date ranges now use it (same label, same
+  matches). New `DxFilterUrl` keeps a `DxFilterScope` and a URL query parameter in step through
+  `NavigationManager`: read on load and on a same-page navigation, replaced (never pushed) on every
+  change; `DxFilterUrl.Link` builds a drill-through link the target page reads back (it throws for a page with
+  a fragment or its own filter parameter). New
+  `DxFilterBookmarks` saves, restores and deletes named snapshots (`FilterBookmark`) in a list the app
+  can supply, with a status line; English, German and French; laid out by `dx-slicer.css`. A
+  `FilterState` registered with `AddScoped<FilterState>()` is shared by every page that injects it, so
+  their slicers stay in sync. Demo [`/filter-url`](samples/BlazorDX.Demo/BlazorDX.Demo.Client/Pages/FilterUrl.razor)
+  and its drill-through page `/filter-url/orders`.
+- **`DxMap` zooms and pans (DX-23).** `Zoomable` (off by default, as the charts', so the page's
+  wheel scroll is never taken unasked) zooms by the wheel, the buttons under the map, `+` and `-`
+  or Ctrl+Up and Ctrl+Down, up to 50 times, and pans by a drag or Shift+arrows, while the plain
+  arrows still move between regions. `0`, Ctrl+Home or **Reset zoom** show the whole map, and
+  **Zoom to …** fits the focused region or point. The level is shown and announced politely; the
+  focused mark is brought back into view when a key moves to one outside it; lines and bubbles
+  keep their size on screen. It reuses the charts' `ChartRectZoomPrimitive` over the viewBox.
+  English, German and French; demo: the world and US maps on [`/maps`](samples/BlazorDX.Demo/BlazorDX.Demo.Client/Pages/MapsDemo.razor).
+  `DxTileMap` does not zoom.
+- **Conditional formatting on `DxDataGrid` and `DxPivotGrid` (DX-13).** One `ConditionalFormat`
+  per grid column (`ConditionalFormats`, keyed by column index) or for the pivot's measure
+  (`ConditionalFormat`): a data bar under the value, a two- or three-colour scale, an icon set
+  (▲ ● ▼ for the top, middle and bottom third, read as High, Medium or Low) and threshold rules
+  (`CellThreshold`: greater than, less than, between) that add a class or a colour. A coloured cell
+  gets black or white text, whichever contrasts more, so it never falls below 4.58:1 in either theme;
+  a matched threshold is bold as well as coloured and is read after the value ("above 6" or its
+  `Label`). The value always stays as text, and the bar grows from the inline start under
+  `dir="rtl"`. On the pivot, only the innermost levels' cells are formatted and ranged; subtotal
+  rows and columns and the totals stay plain. New `dx-conditional-format.css`; English, German and French; demo
+  [`/formatting`](samples/BlazorDX.Demo/BlazorDX.Demo.Client/Pages/Formatting.razor) and on `/pivot`.
+- **`DxBarChart` and `DxLineChart` draw several series, and `DxComboChart` mixes bars and lines (DX-6).**
+  `ChartPoint.Series` was ignored by both charts. Now two or more distinct names cluster the bars
+  per category and draw one line per series, each LTTB-downsampled on its own; each chart gains
+  `OnLegendToggled` and a legend whose entries hide or restore a series, as `DxStackedBarChart`'s
+  do. `DxComboChart` draws the series named in `LineSeries` as lines over the same categories as
+  the bars, and `SecondaryAxis` gives those lines their own value axis on the inline-end side,
+  which mirrors under `dir="rtl"`. Both value axes are signed, spanning zero and the data, and with
+  a second axis and a negative value they share one zero line and one set of gridlines (with no
+  negative value each keeps its own steps); a negative value draws a zero
+  line, from which `DxComboChart`'s and `DxBarChart`'s bars grow up or down (left or right when
+  `Horizontal`; under `dir="rtl"` a horizontal chart's category labels still end before the bars
+  and read right to left). Lines differ by dash pattern as well as colour. Tab and Shift+Tab
+  reach the legend after a keyboard-operable `DxBarChart` or zoomable `DxLineChart` through DX-7's
+  `data-dx-nav-keys` (below). Otherwise one series renders exactly as before, apart from the tooltip and Tab stop of DX-20 below. Demo: [`/charts-multi`](samples/BlazorDX.Demo/BlazorDX.Demo.Client/Pages/ChartsMulti.razor).
+- **Linked filtering: `FilterState`, `DxFilterScope` and `DxFilterBar` (DX-7).** Charts and grids can
+  now filter each other, the core interaction of a BI dashboard. A `FilterState` holds the selected
+  values per field and raises `Changed`; `DxFilterScope` shares it with everything inside and
+  re-renders them on change. `Apply(rows, keys, except)` filters a visual's rows by every field but
+  its own (cross-filtering), `Toggle(field, ChartPointEventArgs)` toggles a chart selection (a second
+  click clears it) and `Set(field, values)` takes a grid's selection. `DxFilterBar` shows the active
+  filters as dismissible chips with Clear all and announces each change in a polite live region.
+  Charts and the grid are unchanged; the `/dashboard` demo links a bar chart, a pie and a grid.
+- **`DxMultiSelect<T>` — multi-select dropdown with chips.** The filter-bar control: chosen values show as
+  dismissible chips (past `MaxVisibleChips` they collapse into "+N"), typing filters the options, "Select
+  all" toggles every visible option and Clear empties the selection; `@bind-Values` keeps the order they
+  were chosen in. Built on a new `MultiSelectPrimitive<T>`: a WAI-ARIA combobox over a multiselectable
+  listbox (aria-activedescendant), where Space or Enter toggles, Backspace removes the last chip and Esc
+  closes, with a polite status for changes made without moving focus. `DxChip` gained `DismissLabel`
+  so each chip's remove button names its value. Demo on `/select`.
+- **`DxKpiCard` — dashboard KPI tile (DX-10).** A `DxCard` showing a label, a value formatted for the
+  current culture (`Format`), the change against `Previous` by icon and text ("▲ Up 12.4% vs last
+  month, favorable"; `HigherIsBetter` decides good or bad, said in a visible word, with colour only
+  an extra cue), an optional `Target` with a `DxProgress` bar, and an optional `Trend` sparkline.
+  `OnClick` makes the label a real button whose hit area covers the card. The label, value and change
+  are a polite live region. New `dx-kpi.css`; demo at `/kpi`; English, German and French.
+- **The showcase sends an enforced Content-Security-Policy, and [docs/csp.md](docs/csp.md) says
+  what each source is for.** A CSP is the layer that holds when a consumer's own sanitizer policy
+  is wrong. The one inline script (the framework's `<ImportMap />`) takes a per-response nonce,
+  and the copy-to-clipboard snippet moved to its own file. `style-src` still needs
+  `'unsafe-inline'`: 94 component render sites compute a `style` value per element. The doc
+  names them and the other sources a consumer needs (PDF viewer, Power BI, htmx).
+- **`DxPivotGrid` nests row fields (Region › Country › City) with expand, collapse and a subtotal
+  per level.** Set `RowFields` to two or more column indices, outermost first: every parent row
+  carries its level's subtotal (aggregated from the raw values, so means stay correct), a twisty
+  expands or collapses it, and Expand all / Collapse all sit above the table and announce
+  themselves in a polite status. The table becomes a WAI-ARIA treegrid as `DxTreeGrid` is
+  (`aria-level`, `aria-expanded`, one tab stop, Up/Down/Home/End, Right/Left expand-collapse or
+  step levels; the two now share one key handler). One row field renders exactly as before.
+  `ColumnFields` nests the columns the same way (Year › Quarter): one header row per level, a
+  parent's header spanning its children with a native disclosure button in Tab order that collapses
+  it to its subtotal column, a "2025 Total" subtotal column after each expanded parent, and Expand
+  all columns / Collapse all columns, announced in the same polite status. One column field renders
+  exactly as before. See [`/pivot`](samples/BlazorDX.Demo/BlazorDX.Demo.Client/Pages/Pivot.razor)
+  and [docs/learn/pivot-grid.md](docs/learn/pivot-grid.md).
+
+- **`DxMap` and `DxTileMap` — geographic maps (DX-11).** `DxMap` draws a GeoJSON
+  FeatureCollection (Polygon, MultiPolygon, Point) as SVG in equirectangular, Web Mercator or
+  Albers equal-area projection, or `AlbersUsa`, which draws the lower 48 in Albers and moves Alaska
+  (at 0.35 scale) and Hawaii into thin-framed insets at the lower left, points included
+  (`GeoProjection.Insets` gives the frames): regions shaded by value with a five-class legend, and
+  a bubble layer of `MapPoint`s placed by latitude and longitude. `DxTileMap` puts the 50 US states
+  and DC on a fixed grid of equal tiles, for data without boundaries. Both are one tab stop with
+  arrow-key focus per region (`DxMap` in list order, `DxTileMap` to the nearest tile on that side
+  of its grid), Home and End, a letter that jumps to the next region whose name starts with it
+  (pressed again, it cycles), a polite status line naming the focused region and its value,
+  `OnSelected`, and a data table; values are always text, never colour alone. GeoJSON is read by
+  `GeoJsonReader` through a source-generated `JsonSerializerContext` (trim/AOT-safe); projections
+  are `GeoProjection` in `BlazorDX.Primitives.Geo`, and a map projects again only when its
+  shapes, points, projection or size change. No boundary data ships in the library; the `/maps`
+  demo draws Natural Earth's countries and US states (the states in `AlbersUsa`, both sorted by
+  name) from trimmed public-domain copies in its `wwwroot/geo`, which its static page fetches on
+  the server and passes to the interactive maps as parameters, so they never blink to "Loading"
+  however the page is reached, and docs/learn/maps.md walks through it. Demo `/maps`; new
+  `dx-map.css`; English, German and French strings, including the state names.
+- **`DxChartExport` and `DxPrintRegion` — a chart as an image, a dashboard as a PDF.** `DxChartExport`
+  wraps any chart with Download SVG and Download PNG buttons: the SVG carries the computed
+  `dx-chart.css` styles inline (and the page background), the self-hosted fonts its text uses, and
+  the chart's HTML legend and axis labels (mirrored under `dir="rtl"`, as the page shows them), so
+  it renders on its own in a slide deck;
+  the PNG is drawn on a canvas at the device pixel ratio. `DxPrintRegion` adds a "Print or save as
+  PDF" button that prints only its region through print CSS (attribute selectors, no `:has()`, so
+  older Firefox and Safari too), with no PDF library. Downloads go
+  through blob URLs, with no inline script; a polite live region reports each export. New
+  `IExportInterop` (`export.js`) and `dx-export.css`; demo `/export`.
+- **`DxSlicer` — a slicer for one field of a `DxFilterScope` (DX-8).** It shows the scope's selection
+  of its `Field` and writes the user's choice back, so a chart click, a `DxFilterBar` chip or another
+  slicer on the same field updates it. `Mode` picks a native checkbox list with a search box (Select
+  all adds the values the search shows), DX-9's `DxMultiSelect` dropdown, or a native date or number
+  range, which filters by the range itself through the new `FilterState.SetMatch(field, label,
+  predicate)`, so a value its `Items` lack still matches and the chip reads "Amount: 420–700".
+  Every mode shows an "n of m selected" count and a Clear (the dropdown its own). Native controls, so
+  no key handling of its own; English, German and French strings; new `dx-slicer.css`; demo `/slicers`.
+- **`DxDrillDown<TRow>` — chart drill-down (DX-15).** Steps a child chart down a hierarchy of
+  `DrillLevel<TRow>(Name, Key)` levels (Year > Quarter > Month) and back. It aggregates the rows
+  inside the drilled path into one `ChartPoint` per value of the current level (`Aggregate` over
+  `Value`, the sum by default); the child gets them with an `OnPointSelected` that drills into the
+  selected category, so any selectable chart works, keys included. A breadcrumb trail climbs back,
+  and each level change is announced in a polite live region. Inside a `DxFilterScope` the path is
+  written per level, so the other visuals filter to it, and removing a level's chip climbs the drill.
+  `DxBreadcrumbs` gained `OnItemSelected`: an item without `Href` becomes a button, and focus moves
+  to the item that became current. New `dx-drilldown.css`; demo at `/drilldown`; English, German and
+  French.
+- **`DxSmallMultiples<TRow>` — small multiples (DX-24).** One chart per facet (`Facet` over `Rows`, in
+  first-seen order), each under a heading that names its group, on one shared value scale: the child
+  gets a `SmallMultipleContext` with the facet's points (`Point` per row) and the `Min` and `Max`
+  across every facet. `DxBarChart` and `DxLineChart` gained optional `Min` and `Max` to take it
+  (a bar chart's scale still holds zero); unset, they draw as before. The grid fills a row before
+  starting the next, so reading order and Tab order follow the layout, right to left under RTL;
+  columns are `--dx-small-multiple-size` wide. `HeadingLevel` (3 by default) fits the page's outline.
+  New `dx-small-multiples.css`; demo at `/small-multiples`; English, German and French.
+- **Rich chart tooltips: `TooltipTemplate` (DX-20).** Every chart can show a tooltip next to the
+  mark the pointer is on or the keyboard reached: an interactive one (a selection or hover callback,
+  or a template) and the line, area, combo, box plot and histogram charts do; a plain chart (neither)
+  keeps its SVG `<title>`. `TooltipTemplate` renders anything over the mark's data,
+  another chart included (Power BI's report-page tooltip): a `RenderFragment<ChartPoint>` on bar,
+  stacked bar, pie, scatter, bubble, funnel, waterfall, candlestick, heatmap, radar, line, area,
+  combo and histogram charts (the point's `Tag` carries your record; a line or area chart's context
+  is the drawn point, a histogram's its bin), and over the chart's own mark on the rest:
+  `BulletPoint`, `BoxPlotGroup`, `ChartTreeNodeEventArgs` (treemap, sunburst), `SankeyNode`,
+  `ChordNode`, `GraphNode`, `ParallelCoordinateRow`, `WordCloudEntry`. Without one, an interactive
+  chart shows the mark's label (its numbers, and the charts' value labels, now in the current culture:
+  "3,450.5", "3.450,5" in German), and so do line, area, combo, box plot and histogram charts, which
+  are now always a tab stop whose arrow keys move between marks (a line or area chart draws a
+  target on each drawn point). A template makes the other charts keyboard-operable on their own:
+  the arrow keys move between marks, or each mark is a tab stop where it already was one (treemap,
+  sunburst, Sankey, chord, network, parallel coordinates, word cloud). A zoomable line or area chart
+  now pans with Shift+arrows and resets with Shift+Home or 0, as the plain arrows and Home move
+  between points. A chart inside a template draws as an image with no tab stop (its legend's
+  buttons too), so the panel never holds focus. The tooltip stays while the pointer is on it, even
+  across another mark on the way (it moves once the pointer rests there), closes on Escape wherever focus is, on blur and once
+  the pointer has left mark and panel, and never takes or moves focus (WCAG 1.4.13); a template's
+  panel is the mark's `aria-describedby`. The mark a tooltip stands for drops its SVG `<title>` (a
+  templated chart's marks carry none).
+  `ChartSelectionPrimitive` gains `TipIndex`, `TipByPointer`, `ShowActiveTip`, `ShowTip`, `SettleTip`
+  and `CloseTip`, and the positioning bridge re-places a floating element whose size changes.
+  **Breaking for custom bridges:** `IOverlayInterop.OpenAsync` takes `returnFocus` (default true), so a
+  class that implements it needs the parameter, and a library that calls it has to be rebuilt. Demo at `/chart-tooltips`; no new strings.
+- **100% stacked bars and stacked areas (DX-25).** `DxStackedBarChart.Percent` stacks each category's
+  visible series to 100% (whatever `Stacked` says): a bar reads its share ("North, Q1: 25.0%") and a
+  0–100% axis with gridlines runs before the bars, both formatted in the current culture; hiding a
+  series spreads the rest over 100%. `DxAreaChart` stacks two or more `Series`, aligned by `X` (a
+  series with no point at an X adds 0 there), each band's top edge in its own colour and dash, with
+  a toggle legend and `OnLegendToggled` as `DxLineChart`'s; `Percent` stacks each X to 100%. Each
+  series is downsampled on its own and every band drawn at the union of the X they keep. Without
+  `Percent`, or with one series, both charts draw as before. Each band's top edge carries DX-20's
+  tooltip targets, reading the series' own value (its share under `Percent`). Demo at
+  `/charts-stacked`; English, German and French.
+- **Grid columns take a format and an alignment (DX-36).** `[GridColumn("Revenue", Format = "N0")]`
+  shows 182000 as 182,000, or as 182.000 to a German reader, in `DxDataGrid`, `DxTreeGrid` and
+  `DxPivotGrid`. The footer's and the pivot's totals, the group headers, the filter menu and a
+  threshold's spoken rule use the same format. Sorting, the Rust kernels, CSV, Excel, the clipboard and
+  `GridAiTool` keep the value. The PDF prints what the cells show, or a column's values where its fonts
+  lack a character. The text filter finds a number in either form and a date as it shows, and a cell is
+  edited with the reader's own decimal separator. `Align` takes `GridColumnAlign.Auto`,
+  `Start` or `End`. A hand-written `IGridRowAccessor<TRow>` compiles as before, and can add
+  `GetDisplayText` and `CompareCells`.
+
+### Changed
+
+- **`DxForm` shows a field's description under its label,** and screen readers read it. 0.6.1 sent it only
+  to an AI tool, so check any text you wrote for that. An enum's options show their `[Display(Name)]`; the
+  value that is stored stays the same. `DxForm.InputAttributes` adds attributes to a field's input.
+- **`BlazorDX.SourceGen` is no longer a package of its own (DX-41).** The generator comes with
+  `BlazorDX.Components` and `BlazorDX.Primitives`. Next to either, the separate package ran it twice and the
+  build failed on duplicate types. Remove the reference if you have one.
+- **The packages accept ASP.NET Core packages from 10.0.8 (DX-41).** 0.6.1 asked for 10.0.11, so a class
+  library that named an older version did not restore (NU1605).
+- **Numeric columns line up at the end of the column, with tabular figures (DX-36)**, in `DxDataGrid`
+  and `DxTreeGrid`. The header, filter box, editor and footer follow. The column that holds the rows'
+  expand buttons keeps to the start. To keep one column as it was, set `Align = GridColumnAlign.Start`
+  on it. To keep them all, add this after `dx-datagrid.css`: `.dx-grid-end { text-align: start; }
+  .dx-grid-cell.dx-grid-end, .dx-grid-end > .dx-grid-th-label { padding-inline-start: 12px; }
+  .dx-grid-end > .dx-grid-th-label { display: flex; }`.
+- **A `DxDataGrid` scrolls sideways when its columns do not fit (DX-36).** A column is at least 80 px wide,
+  and on a phone the last ones were cut off unless the grid had pinned columns. To cut them off again, add
+  `.dx-grid:not(.dx-grid-pinnable) { overflow-x: hidden; }`.
+- **Dates sort by date (DX-36).** A `DateTime`, `DateOnly`, `TimeOnly`, `DateTimeOffset` or `TimeSpan`
+  column was sorted by its text, "01/02/2026" before "12/31/2025". Group headers, the filter menu and
+  the pivot's keys now follow the value too, so 9 comes before 10. A `string` property keeps the order
+  of its text.
+- **A pivot value stays on one line (DX-36)**, beside its icon, so a wide pivot scrolls sooner. For the
+  old wrapping, add `.dx-pivot-cell { white-space: normal; }`.
+
+### Fixed
+
+- **A click on an event in `DxScheduler`'s week or day view selects it (DX-41).** `OnEventSelected` was never
+  raised there in WebAssembly; the month view was not affected.
+- **`BlazorDX.Analyzers` reports text that skips the localizer (DX1003) as a warning, not an error (DX-41).**
+- **A form model that implements `IValidatableObject` no longer causes trim warning IL2026 (DX-41).**
+- **Folder rows in `DxFileManager` can be dragged, and the grid's filter button, the carousel's dots and the
+  file tree's arrows are at least 24 px (WCAG 2.5.8).**
+- **Grid details found on the way (DX-36).** The rows' pinned cells scroll under the header and the
+  footer, which they used to cover. Under `dir="rtl"` a grid's or a pivot's negative number reads
+  "-12", where it read "12-". The PDF export prints accented Latin letters and the euro sign, which
+  came out as "?". A column header may contain a quotation mark or a backslash, which broke the build.
+- **The edge of an input, select, checkbox, radio button, switch or slider has at least 3:1 contrast
+  (DX-37, WCAG 1.4.11).** It was 1.2:1 to 2.6:1. The colour is half `--dx-border` and half `--dx-text`, as
+  they are set where the control stands; `--dx-border` still draws the hairlines. A new variable,
+  `--dx-control-border`, replaces it. For edges in `--dx-border`, as inputs had:
+  `* { --dx-control-border: var(--dx-border); }`.
+- **The dark theme reaches the components that had fixed light colours (DX-37).** Tabs, accordion,
+  select, list box, combo box, date picker, dialog, sheet, popover, menu, command palette, pager,
+  sortable and transfer lists, stepper, skeleton and a data grid's group rows read the theme's variables.
+  With the default light theme they look as before, apart from slightly darker secondary text and
+  placeholders. An app that sets `--dx-surface`, `--dx-text`, `--dx-border` or `--dx-accent` sees its own
+  colours in them; to keep a white dialog, set `--dx-overlay-panel-bg` and `--dx-overlay-panel-fg` on
+  `.dx-dialog`. Text on the accent colour is `--dx-accent-contrast` where several components had white,
+  and `DxReportViewer`'s frame stays white. A form's error text is a lighter red in the dark theme; an
+  app's own `--dx-danger` still sets it.
+- **A rejected submit shows the errors of `DxFormField`s the page lays out itself (DX-37).** They showed
+  only once a field was edited.
+- **`DxForm`'s, `DxFieldList`'s and `DxStepper`'s buttons are the library's `.dx-btn` (DX-37).** They need
+  `dx-display.css`. The stepper had the demo site's `dx-demo-button`, which the library styled only when disabled; an
+  app that styles that class can style `.dx-stepper-back` and `.dx-stepper-next` instead.
+- **Focus stays in an open dialog when the focused control goes away (DX-37).** A button that removes
+  itself, such as Check out, left focus on the page's body. Focus now moves to the dialog's panel, and Tab
+  goes on from where the control was. This covers every overlay that traps focus.
+- **Outline icons replace the emoji in `DxPassword`, `DxFileManager`, `DxRichTextEditor` and
+  `DxDatePicker` (DX-37).** They take the text's colour. The controls keep their names, and a folder row
+  in the file manager now says "Folder" to a screen reader.
+- **`DxHtmxDocumentViewer`'s Excel header row has its corner cell (DX-37),** so each heading sits over its
+  own column.
+- **Narrow screens and Windows contrast themes (DX-37).** Tabs wrap onto a second row
+  (`.dx-tablist { flex-wrap: nowrap; }` keeps 1), the toolbars of `DxDataGrid`, `DxPivotGrid`, `DxScheduler` and
+  `DxDocumentViewer` wrap, and the document list goes above the document below 640 px. A switch and a radio button show their state in
+  forced colours. A filled rating star has a darker edge, and the success and warning toasts are darker,
+  so their white text reaches 4.5:1.
+- **The demo site is laid out as a reference manual (DX-35).** The header is one row: Docs, a Demos
+  menu that groups the demo pages, a Sample apps menu and Support. Both menus are native popovers, so
+  they open without JavaScript. The home page opens on the real data grid, drawn by the server, and
+  lists every component by group with its one-line summary and its demo. The usage examples that were
+  on its cards are on each component's docs page. The site's look comes from the library's own tokens,
+  set on `body`, and 3 radio buttons on the home page change the accent. The 4 sample apps use the
+  site's header and the library's buttons, badges and tabs, with words where they had emoji icons and
+  all-caps labels. A bar chart of one measure has one hue on the site; the library's default is
+  unchanged. The favicon and share card match.
+- **A blank number in a grid or a pivot is no value, not 0 (DX-38).** A null `int?` or `decimal?` counted as
+  0 in a column's mean, minimum, maximum and count, in `DxPivotGrid`'s cells and totals, in colour scales and
+  threshold rules, and in what `GridAiTool` tells a model. Totals now skip it, so a pivot that counts rows
+  leaves out those with a blank `ValueField`. No rule marks a blank cell, and it sorts below every number.
+  For the old results, put the column on a property that is 0 where the value is blank, such as
+  `public int UnitsOr0 => Units ?? 0;`. Its cells then show 0. To count every row in a pivot, set
+  `ValueField` to a number column without blanks, such as the id. In the browser, a `double` column that
+  held `NaN` sorted wrongly or stopped the page with an error; it now sorts as it does on the server.
+  Rows with equal values keep their order in both, and so do rows with equal text.
+- **The grid, pivot and charts work when `dx_grid.wasm` does not load (DX-38).** A deploy that missed the
+  file stopped the page at the first numeric sort, total or histogram. They now compute in C# until the
+  page reloads, and the browser's console says so.
+- **A grid with no rows or with an infinite value no longer stops the page (DX-38).** In the browser, a total
+  or a sort threw while the grid was empty, and so did a colour scale over a column that held an infinity.
+  The total is now 0, and an infinite value takes the colour at its end of the scale.
+- **Each demo-site page has its own title, description and share card (DX-26).** A new
+  `PageMeta` component in the demo client sets a page's `<title>`, meta description, `og:` and
+  `twitter:` text, and `noindex` where asked; every routed page uses it, and the docs pages take their
+  description from the component catalog. Before, 239 of 240 pages carried App.razor's one
+  description and share text, 181 titles were under 30 characters and 83 lacked "BlazorDX". The
+  canonical and `og:url` are now `https://blazordx.com/` plus the lowercased path, whatever host,
+  scheme, case, query or trailing slash served the request, and /faq emits one of each. The JSON-LD
+  takes `softwareVersion` from the library's assembly (it said 0.3.0), drops the stale
+  `dateModified`, and names Logixr Corp with its own URL and logo. The share image is a 1200x630 PNG
+  (`og-image.png`, rendered from `og-image.svg` by headless Chromium, whose text no longer claims
+  "zero reflection"), and the site has a favicon (`favicon.svg`, `favicon.ico` holding a 32x32 PNG,
+  and a 180x180 `apple-touch-icon.png`). /not-found has a title and an h1, and it, /Error, /audit and
+  the Insights pages are `noindex`; their empty states say nothing is published yet, and their
+  intros no longer describe pieces that do not exist or use em dashes. 8 catalog summaries lost
+  their em dashes, DxChartExport's fits in 160 characters, and the QR and Code 128 ones no longer
+  claim more checking than the tests do. `PageHeadE2ETests` reads the served
+  head of every route the axe sweep visits, every docs page, every TicketDesk record and the
+  `noindex` pages, and fails on a duplicate title or description, a title without "BlazorDX", share
+  text that differs, a canonical in another form, or `noindex` missing or misplaced. It also checks
+  the favicon files and links, the 1200x630 PNG `og:image`, the JSON-LD version and Organization,
+  and /not-found's one h1.
+
+- **The demo site's docs pages carry their parameter descriptions in the server's HTML, fit a phone
+  and link to the API reference (DX-28).** `/docs`, `/docs/{slug}` and the guides now render on the
+  server, and only the sidebar's search box is interactive. The server reads the libraries' XML doc
+  files (`ApiDocs` in the demo host), so a parameter table's descriptions are in the HTML; they used
+  to appear only after WebAssembly loaded and fetched `api-docs.xml`. The client no longer parses
+  XML, which drops System.Private.Xml.Linq from its download (System.Private.Xml stays, because
+  `BlazorDX.Documents.Parsing` reads Office files with `XmlReader`). At 390 px a docs page was 547 to
+  722 px wide with its heading about 5,000 px down, under the sidebar. Below 721 px the sidebar now
+  folds behind a checkbox toggle labelled "Show components and guides", as the site's main menu
+  does, and the toggle works before WebAssembly loads. The parameter table scrolls inside its own
+  focusable region, and the page fits the screen with its heading in view. Each component page links to its type in
+  the DocFX API reference. That site's footer links back to blazordx.com/docs on every page, its
+  titles end in "| BlazorDX" (the home page read "BlazorDX API Reference | BlazorDX API Reference"),
+  and a page's meta description names what a `<see cref>` points to instead of leaving a gap. The
+  docs pages nested a second `<main>` inside the layout's, and that one is now a `<div>`.
+  `DocsE2ETests` fails when a docs page's server HTML leaves a parameter's description blank while
+  the api-docs.xml of the library that declares it has one, so inherited rows such as `DxDialog`'s
+  `Open` (declared by `DialogPrimitive` in BlazorDX.Primitives) are checked too.
+  The XML doc summaries the docs pages show on 26 of them say "highlight" instead of "emphasise",
+  and use a full stop or a comma where they had an em-dash aside. The API reference's home page
+  no longer calls BlazorDX secure-by-default and AOT-safe, says it "never drifts from the shipped
+  code" or promises a live demo of every component; it says a copy describes the commit it was
+  built from, and that the GitHub Pages copy is rebuilt when the GitHub repository's main changes.
+
+- **The demo site loads third-party files only where they are used, and /privacy lists them
+  (DX-30).** htmx (unpkg) loaded on every page; it now loads only on `/htmx`, `/htmx/doc` and
+  `/reports`, in the head tags each passes to `PageMeta` (a page shows only one `HeadContent`).
+  The Fraunces and Source Serif 4 web fonts (Google Fonts) loaded on every page; `App.razor` now
+  adds them only under `/insights`, the one place `.dx-editorial` renders. `dx-powerbi.js` loaded `powerbi-client@2` (any 2.x) from jsDelivr with
+  no integrity check; it now loads 2.25.0 with jsDelivr's published sha256 as its `integrity`, in
+  CORS mode, and the CSP already allows it. /privacy said "No analytics or advertising trackers"
+  while Cloudflare adds its Web Analytics script to every page; it now names Cloudflare Web
+  Analytics, htmx, Google Fonts, Power BI and the one GitHub avatar, with the pages each loads on
+  (dated 2026-12-03). The demo's CSP blocked that beacon, so `script-src` now allows
+  `https://static.cloudflareinsights.com` (`docs/csp.md`); the beacon reports to the site's own
+  `/cdn-cgi/rum`, which `connect-src 'self'` covers. /privacy also says that `/audit` saves what
+  you enter in the browser's local storage, and that Blazor keeps a hash of the app's files there.
+  `ThirdPartyLoadTests` fails if a file outside the 3 htmx pages references unpkg, the wrapper
+  creates a script without the hash, or a file other than `audit.js` writes to browser storage
+  while /privacy names only `/audit`; `ThirdPartyLoadsE2ETests` checks the fonts load on Insights
+  only, that the served head of `/htmx`, `/htmx/doc` and `/reports` and of no other swept page holds
+  the htmx script with its hash, and that the CSP lets the beacon run. Blazor's enhanced navigation
+  runs no script the next page adds, so the home page's cards and every other in-site link reached
+  `/reports` and `/htmx/doc` without htmx; those 3 pages now answer without the
+  `blazor-enhanced-nav: allow` header, so Blazor loads them in full (it logs a warning that it fell
+  back). The runtime preload link moved between 2 scripts in `App.razor`: an enhanced navigation's
+  response leaves it out, and Blazor's DOM merge turned it into the stylesheet link after it, so the
+  first link followed from a page with WebAssembly components logged "Refused to apply style from
+  '/_framework/dotnet.<hash>.js'". `ThirdPartyLoadsE2ETests` checks that only the htmx pages refuse
+  enhanced navigation and that following the home page's card to `/reports` runs htmx, and
+  `SmokeE2ETests` that an enhanced navigation from /docs logs no such error.
+
+- **The demo's /support page and `.github/SUPPORT.md` say what exists (DX-31).** They listed 3 paid
+  tiers with no price, an "e.g." response time and IP indemnification. They now offer community
+  help through GitHub Discussions and issues, the MIT license, and commercial support by arrangement
+  at support@blazordx.com. /support's headings go h1, h2, h3 instead of h1 to h3, and each h2 is
+  larger than the h3 card titles under it. The main nav no longer links the 4 Insights pages, which hold no posts; they stay routable. The docs pages of the
+  24 `DxEditorial*` components no longer offer "Open live demo" to the empty, `noindex` /insights;
+  they show no demo link until a page renders them, and `SitemapE2ETests` fails when a docs page's
+  live demo is not a page the sitemap lists.
+
+- **The broken blazordx.com demos work, and `/mail` and `/ecm` meet WCAG 2.2 AA (DX-32).** The
+  demo's report and Power BI clients call the in-process mocks at the app's own address
+  (`MockReportServerExtensions.SelfBaseUrl`: the first `urls` entry, else `http_ports`, so 8080 in
+  the container) instead of a fixed `http://localhost:5296`, which the container could not reach,
+  so `/reports` render mode said "Could not reach the report server". The mock prints amounts in
+  dollars instead of the invariant culture's "¤1,400". `/reports`' render-mode viewer starts from
+  the embed's parameters, so its export links name the required Region (they answered 400), and
+  passes a sanitizer that keeps the mock's table (the default encodes all HTML, so the report showed
+  as source text). `DxPowerBiReport` clears its loading text once the report renders (it stayed
+  above the report) and shows its alert if the report raises an error first: `dx-powerbi.js`'s
+  `embed()` now settles on the report's `rendered` or `error` event. `/mail`'s list text and empty
+  states (2.56:1) and `/ecm`'s selected folder count (3.86:1) now pass 4.5:1, both join the axe
+  sweep, `/mail` has an h1, `/ecm` no longer starts at an h2, and `/structure` and `/app/cmdb` no
+  longer skip from h1 to h3. The sample documents on `/markdown`, `/word`, `/word-edit`, `/docviewer`
+  and `/htmx/doc` start at an h2, so each page has one h1. New `XlsxReader.ReadValues` reads a formula cell as the value saved in
+  the file, and as its formula only when none was saved; `DxHtmxDocumentViewer` uses it, and `Read`
+  still keeps formulas for the editor. `/excel` now goes through the file format, and its copy says
+  what the viewer shows. `/grid`'s intro no longer names the compute backend, whose longer
+  client-side name made it the largest paragraph again after hydration and moved desktop LCP to
+  after the runtime started. The copy on these pages and in the TicketDesk, PeopleHub,
+  ContentVault and Mailbox apps drops its em dashes and the claims the code does not back.
+
+- **The quick start on the home page and /docs ends in a grid that renders (DX-29).** It called
+  `AddBlazorDXInterop()`, which registers no `IGridCompute`, so the documented `DxDataGrid` threw.
+  It now calls `AddBlazorDXCompute()`, has the `using` lines it needs, shows the `[GridRow]` row
+  type and no longer adds the `BlazorDX.SourceGen` package, which `BlazorDX.Components` already
+  brings; the home page reuses the code shown on /docs. `QuickStartTests` reads the
+  `builder.Services` calls from that code, makes them and renders the documented grid (it fails
+  when the page calls `AddBlazorDXInterop()` alone).
+  The home page, /docs, /faq, the 3 docs guides, `llms.txt`, `blazordx-llms.md` and the README now
+  say what the code does: Rust runs single-column numeric sorts, totals, histograms and chart
+  downsampling in the browser while text sorts, multi-column sorts and filters are C#; the library
+  uses no reflection but Blazor and this docs site do; the trim and AOT analyzers fail the library
+  build, the WebAssembly SDK hides trim warnings at app publish, and Blazor WebAssembly has
+  WebAssembly AOT rather than Native AOT; CI runs axe on the demo pages and there is no
+  screen-reader audit or VPAT yet; the 1000-line cap covers .cs and .css files; 150+ components.
+  They also give the analyzers' real scope: DX1001 sees `new MarkupString(x)` and
+  `(MarkupString)x` in .cs files and no .razor markup, DX1002 reads only the `T` of
+  `AddSingleton<T>()` and is a warning, DX1000 skips .razor files and the analyzer and
+  source-generator projects, and no analyzer checks for reflection (`SiteClaimsTests`).
+  A new FAQ entry says BlazorDX is not affiliated with DevExpress and how to resolve a shared class
+  name (CS0104). The star rating, emoji icons, the untestable "900+ tests green" pill and the
+  slogans are gone, and FAQ questions are in sentence case. /docs's meta and share description no
+  longer says every component has a docs page, since 8 public components have none in the catalog.
+  The README's tagline reads "Headless Blazor components for .NET 10, styled through CSS variables"
+  (it opened "A secure-by-default, headless component system" and asked what a library "designed to
+  be secure-by-default, AOT-safe" would look like), it no longer promises a demo page for every
+  component, and it scores 0 on slopcheck.
+
+- **Escape, or choosing an item, gives focus back to what opened a popup, and Tab on an open
+  `DxSelect` chooses the focused option (WCAG 2.4.3, DX-17).** `DxSelect`, `DxMenu` (and
+  `DxSplitButton`), `DxContextMenu`, `DxDatePicker` (and `DxDateRangePicker`), `DxDialog`, `DxSheet`
+  and `DxCommandPalette` removed their panel with focus in it, so focus fell to the page body. The
+  overlay bridge now remembers what had focus as a popup opened (the popup's trigger, when a click
+  did not focus it: Safari and Firefox on macOS leave focus on the page or on the nearest focusable
+  ancestor, such as `DxSkipLink`'s `<main tabindex="-1">`) and focuses it again when the popup closes
+  with focus inside, lost, or on an ancestor of the panel, where a click on the popup's text puts it
+  (noted as focus leaves the panel, so it holds when the panel is gone first: no exit animation, or a
+  slow browser running the exit timer before that check);
+  a context menu returns it to the element that had focus when it opened. Tab and a click elsewhere
+  leave focus where they put it. Escape on a select, menu or calendar inside a `DxDialog` closes only
+  that popup; it closed the dialog too. Escape on `DxDatePicker`'s month buttons now closes the
+  calendar too, not only on the day grid. As the select-only combobox pattern says, Tab (or
+  Shift+Tab) on an open `DxSelect` chooses the focused option, then focus moves on; it used to drop
+  it. `DxKeyboardShortcuts`, a modal that bypassed the overlay bridge, now goes through it as
+  `DxDialog` does: focus moves into it as it opens and stays there, Escape closes it wherever focus
+  is (it did nothing unless focus was inside), and closing it by Escape, its button or its backdrop
+  returns focus to what opened it, in Safari too, where a click leaves no focus on the button: an
+  overlay given no trigger takes the element the opening press or key came from. Under Interactive
+  Server the overlay bridge is a no-op, so focus is not returned there. `DxKeyboardShortcuts` needs
+  `AddBlazorDXCompute()`, as `DxDialog` does.
+
+- **Tab from `DxComboBox`'s input closes its list and moves on, and no popup list is a Tab stop of
+  its own (DX-17).** Chromium makes a scrolling list with no focusable item a Tab stop, so on
+  `/pickers` Tab from the combo box landed on its open list, which stayed open; in a `DxMultiSelect`
+  with nothing chosen, Tab landed on its closing list and then on the page body. Both lists are
+  `tabindex="-1"` now (focus stays in the input, which reaches the options through
+  `aria-activedescendant`), and Tab or Shift+Tab closes `DxComboBox`'s list as it already closed
+  `DxMultiSelect`'s. The other popups hold focusable items (`DxSelect`, the menus, the date pickers'
+  grid) or trap focus (`DxCommandPalette`), so none was a stop. `TabLeavesE2ETests` checks both.
+  A press anywhere in `DxComboBox`'s list keeps focus in the input, as in `DxMultiSelect`'s; a press
+  on its padding or "No matches" took it, and choosing an option then left the input saying
+  `aria-expanded="true"` with no list. A popup shown again while its exit animation runs now stays
+  (`PresenceBoundary` removed it anyway).
+
+- **Under `dir="rtl"` the row labels of `DxHeatmap` and `DxBulletChart`, `DxTreemap`'s cell labels
+  and `DxSankeyChart`'s node labels stay where they are placed.** SVG text takes the page's
+  direction, in which `text-anchor` "start" is a text's right edge, so these labels, placed by their
+  left edge, ran off the chart or over a neighbour. `dx-chart.css` swaps their anchor under
+  `:dir(rtl)`, as it does a horizontal `DxBarChart`'s category labels (DX-6); they still read right
+  to left, and an exported chart, which copies each text's anchor and direction, draws them there
+  too (`ExportE2ETests`).
+- **Under `dir="rtl"` a negative number in `DxHeatmap`'s cells, `DxRadialGauge`'s readout and
+  `DxTileMap`'s tiles reads "-26", not "26-", and `DxBarcode`'s and `DxEan13`'s line of text shows
+  the encoded value in order (DX-18).** Each took the page's direction, so bidi reordered it: a
+  barcode for "123-ABC" was labelled "ABC-123". These texts keep `direction: ltr`, as a bar's value
+  already did (DX-6); each is anchored "middle", so nothing moves, and an export copies it.
+- **Every chart, map and tile part that carries a name has a role that allows one.** A role-less
+  SVG shape, `div` or `span` may not carry `aria-label` (axe `aria-prohibited-attr`): WebKit fails
+  it, Chromium only reports it as "incomplete", so CI's WebKit job failed `/maps` and `/dashboard`.
+  The keyboard-selected marks of `DxPieChart`, `DxScatterChart`, `DxBubbleChart`, `DxFunnelChart`,
+  `DxWaterfallChart`, `DxCandlestickChart`, `DxHeatmap`, `DxStackedBarChart`, `DxRadarChart` and
+  `DxBulletChart` are `role="button"`, as `DxBarChart`'s were. The tabbable nodes, arcs and lines of
+  `DxSankeyChart`, `DxChordDiagram` and `DxParallelCoordinates` are buttons in an `application` svg,
+  as `DxSunburst`'s are, and a parallel line now selects on Enter or Space too. `DxMap`'s regions
+  and points and `DxTileMap`'s tiles are `role="img"`, since a button's name would have to hold the
+  tile's visible state code. `DxTileLayout`'s tile header is a `group`; `DxChat`'s typing dots,
+  `DxScheduler`'s active time slot and `DxSplitButton`'s caret are `img`. `AriaNamingTests` renders
+  every chart, map, gauge and tile component and fails on a name where its role allows none.
+- **Buttons whose visible text was missing from their accessible name now include it (WCAG 2.5.3,
+  Label in Name).** A speech-input user says what they see, and it did not match. `DxWordEditor`'s
+  and `DxSpreadsheetViewer`'s toolbar buttons drop their `aria-label`, so the name is the visible
+  text ("Delete row") and the longer wording stays as the `title`. `DxRichTextEditor`'s x², x₂ and
+  1. buttons end their label with the glyph ("Superscript x²"). A `DxScheduler` event's label
+  starts with what the event shows ("Confirmed, 11:00 AM Design review, …"). A day cell of
+  `DxCalendar`, `DxDatePicker` or `DxScheduler`'s month view no longer pads the day in its name
+  ("Monday, 01 June 2026" under the invariant culture, which a server with no locale prerenders
+  in) while it shows "1". **Breaking for tests that select these buttons by their old
+  `aria-label`:** select by `title` instead.
+
+- **The rich-text toolbar's Bold, Italic, Underline and Strikethrough now say whether they are
+  on (`aria-pressed`, WCAG 4.1.2).** They were toggles that exposed only a name. The state follows
+  the selection: `DxWordEditor`'s model-driven core reads it from the `WordDocument` by the rule
+  its toggle applies, and the execCommand path reads the browser's `queryCommandState`.
+  `DxRichTextEditor` gained a `FormatState` parameter for a model-driven host to answer from its
+  own model. **Breaking for custom bridges:** `IRichTextInterop` gained `GetFormatStateAsync` and
+  `SubscribeSelectionAsync`.
+
+- **A zoomable chart's drag could leave a full-page overlay stuck, or do nothing, on a slow
+  machine.** `DxLineChart`, `DxAreaChart`, `DxScatterChart` and `DxBubbleChart` measured the chart
+  (a JS interop round trip) before starting a drag, and only then raised the overlay that tracks
+  it. A drag finished during that wait was lost, and a release during it left the overlay up after
+  the gesture, invisibly blocking clicks on the whole page until the pointer left the window. Found
+  by the LAN CI's WebKit job on a 2009 Xeon; reproduced on a fast machine by holding the browser to
+  half a CPU (6 failures in 16 runs, none after). The overlay now goes up at pointer-down, moves
+  and a release during the measurement are recorded and applied once it lands, and the chart
+  itself handles them too, for the moment before the overlay is in the DOM (or Server rendering's
+  round trip). Two bUnit tests hold a measurement open across a whole drag. The zoomable line
+  chart also carries `data-dx-interactive` once it is live, which the E2E chart tests now wait for
+  instead of assuming a measured box meant hydration.
+- **Tab and Shift+Tab leave an interactive chart or `DxCalendar` again (WCAG 2.1.2, DX-7).** Their
+  `@onkeydown:preventDefault` cancelled every key, Tab included, so keyboard focus could not leave
+  them. The thirteen charts and the calendar grid now carry `data-dx-nav-keys`, and the library's
+  JS initializer (`BlazorDX.Components.lib.module.js`, loaded by Blazor with no `<script>` tag)
+  cancels only the arrows, Home, End, Page Up/Down, Enter and Space on them, so the page does not
+  scroll while they move.
+- **Tab and Shift+Tab leave `DxTabs`, `DxListbox`, `DxSelect`, `DxMenu`, `DxContextMenu` and
+  `DxDatePicker` (WCAG 2.1.2, DX-16).** The same blanket `@onkeydown:preventDefault` trapped focus in
+  them (and in `DxSplitButton`, `DxTransferList` and `DxDateRangePicker`, built on them). The element
+  that holds focus (a tab, an option, a menu item, a trigger, the date grid) now carries
+  `data-dx-nav-keys`, so the page still does not scroll and Enter does not click a menu item twice.
+  As the WAI-ARIA patterns say, Tab closes an open listbox or menu and focus moves on; the context
+  menu now closes on Tab as `DxMenu` does. Tab past the date grid, or Shift+Tab back past the month
+  buttons, closes the calendar. `DxListbox`'s scrolling list box takes `tabindex="-1"`, since Firefox
+  makes any scroller a Tab stop and Shift+Tab from an option stopped on it.
+- **Tab and Shift+Tab leave `DxScheduler` and `DxSpreadsheetViewer`, and Space on a chart mark no
+  longer scrolls the page (WCAG 2.1.2, DX-16).** The scheduler's Week/Month/Day switch, its time and
+  month grids and the spreadsheet's sheet tabs cancelled every key, Tab included. They carry DX-7's
+  `data-dx-nav-keys` now; the spreadsheet's cell editor does not, so it still takes every key, and
+  a letter typed on a cell to start editing it is no longer entered twice under WebAssembly ("aa"). An
+  event button inside the scheduler's grid now opens on Enter or Space, and its keys no longer reach
+  the grid, where an arrow moved the active cell out of sight. A key other than an arrow, Home, End
+  or Page Up/Down no longer starts the grid's active cell, and an arrow on the view switch moves
+  focus to the tab it selects. The focusable marks of `DxSunburst`, `DxTreemap`,
+  `DxSankeyChart`, `DxChordDiagram`, `DxNetworkGraph` and `DxParallelCoordinates` select on Space
+  without scrolling. `DxWordCloud` with `OnWordSelected` makes each word a button that Enter or
+  Space selects, in an `application` svg (it was clickable text in an `img`); `/charts` shows it.
+  `DxLinearGauge` without `AriaLabel` and `DxRadialGauge` without `Label` are named "Linear gauge"
+  and "Radial gauge" (localized) instead of rendering an unnamed meter.
+- **A chart's active mark stays on a mark it draws (DX-20).** After new data or a hidden series took
+  the active mark away, the line, area, combo, histogram and box plot charts' `aria-activedescendant`
+  named a mark no longer drawn (axe's critical `aria-valid-attr-value`), focus showed no tooltip, and
+  Left and Up stepped through indexes past the end; the active mark now moves to the last mark drawn,
+  as the bar chart's does, and `ChartSelectionPrimitive.MoveActive` starts from the last mark.
+- **The demo site builds its sitemap from its own routes and data, a missing page answers 404, and
+  HEAD works (DX-27).** `/sitemap.xml` was a static file of 52 URLs, all dated June 2026. The app now
+  builds it from the route table, the component catalog, the docs guides and the sample records and
+  employees (275 URLs at this commit, with no `lastmod`, since no page has a date that would be true).
+  Insights stays out until it has a post, and its pages are `noindex` for exactly as long: the
+  sitemap and the 4 list pages read `InsightsCatalog.IsEmpty`, and a post page is `noindex` only
+  when its slug names no entry, so the first post makes them listed and indexable together
+  (`DemoIndexingTests`). The sitemap, the docs sidebar and the guide page read the 3 guides from
+  `DocsGuide.Guides`. The record type views such as `/app/records/incident` stay
+  out too, as filters of `/app/records`, and are `noindex`. An unknown slug or id on `/docs/{slug}`,
+  `/docs/guide/{slug}`, `/app/record/{id}`, `/insights/blog/{slug}`, `/insights/whitepapers/{slug}`
+  or `/hr/employee/{id}` answered 200 with the page's own "not found" text, and an unknown view on
+  `/app/records/{view}` answered 200 with the full list of all records. Each now answers 404 with
+  the not-found page (`NavigationManager.NotFound()`). A record created in the browser still opens,
+  because Blazor's enhanced navigation gets that page with a 200. HEAD on a page answered 405 and now
+  answers as GET does, with no body. The app sends HSTS (Cloudflare does not), now for a year with
+  `includeSubDomains` instead of 30 days. The axe sweep now also visits /privacy and the 5 PeopleHub
+  pages, so `SitemapE2ETests` checks that the sitemap lists the swept pages, the docs pages and the
+  sample records and nothing else, with no list of exceptions. A page a listed page links to is
+  listed too, or it is `noindex`, not a 200 or not HTML.
+- **Demo page copy says what the code does (DX-33).** /kanban and /app/changes say dragging uses the
+  browser's HTML5 drag events through Blazor with no custom JavaScript (they said "no JavaScript");
+  /controls names which inputs wrap a native checkbox and which use roving tabindex; /barcodes names
+  the published examples the unit tests check and says the Code 128 decoder reads the encoder's own
+  table (it said every symbol round-trips through an independent decoder); /word lists what
+  `DocxReader` still skips (it listed images, links, nested lists and run colour, which it now
+  reads); /audit says axe runs on the component demo pages (it said every route); the /word and
+  /word-edit sample documents no longer claim two passed accessibility audits, and say the /word
+  document is built in C# (it said parsed) and /word-edit writes each edit out as .docx bytes (it
+  said saved to a file); /forms says its tool definition is in the `input_schema` shape Anthropic's
+  Messages API reads and that `McpToolServer` serves the model over MCP (it offered the definition to
+  MCP hosts, which read `inputSchema`). `DxDocumentViewer`'s
+  and `DxHtmxDocumentViewer`'s PDF fallback reads "Some browsers cannot show a PDF inline." before
+  the download link, in English, German and French, instead of asking a question. Prose on the other
+  demo pages drops its em dashes and "not just" contrasts. The sample text on /layout, /markdown and
+  /docviewer no longer calls BlazorDX secure-by-default or AOT-safe or says "Zero reflection"; it says
+  the library's own code uses no reflection, and `SiteClaimsTests` fails if a demo page makes one of
+  those 3 claims again. /charts says its line chart is downsampled to 400 points (it said "a few
+  hundred"), and the card summaries on / and /docs count in digits ("6 variants", "2 resizable
+  panes"). In the API reference, `DxKanban` says its drag uses native HTML5 drag events and no custom
+  JavaScript (it said "no JS"); `DocxReader`, `DocxWriter` and `WordList` list the images, links,
+  nested lists and run formatting they handle (they said all of these were skipped);
+  `DxSpreadsheetViewer` no longer says its editing uses no JS interop, nor `DxRadarChart` that it
+  uses no JS or DI; and `DxEditorialFooter`'s default card no longer says "zero runtime reflection". The NuGet
+  package description and SECURITY.md drop "secure-by-default" and "zero runtime reflection", and
+  docs/COMPONENTS.md no longer links the editorial components to an article that does not exist.
+
+### Known limitations
+
+- **A default build does not start in WebKit on a CPU without AVX.** WebKit's JavaScriptCore
+  turns WebAssembly SIMD off on such CPUs, and the .NET 10 WebAssembly runtime is built with SIMD
+  by default, so it stops with "This browser/engine doesn't support WASM SIMD" before any component
+  renders. Chromium and Firefox run the same build on the same machine. Found by the LAN CI's
+  WebKit job on a 2009 Xeon (L5520). An app that must reach WebKit on such hardware can build its
+  client with `-p:WasmEnableSIMD=false -p:BlazorWebAssemblyJiterpreter=false` (the jiterpreter's
+  generated modules fail there too), trading speed for reach; that CI job tests exactly that
+  build, and the GitHub WebKit job tests the default one. Server-side code is unaffected: the
+  build, every unit suite, the demo server and the AOT publish all pass on that CPU.
+
 ## [0.6.1] — 2026-09-08
 
 ### Added

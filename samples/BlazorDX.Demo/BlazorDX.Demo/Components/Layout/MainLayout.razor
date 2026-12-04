@@ -3,119 +3,47 @@
 
 <DxSkipLink TargetId="main-content" />
 
+@* The 2 menus are native popovers, so they open, close, take Escape and give focus back without any script.
+   site.js closes one when a link in it is followed: enhanced navigation keeps the document and with it the open menu. *@
 <nav class="dx-nav" aria-label="Main">
-    <a class="dx-nav-brand" href="/">Blazor<span class="dx-nav-brand-accent">DX</span></a>
+    <a class="dx-nav-brand" href="/">BlazorDX</a>
+    <NavLink href="/docs">Docs</NavLink>
 
-    <input type="checkbox" id="dx-nav-toggle" class="dx-nav-checkbox" aria-label="Toggle navigation menu" />
-    <label for="dx-nav-toggle" class="dx-nav-toggle">Menu</label>
-    <div class="dx-nav-links">
-    <a href="/docs">Docs</a>
-    <a href="/insights">Insights</a>
-    <a href="/support">Support</a>
-    <a href="/app">TicketDesk ↗</a>
-    <a href="/ecm">ContentVault ↗</a>
-    <a href="/mail">Mailbox ↗</a>
-    <a href="/hr">PeopleHub ↗</a>
+    <button type="button" popovertarget="nav-demos">Demos</button>
+    <ul id="nav-demos" class="dx-nav-menu" popover>
+        @foreach ((string group, (string Text, string Href)[] links) in Demos)
+        {
+            <li>
+                <strong>@group</strong>
+                <ul>
+                    @foreach ((string text, string href) in links)
+                    {
+                        @* The htmx pages load in full, so htmx initializes on the statically-rendered markup
+                           (Blazor enhanced navigation would swap the DOM after htmx had bound). *@
+                        <li><NavLink href="@href" Match="NavLinkMatch.All"
+                                     data-enhance-nav="@(href is "/htmx" or "/htmx/doc" or "/reports" ? "false" : null)">@text</NavLink></li>
+                    }
+                </ul>
+            </li>
+        }
+    </ul>
 
-    <div class="dx-nav-group">
-        <span class="dx-nav-group-label">Insights</span>
-        <a href="/insights/articles">Articles</a>
-        <a href="/insights/blog">Blog</a>
-        <a href="/insights/whitepapers">Whitepapers</a>
-    </div>
+    <button type="button" popovertarget="nav-apps"><span>Sample </span>apps</button>
+    <ul id="nav-apps" class="dx-nav-menu" popover>
+        <li><NavLink href="/app">TicketDesk</NavLink> IT service desk</li>
+        <li><NavLink href="/ecm">ContentVault</NavLink> Document library</li>
+        <li><NavLink href="/mail">Mailbox</NavLink> Email client</li>
+        <li><NavLink href="/hr">PeopleHub</NavLink> HR directory and time off</li>
+    </ul>
 
-    <div class="dx-nav-group">
-        <span class="dx-nav-group-label">Grids</span>
-        <a href="/grid">DataGrid</a>
-        <a href="/remote">Server data</a>
-        <a href="/tree">TreeGrid</a>
-        <a href="/pivot">Pivot</a>
-    </div>
-
-    <div class="dx-nav-group">
-        <span class="dx-nav-group-label">Viz & codes</span>
-        <a href="/charts">Charts</a>
-        <a href="/barcodes">Barcodes</a>
-    </div>
-
-    <div class="dx-nav-group">
-        <span class="dx-nav-group-label">Overlays</span>
-        <a href="/dialog">Dialog</a>
-        <a href="/popover">Popover</a>
-        <a href="/menu">Menu</a>
-        <a href="/overlays">Sheet</a>
-        <a href="/command" aria-label="Command palette (⌘K)">⌘K</a>
-        <a href="/hotkeys">Hotkeys</a>
-        <a href="/keyboard">Keyboard</a>
-    </div>
-
-    <div class="dx-nav-group">
-        <span class="dx-nav-group-label">Inputs</span>
-        <a href="/forms">Forms + AI</a>
-        <a href="/select">Select</a>
-        <a href="/controls">Controls</a>
-        <a href="/rating">Rating</a>
-        <a href="/pickers">Pickers</a>
-        <a href="/transfer">Transfer</a>
-    </div>
-
-    <div class="dx-nav-group">
-        <span class="dx-nav-group-label">Layout</span>
-        <a href="/layout">Tabs</a>
-        <a href="/structure">Structure</a>
-        <a href="/elements">Elements</a>
-        <a href="/paging">Pager</a>
-        <a href="/wizard">Wizard</a>
-        <a href="/tiles">Tiles</a>
-        <a href="/kanban">Kanban</a>
-        <a href="/sortable">Sortable</a>
-        <a href="/virtualize">Virtualize</a>
-        <a href="/theme">Theme</a>
-    </div>
-
-    <div class="dx-nav-group">
-        <span class="dx-nav-group-label">Scheduling</span>
-        <a href="/calendar">Calendar</a>
-        <a href="/scheduler">Scheduler</a>
-        <a href="/gantt">Gantt</a>
-    </div>
-
-    <div class="dx-nav-group">
-        <span class="dx-nav-group-label">Editors & data</span>
-        <a href="/markdown">Markdown</a>
-        <a href="/richtext">Rich Text</a>
-        <a href="/chat">Chat</a>
-        <a href="/files">Files</a>
-        <a href="/query">Query</a>
-        <a href="/imageeditor">Image</a>
-        <a href="/docviewer">Viewer</a>
-        <a href="/excel">Excel</a>
-        <a href="/excel-edit">Excel edit</a>
-        <a href="/word">Word</a>
-        <a href="/word-edit">Word edit</a>
-        <a href="/powerbi">Power BI</a>
-    </div>
-
-    <div class="dx-nav-group">
-        <span class="dx-nav-group-label">Feedback & server</span>
-        <a href="/feedback">Feedback</a>
-        <a href="/errors">Errors</a>
-        @* Full page load so htmx initializes on the statically-rendered form
-           (Blazor enhanced navigation would swap the DOM after htmx had bound). *@
-        <a href="/htmx" data-enhance-nav="false">HTMX</a>
-        @* Full page load so htmx initializes on the statically-rendered viewer. *@
-        <a href="/htmx/doc" data-enhance-nav="false">HTMX Docs</a>
-        @* Full page load so htmx initializes on the statically-rendered report form. *@
-        <a href="/reports" data-enhance-nav="false">Reports</a>
-    </div>
-    </div>
+    <NavLink href="/support">Support</NavLink>
 </nav>
 
 <main id="main-content" class="dx-main" tabindex="-1">
     @Body
 </main>
 
-<footer class="dx-footer" style="padding:24px 16px; border-top:1px solid #e2e8f0; margin-top:48px; display:flex; gap:18px; flex-wrap:wrap; align-items:center; font-size:14px; color:#475569">
+<footer class="dx-footer">
     <span>© 2026 Logixr Corp · BlazorDX (MIT) · Beta</span>
     <a href="/faq">FAQ</a>
     <a href="/support">Support</a>
@@ -126,5 +54,41 @@
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
     <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+    <span class="dismiss">Dismiss</span>
 </div>
+
+@code {
+    // Every demo page, for people and for search engines.
+    // Insights (/insights and its 3 lists) stays out until InsightsCatalog has a post (DX-31).
+    private static readonly (string Group, (string Text, string Href)[] Links)[] Demos =
+    [
+        ("Grids",
+            [("DataGrid", "/grid"), ("Server data", "/remote"), ("TreeGrid", "/tree"), ("Pivot", "/pivot"),
+             ("Conditional formatting", "/formatting")]),
+        ("Overlays",
+            [("Dialog", "/dialog"), ("Popover", "/popover"), ("Menu", "/menu"), ("Sheet", "/overlays"),
+             ("Command palette", "/command"), ("Hotkeys", "/hotkeys"), ("On-screen keyboard", "/keyboard")]),
+        ("Charts and codes",
+            [("Charts", "/charts"), ("Multi-series charts", "/charts-multi"), ("Stacked charts", "/charts-stacked"),
+             ("Small multiples", "/small-multiples"), ("Chart tooltips", "/chart-tooltips"), ("Dashboard", "/dashboard"),
+             ("Slicers", "/slicers"), ("Drill-down", "/drilldown"), ("Shareable filters", "/filter-url"),
+             ("KPI card", "/kpi"), ("Maps", "/maps"), ("Export", "/export"), ("Barcodes", "/barcodes")]),
+        ("Inputs",
+            [("Forms + AI", "/forms"), ("Select", "/select"), ("Multi-select", "/select#multi-select"),
+             ("Controls", "/controls"), ("Rating", "/rating"), ("Pickers", "/pickers"), ("Transfer", "/transfer")]),
+        ("Feedback and server",
+            [("Feedback", "/feedback"), ("Errors", "/errors"), ("HTMX", "/htmx"), ("HTMX documents", "/htmx/doc"),
+             ("Reports", "/reports")]),
+        ("Layout",
+            [("Tabs", "/layout"), ("Structure", "/structure"), ("Elements", "/elements"), ("Pager", "/paging"),
+             ("Wizard", "/wizard"), ("Tiles", "/tiles"), ("Kanban", "/kanban"), ("Sortable", "/sortable"),
+             ("Virtualize", "/virtualize"), ("Theme", "/theme")]),
+        ("Scheduling",
+            [("Calendar", "/calendar"), ("Scheduler", "/scheduler"), ("Gantt", "/gantt")]),
+        ("Editors and documents",
+            [("Markdown", "/markdown"), ("Rich text", "/richtext"), ("Chat", "/chat"), ("Files", "/files"),
+             ("Query", "/query"), ("Image editor", "/imageeditor"), ("Document viewer", "/docviewer"),
+             ("Excel", "/excel"), ("Excel editor", "/excel-edit"), ("Word", "/word"), ("Word editor", "/word-edit"),
+             ("Power BI", "/powerbi")]),
+    ];
+}

@@ -1,0 +1,118 @@
+@page "/export"
+@rendermode InteractiveWebAssembly
+@using BlazorDX.Components
+
+<PageMeta Title="Blazor chart export and print demo"
+          Description="DxChartExport downloads a chart as SVG or PNG, or its data as CSV or Excel. DxPrintRegion prints one dashboard region." />
+
+<h1>BlazorDX Export &amp; Print</h1>
+
+<p class="dx-demo-meta">
+    <code>DxChartExport</code> wraps a chart with Download SVG and Download PNG buttons. The SVG
+    carries the chart's computed styles inline, so it opens on its own in a slide deck; the PNG is
+    drawn on a canvas at your screen's pixel ratio. <code>DxPrintRegion</code> prints only its own
+    content: its button opens the browser's print dialog, where "Save as PDF" makes the PDF.
+    Nothing outside the region below prints, including this paragraph. Given the chart's
+    <code>Points</code>, <code>DxChartExport</code> offers one "More options" menu instead, as a
+    Power BI visual does: Download CSV and Download Excel export the data, Show as table lists it
+    under the chart, and the image downloads stay (the last chart below).
+</p>
+
+<div style="max-inline-size:640px">
+    <DxPrintRegion>
+        <h2>Weekly dashboard</h2>
+
+        <h3 id="tickets-per-day">Tickets closed per day</h3>
+        <DxChartExport FileName="tickets-per-day">
+            <div class="dx-demo-chart" style="--w:640px" role="region" tabindex="0" aria-labelledby="tickets-per-day">
+                <DxBarChart Points="tickets" Width="640" Height="240" />
+            </div>
+        </DxChartExport>
+
+        <h3>Response time, last 12 weeks (minutes)</h3>
+        <DxChartExport FileName="response-time">
+            <DxLineChart Points="response" Width="640" Height="200" />
+        </DxChartExport>
+
+        <h3>First response by channel, last 12 weeks (minutes)</h3>
+        <DxChartExport FileName="response-by-channel">
+            <DxLineChart Points="responseByChannel" Width="640" Height="200" />
+        </DxChartExport>
+
+        <h3>Tickets by channel</h3>
+        <DxChartExport FileName="tickets-by-channel">
+            <DxPieChart Points="channels" Size="200" />
+        </DxChartExport>
+
+        <h3>Cost to serve and resolution rate, last 6 months</h3>
+        <DxChartExport FileName="cost-and-resolution">
+            <DxComboChart Points="costs" LineSeries="resolutionLine" SecondaryAxis="true" Width="640" Height="220" />
+        </DxChartExport>
+
+        <h3 id="backlog-change">Change in open tickets per day</h3>
+        <DxChartExport FileName="backlog-change" Points="backlogChange" ColumnLabels="backlogColumns" Caption="Change in open tickets per day">
+            <div class="dx-demo-chart" style="--w:640px" role="region" tabindex="0" aria-labelledby="backlog-change">
+                <DxBarChart Points="backlogChange" Width="640" Height="240" />
+            </div>
+        </DxChartExport>
+    </DxPrintRegion>
+</div>
+
+@code {
+    private static readonly string[] Months = ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"];
+    private readonly IReadOnlyList<string> resolutionLine = ["Resolved first contact %"];
+
+    private readonly IReadOnlyList<ChartPoint> tickets =
+    [
+        new(Category: "Mon", Y: 18),
+        new(Category: "Tue", Y: 32),
+        new(Category: "Wed", Y: 27),
+        new(Category: "Thu", Y: 41),
+        new(Category: "Fri", Y: 36),
+        new(Category: "Sat", Y: 12),
+        new(Category: "Sun", Y: 9),
+    ];
+
+    private readonly IReadOnlyList<ChartPoint> backlogChange =
+    [
+        new(Category: "Mon", Y: 6),
+        new(Category: "Tue", Y: -4),
+        new(Category: "Wed", Y: 2.5),
+        new(Category: "Thu", Y: -11),
+        new(Category: "Fri", Y: -3),
+        new(Category: "Sat", Y: 8),
+        new(Category: "Sun", Y: 1),
+    ];
+
+    private readonly Dictionary<ChartField, string> backlogColumns = new()
+    {
+        [ChartField.Category] = "Day",
+        [ChartField.Y] = "Change",
+    };
+
+    private readonly IReadOnlyList<ChartPoint> channels =
+    [
+        new(Category: "Email", Y: 40),
+        new(Category: "Chat", Y: 25),
+        new(Category: "Phone", Y: 20),
+        new(Category: "Portal", Y: 15),
+    ];
+
+    private readonly IReadOnlyList<ChartPoint> response =
+        [.. new[] { 42, 38, 40, 35, 31, 33, 29, 27, 30, 26, 24, 22 }.Select((y, i) => new ChartPoint(X: i + 1, Y: y))];
+
+    private readonly IReadOnlyList<ChartPoint> responseByChannel =
+    [
+        .. Enumerable.Range(1, 12).Select(w => new ChartPoint(X: w, Y: 60 - (w * 2), Series: "Email")),
+        .. Enumerable.Range(1, 12).Select(w => new ChartPoint(X: w, Y: 12 + (w % 3), Series: "Chat")),
+        .. Enumerable.Range(1, 12).Select(w => new ChartPoint(X: w, Y: 30 - w, Series: "Phone")),
+    ];
+
+    // A combo chart draws its value axes and month labels as HTML around its svg; the export
+    // draws them into the image too.
+    private readonly IReadOnlyList<ChartPoint> costs =
+    [
+        .. Months.Select((m, i) => new ChartPoint(Category: m, Y: 8200 - (i * 450), Series: "Support cost ($)")),
+        .. Months.Select((m, i) => new ChartPoint(Category: m, Y: 61 + (i * 4), Series: "Resolved first contact %")),
+    ];
+}

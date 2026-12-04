@@ -6,7 +6,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>ColorPicker, MaskedTextBox (mask logic), and the dual-thumb RangeSlider.</summary>
-public sealed class InputControlsTests : TestContext
+public sealed class InputControlsTests : AsyncBunitContext
 {
     [Theory]
     [InlineData("(000) 000-0000", "1234567890", "(123) 456-7890")]
@@ -23,7 +23,7 @@ public sealed class InputControlsTests : TestContext
     public void MaskedTextBox_remasks_on_input()
     {
         string? captured = null;
-        IRenderedComponent<DxMaskedTextBox> box = RenderComponent<DxMaskedTextBox>(p => p
+        IRenderedComponent<DxMaskedTextBox> box = Render<DxMaskedTextBox>(p => p
             .Add(m => m.Mask, "(000) 000-0000")
             .Add(m => m.ValueChanged, EventCallback.Factory.Create<string>(this, v => captured = v)));
 
@@ -35,7 +35,7 @@ public sealed class InputControlsTests : TestContext
     public void ColorPicker_renders_value_and_presets_and_raises_change()
     {
         string? captured = null;
-        IRenderedComponent<DxColorPicker> picker = RenderComponent<DxColorPicker>(p => p
+        IRenderedComponent<DxColorPicker> picker = Render<DxColorPicker>(p => p
             .Add(c => c.Value, "#ff0000")
             .Add(c => c.Presets, new[] { "#00ff00", "#0000ff" })
             .Add(c => c.ValueChanged, EventCallback.Factory.Create<string>(this, v => captured = v)));
@@ -51,7 +51,7 @@ public sealed class InputControlsTests : TestContext
     [Fact]
     public void RangeSlider_renders_both_thumbs_and_the_fill_position()
     {
-        IRenderedComponent<DxRangeSlider> range = RenderComponent<DxRangeSlider>(p => p
+        IRenderedComponent<DxRangeSlider> range = Render<DxRangeSlider>(p => p
             .Add(r => r.Low, 20.0)
             .Add(r => r.High, 80.0)
             .Add(r => r.Min, 0.0)
@@ -69,7 +69,7 @@ public sealed class InputControlsTests : TestContext
     public void RangeSlider_clamps_thumbs_so_they_do_not_cross()
     {
         double? low = null;
-        IRenderedComponent<DxRangeSlider> range = RenderComponent<DxRangeSlider>(p => p
+        IRenderedComponent<DxRangeSlider> range = Render<DxRangeSlider>(p => p
             .Add(r => r.Low, 20.0)
             .Add(r => r.High, 80.0)
             .Add(r => r.Min, 0.0)

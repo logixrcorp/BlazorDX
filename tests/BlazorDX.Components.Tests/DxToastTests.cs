@@ -14,7 +14,7 @@ namespace BlazorDX.Components.Tests;
 /// <see cref="ManualTimeProvider"/>, so a test states the elapsed time instead of waiting for it
 /// and the sleeps are gone. Total sleep across this file went from 1.2 seconds to none.
 /// </remarks>
-public sealed class DxToastTests : TestContext
+public sealed class DxToastTests : AsyncBunitContext
 {
     private static ManualTimeProvider NewClock() => new(DateTimeOffset.UnixEpoch);
 
@@ -98,7 +98,7 @@ public sealed class DxToastTests : TestContext
         ManualTimeProvider clock = NewClock();
         ToastService svc = new(clock);
         Services.AddScoped(_ => svc);
-        IRenderedComponent<DxToastHost> host = RenderComponent<DxToastHost>();
+        IRenderedComponent<DxToastHost> host = Render<DxToastHost>();
 
         svc.Show("hi", durationMs: 150);
         host.Find(".dx-toast-host").TriggerEvent("onmouseenter", new MouseEventArgs());   // pause

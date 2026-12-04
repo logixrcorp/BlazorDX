@@ -7,7 +7,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Breadcrumbs, divider, drawer, timeline, and carousel rendering + behavior.</summary>
-public sealed class DxStructureTests : TestContext
+public sealed class DxStructureTests : AsyncBunitContext
 {
     private static IReadOnlyList<BreadcrumbItem> Crumbs() =>
     [
@@ -19,7 +19,7 @@ public sealed class DxStructureTests : TestContext
     [Fact]
     public void Breadcrumbs_links_all_but_last_and_marks_current()
     {
-        IRenderedComponent<DxBreadcrumbs> bc = RenderComponent<DxBreadcrumbs>(parameters => parameters
+        IRenderedComponent<DxBreadcrumbs> bc = Render<DxBreadcrumbs>(parameters => parameters
             .Add(b => b.Items, Crumbs()));
 
         Assert.Equal(2, bc.FindAll("a.dx-breadcrumb-link").Count);
@@ -32,7 +32,7 @@ public sealed class DxStructureTests : TestContext
     [Fact]
     public void Divider_labelled_has_separator_role_and_label()
     {
-        IRenderedComponent<DxDivider> d = RenderComponent<DxDivider>(parameters => parameters
+        IRenderedComponent<DxDivider> d = Render<DxDivider>(parameters => parameters
             .Add(x => x.Label, "Section"));
 
         var el = d.Find("[role=separator]");
@@ -43,7 +43,7 @@ public sealed class DxStructureTests : TestContext
     [Fact]
     public void Divider_vertical_sets_orientation()
     {
-        IRenderedComponent<DxDivider> d = RenderComponent<DxDivider>(parameters => parameters
+        IRenderedComponent<DxDivider> d = Render<DxDivider>(parameters => parameters
             .Add(x => x.Orientation, "vertical"));
 
         Assert.Equal("vertical", d.Find("[role=separator]").GetAttribute("aria-orientation"));
@@ -52,7 +52,7 @@ public sealed class DxStructureTests : TestContext
     [Fact]
     public void Drawer_reflects_open_state_in_class_and_aria()
     {
-        IRenderedComponent<DxDrawer> drawer = RenderComponent<DxDrawer>(parameters => parameters
+        IRenderedComponent<DxDrawer> drawer = Render<DxDrawer>(parameters => parameters
             .Add(d => d.Open, true)
             .Add(d => d.Panel, (RenderFragment)(b => b.AddContent(0, "Nav")))
             .Add(d => d.ChildContent, (RenderFragment)(b => b.AddContent(0, "Body"))));
@@ -60,7 +60,7 @@ public sealed class DxStructureTests : TestContext
         Assert.Contains("dx-drawer-open", drawer.Markup);
         Assert.Equal("false", drawer.Find("[role=complementary]").GetAttribute("aria-hidden"));
 
-        drawer.SetParametersAndRender(parameters => parameters.Add(d => d.Open, false));
+        drawer.Render(parameters => parameters.Add(d => d.Open, false));
         Assert.Contains("dx-drawer-closed", drawer.Markup);
         Assert.Equal("true", drawer.Find("[role=complementary]").GetAttribute("aria-hidden"));
     }
@@ -73,7 +73,7 @@ public sealed class DxStructureTests : TestContext
             new TimelineItem("Created", "Jan 1", "desc", "success"),
             new TimelineItem("Plain"),
         ];
-        IRenderedComponent<DxTimeline> tl = RenderComponent<DxTimeline>(parameters => parameters
+        IRenderedComponent<DxTimeline> tl = Render<DxTimeline>(parameters => parameters
             .Add(t => t.Items, items));
 
         Assert.Equal(2, tl.FindAll(".dx-timeline-item").Count);
@@ -92,7 +92,7 @@ public sealed class DxStructureTests : TestContext
     [Fact]
     public void Carousel_marks_active_slide_and_dots()
     {
-        IRenderedComponent<DxCarousel> car = RenderComponent<DxCarousel>(parameters => parameters
+        IRenderedComponent<DxCarousel> car = Render<DxCarousel>(parameters => parameters
             .Add(c => c.Slides, ThreeSlides())
             .Add(c => c.Index, 1));
 
@@ -106,7 +106,7 @@ public sealed class DxStructureTests : TestContext
     public void Carousel_next_arrow_advances_and_wraps()
     {
         int bound = 2;
-        IRenderedComponent<DxCarousel> car = RenderComponent<DxCarousel>(parameters => parameters
+        IRenderedComponent<DxCarousel> car = Render<DxCarousel>(parameters => parameters
             .Add(c => c.Slides, ThreeSlides())
             .Add(c => c.Index, bound)
             .Add(c => c.IndexChanged, i => bound = i));
@@ -120,7 +120,7 @@ public sealed class DxStructureTests : TestContext
     public void Carousel_arrow_key_navigates()
     {
         int bound = 0;
-        IRenderedComponent<DxCarousel> car = RenderComponent<DxCarousel>(parameters => parameters
+        IRenderedComponent<DxCarousel> car = Render<DxCarousel>(parameters => parameters
             .Add(c => c.Slides, ThreeSlides())
             .Add(c => c.Index, bound)
             .Add(c => c.IndexChanged, i => bound = i));
@@ -156,7 +156,7 @@ public sealed class DxStructureTests : TestContext
             },
             b => b.AddContent(0, "Two"),
         ];
-        IRenderedComponent<DxCarousel> car = RenderComponent<DxCarousel>(parameters => parameters
+        IRenderedComponent<DxCarousel> car = Render<DxCarousel>(parameters => parameters
             .Add(c => c.Slides, slides)
             .Add(c => c.Index, bound)
             .Add(c => c.IndexChanged, i => bound = i));

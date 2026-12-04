@@ -5,12 +5,12 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + navigation behavior for the pager.</summary>
-public sealed class DxPagerTests : TestContext
+public sealed class DxPagerTests : AsyncBunitContext
 {
     [Fact]
     public void Computes_page_count_from_total_and_size()
     {
-        IRenderedComponent<DxPager> pager = RenderComponent<DxPager>(parameters => parameters
+        IRenderedComponent<DxPager> pager = Render<DxPager>(parameters => parameters
             .Add(p => p.TotalItems, 47)
             .Add(p => p.PageSize, 10)
             .Add(p => p.Page, 1));
@@ -21,7 +21,7 @@ public sealed class DxPagerTests : TestContext
     [Fact]
     public void Marks_the_current_page()
     {
-        IRenderedComponent<DxPager> pager = RenderComponent<DxPager>(parameters => parameters
+        IRenderedComponent<DxPager> pager = Render<DxPager>(parameters => parameters
             .Add(p => p.TotalItems, 50)
             .Add(p => p.PageSize, 10)
             .Add(p => p.Page, 3));
@@ -35,7 +35,7 @@ public sealed class DxPagerTests : TestContext
     public void Next_button_raises_PageChanged_with_the_next_page()
     {
         int changed = 0;
-        IRenderedComponent<DxPager> pager = RenderComponent<DxPager>(parameters => parameters
+        IRenderedComponent<DxPager> pager = Render<DxPager>(parameters => parameters
             .Add(p => p.TotalItems, 50)
             .Add(p => p.PageSize, 10)
             .Add(p => p.Page, 2)
@@ -49,7 +49,7 @@ public sealed class DxPagerTests : TestContext
     public void Clicking_a_page_number_navigates_to_it()
     {
         int changed = 0;
-        IRenderedComponent<DxPager> pager = RenderComponent<DxPager>(parameters => parameters
+        IRenderedComponent<DxPager> pager = Render<DxPager>(parameters => parameters
             .Add(p => p.TotalItems, 50)
             .Add(p => p.PageSize, 10)
             .Add(p => p.Page, 1)
@@ -62,7 +62,7 @@ public sealed class DxPagerTests : TestContext
     [Fact]
     public void Edge_buttons_are_disabled_at_the_boundaries()
     {
-        IRenderedComponent<DxPager> pager = RenderComponent<DxPager>(parameters => parameters
+        IRenderedComponent<DxPager> pager = Render<DxPager>(parameters => parameters
             .Add(p => p.TotalItems, 50)
             .Add(p => p.PageSize, 10)
             .Add(p => p.Page, 1));
@@ -74,7 +74,7 @@ public sealed class DxPagerTests : TestContext
     [Fact]
     public void Shows_ellipsis_for_large_page_counts()
     {
-        IRenderedComponent<DxPager> pager = RenderComponent<DxPager>(parameters => parameters
+        IRenderedComponent<DxPager> pager = Render<DxPager>(parameters => parameters
             .Add(p => p.TotalItems, 200)
             .Add(p => p.PageSize, 10)
             .Add(p => p.Page, 10));

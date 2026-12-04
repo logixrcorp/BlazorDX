@@ -43,7 +43,7 @@
     <value>Pagination</value>
   </data>
   <data name="PdfFallbackPrompt" xml:space="preserve">
-    <value>Le PDF ne s’affiche pas ? </value>
+    <value>Certains navigateurs ne peuvent pas afficher un PDF dans la page. </value>
   </data>
   <data name="PreviousPage" xml:space="preserve">
     <value>← Précédent</value>

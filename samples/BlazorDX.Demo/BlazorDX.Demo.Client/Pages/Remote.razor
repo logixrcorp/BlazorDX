@@ -5,14 +5,15 @@
 @using BlazorDX.Primitives.Grid
 @using BlazorDX.Demo.Client
 
-<PageTitle>Server-side grid</PageTitle>
+<PageMeta Title="Blazor DataGrid with server-side data"
+          Description="DxDataGrid bound to an IGridDataSource that fetches only the visible window and sends sorting and filtering to the source. Skeleton rows show while it loads." />
 
-<h1>BlazorDX DataGrid — server-side data</h1>
+<h1>BlazorDX DataGrid with server-side data</h1>
 
 <p class="dx-demo-meta">
     The grid is bound to an <code>IGridDataSource&lt;PersonRow&gt;</code> instead of an
-    in-memory list. It holds <strong>no rows</strong> itself — only the visible window
-    is fetched, and sorting and filtering are pushed into the request. The source here
+    in-memory list. It fetches only the visible window of rows, and sorting and filtering go
+    into the request. The source here
     simulates a server over <strong>@total.ToString("N0")</strong> rows with ~150&nbsp;ms
     latency, so you'll see skeleton rows flash in while a window loads. Scroll fast,
     click a header to sort, or type in a column filter.
@@ -29,10 +30,10 @@
 <h2 style="margin-top:40px">Server-side grouping</h2>
 <p class="dx-demo-meta">
     The same source also implements <code>IGridGroupDataSource&lt;PersonRow&gt;</code>. Grouped
-    by <strong>City</strong>, the grid asks the server for the distinct groups — each city's
-    <strong>row count</strong> and <strong>per-group subtotals</strong> (mean Score, total
-    Visits) computed server-side in one query — and renders them collapsed. Expand a city and
-    only <em>that</em> group's rows are fetched, scoped by its key. Nothing is held in memory.
+    by <strong>City</strong>, the grid asks the server for the distinct groups and renders them
+    collapsed. One server-side query returns each city's <strong>row count</strong> and
+    <strong>subtotals</strong> (mean Score, total Visits). Expand a city and only <em>that</em>
+    group's rows are fetched, scoped by its key.
 </p>
 
 <DxDataGrid TRow="PersonRow"

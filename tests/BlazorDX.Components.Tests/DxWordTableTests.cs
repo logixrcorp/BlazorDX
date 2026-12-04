@@ -12,7 +12,7 @@ namespace BlazorDX.Components.Tests;
 /// Model-driven table-structure commands on <see cref="DxWordEditor"/>: horizontal cell merge
 /// and split, resolved through the table-cell selection bridge.
 /// </summary>
-public sealed class DxWordTableTests : TestContext
+public sealed class DxWordTableTests : AsyncBunitContext
 {
     public DxWordTableTests()
     {
@@ -33,11 +33,11 @@ public sealed class DxWordTableTests : TestContext
             new WordTable([new WordTableRow(
                 [new WordTableCell([new WordRun("X")]), new WordTableCell([new WordRun("Y")])])]),
         ]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
 
-        editor.Find("[aria-label='Merge cell right']").Click();
+        editor.Find("[title='Merge cell right']").Click();
 
         WordTableRow row = changed!.Blocks.OfType<WordTable>().Single().Rows[0];
         Assert.Equal(2, row.Cells[0].ColSpan);     // anchor spans both columns
@@ -57,11 +57,11 @@ public sealed class DxWordTableTests : TestContext
             new WordTable([new WordTableRow(
                 [new WordTableCell([new WordRun("XY")], null, 2), new WordTableCell([], null, 0)])]),
         ]);
-        IRenderedComponent<DxWordEditor> editor = RenderComponent<DxWordEditor>(p => p
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
             .Add(e => e.Document, doc)
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
 
-        editor.Find("[aria-label='Split merged cell']").Click();
+        editor.Find("[title='Split merged cell']").Click();
 
         WordTableRow row = changed!.Blocks.OfType<WordTable>().Single().Rows[0];
         Assert.Equal(1, row.Cells[0].ColSpan); // anchor back to a single column

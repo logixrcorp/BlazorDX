@@ -250,7 +250,7 @@ public sealed class DxFileManager : FileManagerPrimitive, IAsyncDisposable
             builder.AddAttribute(56, "type", "button");
             builder.AddAttribute(57, "class", "dx-fm-node-label");
             builder.AddAttribute(58, "onclick", EventCallback.Factory.Create(this, () => SelectFolderAsync(folder)));
-            builder.AddContent(59, "📁");
+            Icon.Add(builder, 59, Icon.Folder);
             builder.AddContent(60, folder.Name);
             builder.CloseElement();
 
@@ -324,7 +324,7 @@ public sealed class DxFileManager : FileManagerPrimitive, IAsyncDisposable
             builder.OpenElement(99, "span");
             builder.AddAttribute(100, "class", "dx-fm-cell dx-fm-name");
             builder.AddAttribute(1001, "role", "cell");
-            builder.AddContent(101, entry.IsDirectory ? "📁" : "📄");
+            Icon.Add(builder, 101, entry.IsDirectory ? Icon.Folder : Icon.File, entry.IsDirectory ? S["Folder", "Folder"] : null);
             builder.AddContent(102, entry.Name);
             builder.CloseElement();
 
@@ -459,8 +459,9 @@ public sealed class DxFileManager : FileManagerPrimitive, IAsyncDisposable
         await Dnd.EnsureLoadedAsync();
 
         // (Re)wire native DnD against the ids rendered this pass. The TS register*
-        // calls are idempotent (they replace prior wiring for the same id), so calling
-        // them every render keeps the DOM and the bridge in sync as rows change.
+        // calls are idempotent (each replaces only its own role's prior wiring, so a
+        // folder row is both draggable and a drop target), so calling them every render
+        // keeps the DOM and the bridge in sync as rows change.
         HashSet<string> current = new(StringComparer.Ordinal);
 
         for (int i = 0; i < renderedRows.Count; i++)

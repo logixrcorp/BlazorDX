@@ -1,0 +1,33 @@
+@* One page's <title>, meta description and share-card text (og:/twitter:), plus noindex where
+   asked. App.razor keeps the tags every page shares: canonical, og:url, og:image and the JSON-LD.
+   Only one HeadContent shows per page, so a page with head tags of its own passes them as
+   ChildContent. *@
+<PageTitle>@FullTitle</PageTitle>
+<HeadContent>
+    <meta name="description" content="@Description" />
+    <meta property="og:title" content="@FullTitle" />
+    <meta property="og:description" content="@Description" />
+    <meta name="twitter:title" content="@FullTitle" />
+    <meta name="twitter:description" content="@Description" />
+    @if (NoIndex)
+    {
+        <meta name="robots" content="noindex" />
+    }
+    @ChildContent
+</HeadContent>
+
+@code {
+    /// <summary>The page's subject. " | BlazorDX" is added unless it already names BlazorDX.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>The meta and share description: at most 160 characters, unique to the page.</summary>
+    [Parameter, EditorRequired] public string Description { get; set; } = string.Empty;
+
+    /// <summary>Keeps the page out of search results.</summary>
+    [Parameter] public bool NoIndex { get; set; }
+
+    /// <summary>More head tags for this page, such as its own JSON-LD.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string FullTitle => Title.Contains("BlazorDX", StringComparison.Ordinal) ? Title : $"{Title} | BlazorDX";
+}

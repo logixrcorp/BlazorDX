@@ -2,7 +2,8 @@
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 
-<PageTitle>Stepper</PageTitle>
+<PageMeta Title="Blazor stepper wizard demo"
+          Description="A multi-step wizard with DxStepper. Move with Back and Next, or click a step to jump to it." />
 
 <h1>BlazorDX Stepper</h1>
 
@@ -27,7 +28,7 @@
         ];
     }
 
-    private RenderFragment Account => @<div>Step 1 — create your account. Pick a username and password.</div>;
-    private RenderFragment Profile => @<div>Step 2 — tell us about yourself. Name, avatar, and preferences.</div>;
-    private RenderFragment Confirm => @<div>Step 3 — review and confirm. Everything looks good?</div>;
+    private RenderFragment Account => @<div>Step 1: create your account. Pick a username and password.</div>;
+    private RenderFragment Profile => @<div>Step 2: tell us about yourself. Name, avatar, and preferences.</div>;
+    private RenderFragment Confirm => @<div>Step 3: review and confirm. Everything looks good?</div>;
 }

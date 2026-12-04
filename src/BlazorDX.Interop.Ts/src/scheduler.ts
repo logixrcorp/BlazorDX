@@ -131,7 +131,8 @@ export function registerTimeGrid(
     downY = event.clientY;
     scroller = scrollParent(grid);
     try {
-      grid.setPointerCapture(event.pointerId);
+      // On what was pressed, not the grid: the browser sends the click to whatever holds the capture.
+      target.setPointerCapture(event.pointerId);
     } catch {
       // Capture is best-effort: pointermove/up are also handled directly on the grid, so a
       // browser that refuses capture (e.g. no active pointer) still completes the gesture.
@@ -229,7 +230,7 @@ export function registerTimeGrid(
       suppressNextClick();
     }
 
-    endGesture(event.pointerId);
+    endGesture();
   };
 
   const report = (kind: string, idx: number, day: number, startH: number, endH: number) => {
@@ -254,7 +255,7 @@ export function registerTimeGrid(
     requestAnimationFrame(() => grid.removeEventListener("click", swallow, true));
   };
 
-  const endGesture = (pointerId: number) => {
+  const endGesture = () => {
     if (movingEl !== null) {
       movingEl.classList.remove("dx-sched-event-dragging");
       movingEl.style.transform = "";
@@ -262,11 +263,6 @@ export function registerTimeGrid(
     preview?.remove();
     if (rafId !== 0) {
       cancelAnimationFrame(rafId);
-    }
-    try {
-      grid.releasePointerCapture(pointerId);
-    } catch {
-      // Capture may already be gone (e.g. element re-rendered); nothing to release.
     }
     mode = null;
     started = false;

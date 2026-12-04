@@ -1,0 +1,73 @@
+/* rtl-clean — logical properties only. See docs/localization.md. */
+/* DxKpiCard — a KPI tile on top of .dx-card (dx-display.css), with DxProgress (dx-layout.css)
+   and DxSparkline (dx-chart.css). Override --dx-kpi-good / --dx-kpi-bad to retheme the change. */
+
+[data-dx-theme="dark"] {
+  --dx-kpi-good: #4ade80;
+  --dx-kpi-bad: #f87171;
+}
+
+/* The containing block for the drill button's stretched hit area. */
+.dx-kpi { position: relative; }
+
+.dx-kpi p { margin: 0; }
+
+.dx-kpi-label {
+  font-size: 0.875rem;
+  color: var(--dx-text-muted, #475569);
+}
+
+.dx-kpi-value {
+  margin-block: 4px;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--dx-text, #0f172a);
+  font-variant-numeric: tabular-nums;
+}
+
+.dx-kpi-change { font-size: 0.875rem; font-weight: 600; }
+.dx-kpi-icon { margin-inline-end: 4px; }
+.dx-kpi-good { color: var(--dx-kpi-good, #15803d); }
+.dx-kpi-bad { color: var(--dx-kpi-bad, #b91c1c); }
+.dx-kpi-neutral { color: var(--dx-text-muted, #475569); }
+
+.dx-kpi-target { margin-block-start: 12px; }
+.dx-kpi-target-text {
+  margin-block-end: 4px;
+  font-size: 0.8125rem;
+  color: var(--dx-text-muted, #475569);
+}
+
+.dx-kpi-trend {
+  display: block;
+  inline-size: 100%;
+  margin-block-start: 12px;
+}
+
+/* Drill-down: a real button named by the label, whose ::after covers the card so the whole tile
+   is the target (well over 24 by 24 px) and carries the focus ring. */
+.dx-kpi-drill {
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.dx-kpi-drill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--dx-radius, 8px);
+}
+.dx-kpi-drill:focus-visible { outline: none; }
+.dx-kpi-drill:focus-visible::after {
+  outline: 2px solid var(--dx-accent, #2563eb);
+  outline-offset: -3px;
+}
+.dx-kpi:has(.dx-kpi-drill:hover) { border-color: var(--dx-accent, #2563eb); }

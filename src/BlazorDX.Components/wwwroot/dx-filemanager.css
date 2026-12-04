@@ -55,8 +55,8 @@
 .dx-fm-node-selected { background: color-mix(in srgb, var(--dx-accent, #2563eb) 14%, transparent); }
 .dx-fm-twisty, .dx-fm-twisty-spacer {
   flex: 0 0 auto;
-  width: 18px;
-  height: 18px;
+  width: 24px; /* WCAG 2.5.8 target size */
+  height: 24px;
 }
 .dx-fm-twisty {
   display: grid;
@@ -114,6 +114,7 @@
   outline: 2px solid var(--dx-accent, #2563eb);
   outline-offset: -2px;
 }
+.dx-fm-name > svg, .dx-fm-node-label > svg { flex: none; }
 .dx-fm-name { display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dx-fm-size, .dx-fm-modified { color: var(--dx-text-muted, #475569); font-size: 0.85rem; }
 .dx-fm-size { text-align: end; font-variant-numeric: tabular-nums; }

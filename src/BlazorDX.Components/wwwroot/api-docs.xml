@@ -13,9 +13,10 @@
             line/area/scatter chart reads <see cref="P:BlazorDX.Components.ChartPoint.X"/> + <see cref="P:BlazorDX.Components.ChartPoint.Y"/>; a stacked-bar/radar chart also
             reads <see cref="P:BlazorDX.Components.ChartPoint.Series"/> to group points onto a shared category/axis list; a candlestick
             chart reads <see cref="P:BlazorDX.Components.ChartPoint.Y"/>..<see cref="P:BlazorDX.Components.ChartPoint.Y4"/> as Open/High/Low/Close. A field a given chart
-            type doesn't use is simply ignored. Plain record struct — no reflection, no per-consumer mapping
-            step (a <c>[ChartRow]</c> source generator for projecting an existing domain type onto this
-            shape is planned as a follow-up).
+            type doesn't use is simply ignored. Plain record struct — no reflection, and no hand-written
+            mapping step is required either: annotate a domain type with <see cref="T:BlazorDX.Components.ChartRowAttribute"/>
+            and its properties with <see cref="T:BlazorDX.Components.ChartValueAttribute"/>, and the generated
+            <c>rows.ToChartPoints()</c> projects it directly.
             </summary>
             <param name="X">X-axis value (line/area/scatter charts).</param>
             <param name="Y">
@@ -30,8 +31,16 @@
             <param name="Y4">Candlestick Close.</param>
             <param name="Series">Series name, for charts with more than one series (stacked bar, radar).</param>
             <param name="Color">Optional CSS color override for this point/series; otherwise a palette color is used.</param>
+            <param name="Tag">
+            Anything you want back. No chart reads it, draws it, or does anything with it except return it
+            unchanged in <see cref="T:BlazorDX.Components.ChartPointEventArgs"/> when this point is selected or hovered — a
+            reference to your own domain object (an order, a row id, a full record), so a handler doesn't
+            have to re-correlate <see cref="P:BlazorDX.Components.ChartPoint.Category"/> or <see cref="P:BlazorDX.Components.ChartPoint.X"/>/<see cref="P:BlazorDX.Components.ChartPoint.Y"/> back to where the
+            data came from. Optional and additive: every existing call site that doesn't set it keeps
+            working unchanged, whether it builds a <see cref="T:BlazorDX.Components.ChartPoint"/> positionally or by name.
+            </param>
         </member>
-        <member name="M:BlazorDX.Components.ChartPoint.#ctor(System.Double,System.Double,System.String,System.Nullable{System.Double},System.Nullable{System.Double},System.Nullable{System.Double},System.String,System.String)">
+        <member name="M:BlazorDX.Components.ChartPoint.#ctor(System.Double,System.Double,System.String,System.Nullable{System.Double},System.Nullable{System.Double},System.Nullable{System.Double},System.String,System.String,System.Object)">
             <summary>
             The single, generic data point every BlazorDX chart accepts — replacing the previous per-chart
             bespoke shapes (<c>ChartBar</c>, parallel <c>X</c>/<c>Y</c> lists, a bare <c>Values</c> list, and
@@ -40,9 +49,10 @@
             line/area/scatter chart reads <see cref="P:BlazorDX.Components.ChartPoint.X"/> + <see cref="P:BlazorDX.Components.ChartPoint.Y"/>; a stacked-bar/radar chart also
             reads <see cref="P:BlazorDX.Components.ChartPoint.Series"/> to group points onto a shared category/axis list; a candlestick
             chart reads <see cref="P:BlazorDX.Components.ChartPoint.Y"/>..<see cref="P:BlazorDX.Components.ChartPoint.Y4"/> as Open/High/Low/Close. A field a given chart
-            type doesn't use is simply ignored. Plain record struct — no reflection, no per-consumer mapping
-            step (a <c>[ChartRow]</c> source generator for projecting an existing domain type onto this
-            shape is planned as a follow-up).
+            type doesn't use is simply ignored. Plain record struct — no reflection, and no hand-written
+            mapping step is required either: annotate a domain type with <see cref="T:BlazorDX.Components.ChartRowAttribute"/>
+            and its properties with <see cref="T:BlazorDX.Components.ChartValueAttribute"/>, and the generated
+            <c>rows.ToChartPoints()</c> projects it directly.
             </summary>
             <param name="X">X-axis value (line/area/scatter charts).</param>
             <param name="Y">
@@ -57,6 +67,14 @@
             <param name="Y4">Candlestick Close.</param>
             <param name="Series">Series name, for charts with more than one series (stacked bar, radar).</param>
             <param name="Color">Optional CSS color override for this point/series; otherwise a palette color is used.</param>
+            <param name="Tag">
+            Anything you want back. No chart reads it, draws it, or does anything with it except return it
+            unchanged in <see cref="T:BlazorDX.Components.ChartPointEventArgs"/> when this point is selected or hovered — a
+            reference to your own domain object (an order, a row id, a full record), so a handler doesn't
+            have to re-correlate <see cref="P:BlazorDX.Components.ChartPoint.Category"/> or <see cref="P:BlazorDX.Components.ChartPoint.X"/>/<see cref="P:BlazorDX.Components.ChartPoint.Y"/> back to where the
+            data came from. Optional and additive: every existing call site that doesn't set it keeps
+            working unchanged, whether it builds a <see cref="T:BlazorDX.Components.ChartPoint"/> positionally or by name.
+            </param>
         </member>
         <member name="P:BlazorDX.Components.ChartPoint.X">
             <summary>X-axis value (line/area/scatter charts).</summary>
@@ -86,6 +104,16 @@
         </member>
         <member name="P:BlazorDX.Components.ChartPoint.Color">
             <summary>Optional CSS color override for this point/series; otherwise a palette color is used.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartPoint.Tag">
+            <summary>
+            Anything you want back. No chart reads it, draws it, or does anything with it except return it
+            unchanged in <see cref="T:BlazorDX.Components.ChartPointEventArgs"/> when this point is selected or hovered — a
+            reference to your own domain object (an order, a row id, a full record), so a handler doesn't
+            have to re-correlate <see cref="P:BlazorDX.Components.ChartPoint.Category"/> or <see cref="P:BlazorDX.Components.ChartPoint.X"/>/<see cref="P:BlazorDX.Components.ChartPoint.Y"/> back to where the
+            data came from. Optional and additive: every existing call site that doesn't set it keeps
+            working unchanged, whether it builds a <see cref="T:BlazorDX.Components.ChartPoint"/> positionally or by name.
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.ChartPointEventArgs">
             <summary>
@@ -136,6 +164,80 @@
         </member>
         <member name="P:BlazorDX.Components.ChartLegendToggledEventArgs.Visible">
             <summary>The entry's new visibility state.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.ChartZoomChangedEventArgs">
+            <summary>
+            The visible domain changed on a zoomable continuous chart (line, area — see
+            <see cref="T:BlazorDX.Primitives.Charts.ChartZoomPrimitive"/>), from a wheel, drag, or keyboard
+            zoom/pan gesture, or a reset. The chart already applies the new view itself — this is for a
+            host that wants to react (e.g. show "Showing Jan–Mar"), not required plumbing.
+            </summary>
+            <param name="VisibleMin">The visible window's lower bound, in the chart's own domain units (real X for line, point-index for area).</param>
+            <param name="VisibleMax">The visible window's upper bound.</param>
+            <param name="IsZoomed">Whether the view is currently narrower than the full data domain.</param>
+        </member>
+        <member name="M:BlazorDX.Components.ChartZoomChangedEventArgs.#ctor(System.Double,System.Double,System.Boolean)">
+            <summary>
+            The visible domain changed on a zoomable continuous chart (line, area — see
+            <see cref="T:BlazorDX.Primitives.Charts.ChartZoomPrimitive"/>), from a wheel, drag, or keyboard
+            zoom/pan gesture, or a reset. The chart already applies the new view itself — this is for a
+            host that wants to react (e.g. show "Showing Jan–Mar"), not required plumbing.
+            </summary>
+            <param name="VisibleMin">The visible window's lower bound, in the chart's own domain units (real X for line, point-index for area).</param>
+            <param name="VisibleMax">The visible window's upper bound.</param>
+            <param name="IsZoomed">Whether the view is currently narrower than the full data domain.</param>
+        </member>
+        <member name="P:BlazorDX.Components.ChartZoomChangedEventArgs.VisibleMin">
+            <summary>The visible window's lower bound, in the chart's own domain units (real X for line, point-index for area).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartZoomChangedEventArgs.VisibleMax">
+            <summary>The visible window's upper bound.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartZoomChangedEventArgs.IsZoomed">
+            <summary>Whether the view is currently narrower than the full data domain.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.ChartZoomChanged2DEventArgs">
+            <summary>
+            The visible domain changed on a zoomable rectangular (both-axes) chart (scatter, bubble — see
+            <see cref="T:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive"/>), from a wheel, brush-drag,
+            shift-drag-pan, or keyboard zoom/pan gesture, or a reset. Unlike
+            <see cref="T:BlazorDX.Components.ChartZoomChangedEventArgs"/> (line/area, X only), both axes can change independently
+            — see docs/adr/0020-scatter-bubble-2d-zoom-strategy.md.
+            </summary>
+            <param name="XVisibleMin">The visible X window's lower bound, in data units.</param>
+            <param name="XVisibleMax">The visible X window's upper bound.</param>
+            <param name="YVisibleMin">The visible Y window's lower bound, in data units.</param>
+            <param name="YVisibleMax">The visible Y window's upper bound.</param>
+            <param name="IsZoomed">Whether either axis is currently narrower than its full data domain.</param>
+        </member>
+        <member name="M:BlazorDX.Components.ChartZoomChanged2DEventArgs.#ctor(System.Double,System.Double,System.Double,System.Double,System.Boolean)">
+            <summary>
+            The visible domain changed on a zoomable rectangular (both-axes) chart (scatter, bubble — see
+            <see cref="T:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive"/>), from a wheel, brush-drag,
+            shift-drag-pan, or keyboard zoom/pan gesture, or a reset. Unlike
+            <see cref="T:BlazorDX.Components.ChartZoomChangedEventArgs"/> (line/area, X only), both axes can change independently
+            — see docs/adr/0020-scatter-bubble-2d-zoom-strategy.md.
+            </summary>
+            <param name="XVisibleMin">The visible X window's lower bound, in data units.</param>
+            <param name="XVisibleMax">The visible X window's upper bound.</param>
+            <param name="YVisibleMin">The visible Y window's lower bound, in data units.</param>
+            <param name="YVisibleMax">The visible Y window's upper bound.</param>
+            <param name="IsZoomed">Whether either axis is currently narrower than its full data domain.</param>
+        </member>
+        <member name="P:BlazorDX.Components.ChartZoomChanged2DEventArgs.XVisibleMin">
+            <summary>The visible X window's lower bound, in data units.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartZoomChanged2DEventArgs.XVisibleMax">
+            <summary>The visible X window's upper bound.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartZoomChanged2DEventArgs.YVisibleMin">
+            <summary>The visible Y window's lower bound, in data units.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartZoomChanged2DEventArgs.YVisibleMax">
+            <summary>The visible Y window's upper bound.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartZoomChanged2DEventArgs.IsZoomed">
+            <summary>Whether either axis is currently narrower than its full data domain.</summary>
         </member>
         <member name="T:BlazorDX.Components.ChartField">
             <summary>
@@ -200,8 +302,12 @@
             <c>[40, 75]</c> for poor/satisfactory/good). <c>null</c> draws a single plain track.
             </param>
             <param name="Color">Optional CSS color override for the measure bar; otherwise a palette color is used.</param>
+            <param name="Tag">
+            Anything you want back — see <see cref="P:BlazorDX.Components.ChartPoint.Tag"/>, the same idea for the same reason.
+            Returned unchanged in <see cref="T:BlazorDX.Components.BulletPointEventArgs"/>; nothing else reads it.
+            </param>
         </member>
-        <member name="M:BlazorDX.Components.BulletPoint.#ctor(System.String,System.Double,System.Double,System.Double,System.Collections.Generic.IReadOnlyList{System.Double},System.String)">
+        <member name="M:BlazorDX.Components.BulletPoint.#ctor(System.String,System.Double,System.Double,System.Double,System.Collections.Generic.IReadOnlyList{System.Double},System.String,System.Object)">
             <summary>
             One KPI row for <see cref="T:BlazorDX.Components.DxBulletChart"/> (Stephen Few's bullet-graph design): a single
             measure bar against a target marker and, optionally, qualitative range bands (e.g.
@@ -217,6 +323,10 @@
             <c>[40, 75]</c> for poor/satisfactory/good). <c>null</c> draws a single plain track.
             </param>
             <param name="Color">Optional CSS color override for the measure bar; otherwise a palette color is used.</param>
+            <param name="Tag">
+            Anything you want back — see <see cref="P:BlazorDX.Components.ChartPoint.Tag"/>, the same idea for the same reason.
+            Returned unchanged in <see cref="T:BlazorDX.Components.BulletPointEventArgs"/>; nothing else reads it.
+            </param>
         </member>
         <member name="P:BlazorDX.Components.BulletPoint.Label">
             <summary>The KPI's name.</summary>
@@ -238,6 +348,12 @@
         </member>
         <member name="P:BlazorDX.Components.BulletPoint.Color">
             <summary>Optional CSS color override for the measure bar; otherwise a palette color is used.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.BulletPoint.Tag">
+            <summary>
+            Anything you want back — see <see cref="P:BlazorDX.Components.ChartPoint.Tag"/>, the same idea for the same reason.
+            Returned unchanged in <see cref="T:BlazorDX.Components.BulletPointEventArgs"/>; nothing else reads it.
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.BulletPointEventArgs">
             <summary>The row a click, keyboard selection, or hover interaction occurred on, for <see cref="T:BlazorDX.Components.DxBulletChart"/>.</summary>
@@ -364,6 +480,220 @@
         <member name="M:BlazorDX.Components.ChordLink.#ctor(System.Int32,System.Int32,System.Double)">
             <summary>One flow between two <see cref="T:BlazorDX.Components.ChordNode"/>s, by index into the chart's <c>Nodes</c> list.</summary>
         </member>
+        <member name="T:BlazorDX.Components.DxChartResources">
+            <summary>
+            The resource-name anchor for every chart's user-facing text —
+            <c>DxChartResources.resx</c> holds the strings for all of them.
+            </summary>
+            <remarks>
+            <para>
+            Charts are the one place in the rollout where a shared resource file is clearly right. There
+            are fifteen of them carrying user-facing text, almost all of it a single accessible summary of
+            the same shape ("Pie chart with {0} slices", "Funnel chart with {0} stages"), plus a zoom
+            vocabulary that four of them share verbatim. Fifteen <c>.resx</c> files averaging two entries
+            would give a translator fifteen files to open to translate one recurring sentence pattern.
+            </para>
+            <para>
+            The marker type exists for the same mechanical reason <c>DxDataGridResources</c> does: the
+            default localizer factory derives a resource name from the type argument, so localizing
+            against each chart type would look for a separate resource per chart — and for the generic
+            charts, a separate one per closed generic. See docs/localization.md.
+            </para>
+            <para>
+            Keys stay chart-specific (<c>PieChartLabel</c>, not <c>Label</c>) even though the file is
+            shared: the summaries differ per chart, and a shared key would force one wording onto all of
+            them. Only genuinely identical strings share a key — the zoom vocabulary does.
+            </para>
+            </remarks>
+        </member>
+        <member name="T:BlazorDX.Components.ChartSeries">
+            <summary>
+            Series bookkeeping and the toggle legend shared by the multi-series bar, line and combo charts:
+            distinct <see cref="P:BlazorDX.Components.ChartPoint.Series"/> names and categories in first-seen order, a stable
+            colour and dash per series, and the legend <see cref="T:BlazorDX.Components.DxStackedBarChart"/> draws (one
+            <c>aria-pressed</c> button per series; a hidden one is struck through, not only dimmed), and the zero line.
+            Also every discrete-mark chart's highlight and selection state (<see cref="M:BlazorDX.Components.ChartSeries.Emphasis(System.Collections.Generic.IReadOnlySet{System.String},System.Collections.Generic.IReadOnlySet{System.String},System.ReadOnlySpan{System.String})"/>, <see cref="M:BlazorDX.Components.ChartSeries.Pressed(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Collections.Generic.IReadOnlySet{System.String},System.ReadOnlySpan{System.String})"/>,
+            <see cref="M:BlazorDX.Components.ChartSeries.Announce(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Collections.Generic.IReadOnlySet{System.String},System.Collections.Generic.IReadOnlySet{System.String},System.Func{System.String,System.String})"/>).
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Color(System.Collections.Generic.IReadOnlyList{BlazorDX.Components.ChartPoint},System.Collections.Generic.IReadOnlyList{System.String},System.String)">
+            <summary>The first point carrying an explicit colour for the series, else the palette colour of
+            its index among every series (so hiding one never recolours the rest).</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.ZeroLine(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Double,System.Double,System.Double,System.Double)">
+            <summary>The zero line a bar or combo chart draws over its bars when a negative value puts zero inside the plot.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Index(System.Collections.Generic.IReadOnlyList{BlazorDX.Components.ChartPoint})">
+            <summary>The index into <paramref name="points"/> of the first point per (series, category).</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.RenderLegend(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Object,System.Collections.Generic.IReadOnlyList{System.ValueTuple{System.String,System.String,System.String,System.String}},System.Collections.Generic.IReadOnlySet{System.String},System.Func{System.String,System.Threading.Tasks.Task},System.Boolean)">
+            <summary>
+            A <c>ul</c> of toggle buttons. <paramref name="dash"/> per entry: <c>null</c> draws a square
+            swatch (a bar series), a pattern draws a short line in it (a line series). In a tooltip
+            (<paramref name="inTooltip"/>) the buttons take the pointer but are no tab stop (<see cref="M:BlazorDX.Components.ChartSeries.LegendButton(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Boolean)"/>).
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.LegendButton(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Boolean)">
+            <summary>
+            A legend button inside another chart's tooltip: <c>tabindex="-1"</c>, since the panel never takes
+            focus (WCAG 2.4.3); Tab from the chart would land in it, and the chart's blur then removes it.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.ToggleAsync(System.Collections.Generic.HashSet{System.String},System.String,Microsoft.AspNetCore.Components.EventCallback{BlazorDX.Components.ChartLegendToggledEventArgs})">
+            <summary>Flips <paramref name="key"/>'s membership of <paramref name="hidden"/> and raises the callback.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Key(BlazorDX.Components.ChartPoint)">
+            <summary>
+            The key a chart's <c>Highlight</c> and <c>Selected</c> sets name a point by, as
+            <see cref="M:BlazorDX.Components.FilterState.Toggle(System.String,BlazorDX.Components.ChartPointEventArgs)"/> does: its string
+            <see cref="P:BlazorDX.Components.ChartPoint.Tag"/>, else its <see cref="P:BlazorDX.Components.ChartPoint.Category"/>.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Holds(System.Collections.Generic.IReadOnlySet{System.String},System.ReadOnlySpan{System.String})">
+            <summary>Whether <paramref name="set"/> holds any of <paramref name="keys"/>; false for no set.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Emphasis(System.Collections.Generic.IReadOnlySet{System.String},System.Collections.Generic.IReadOnlySet{System.String},System.ReadOnlySpan{System.String})">
+            <summary>
+            A mark's class suffix: <c>" dx-chart-hl"</c> (outlined) when the selection or the highlight
+            holds one of its keys, <c>" dx-chart-dim"</c> (faded) when a highlight leaves it out, and
+            nothing while the host passes neither, so a chart's markup is unchanged until it does.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Dim(System.Collections.Generic.IReadOnlySet{System.String},System.ReadOnlySpan{System.String})">
+            <summary>A faded flow or ribbon (no outline: its width is its value) when a highlight leaves out both its ends.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Pressed(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Collections.Generic.IReadOnlySet{System.String},System.ReadOnlySpan{System.String})">
+            <summary><c>aria-pressed</c> on a <c>role="button"</c> mark, once the host passes a selection.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Announce(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Collections.Generic.IReadOnlySet{System.String},System.Collections.Generic.IReadOnlySet{System.String},System.Func{System.String,System.String})">
+            <summary>
+            The polite status naming the selection and the highlight, once the host passes either
+            (<see cref="T:BlazorDX.Components.ChartSelectionStatus"/>), by the names their marks show: <paramref name="nameOf"/>
+            gives a key's name, or null where the key is one. A highlighted key the selection holds is
+            named once, as selected, so the status says which marks are outlined and, by omission, faded.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.NameOf(System.Collections.Generic.IReadOnlyList{BlazorDX.Components.ChartPoint})">
+            <summary>
+            A <see cref="M:BlazorDX.Components.ChartSeries.Key(BlazorDX.Components.ChartPoint)"/>'s name for <see cref="M:BlazorDX.Components.ChartSeries.Announce(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Collections.Generic.IReadOnlySet{System.String},System.Collections.Generic.IReadOnlySet{System.String},System.Func{System.String,System.String})"/>: the <see cref="P:BlazorDX.Components.ChartPoint.Category"/> of the
+            point whose string <see cref="P:BlazorDX.Components.ChartPoint.Tag"/> it is (a bar labelled "North (42%)" keyed "r-01").
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Num(System.Double)">
+            <summary>
+            A value as a mark's label and default tooltip read it, in the reader's culture ("3,450.5",
+            "3.450,5"), as <c>Percent</c> and the map's values are; never <c>F</c>, the invariant coordinate format.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Name(System.Double)">
+            <summary>A number standing in for a category's name (an unlabelled line or area point's X): the culture's decimal separator, no grouping, so a year reads "2020".</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Pair(System.Double,System.Double)">
+            <summary>An (x, y) pair, split by the culture's list separator: "(4.5, 820)", "(4,5; 820)".</summary>
+        </member>
+        <member name="T:BlazorDX.Components.ChartSelectionStatus">
+            <summary>
+            A chart's visually hidden <c>role="status"</c>: "Selected: North, South" or "Nothing selected",
+            then "Highlighted: Widgets, Gadgets" (or "Nothing highlighted") while a highlight fades marks. A
+            live region speaks when its text changes, so a screen reader hears a selection or highlight made
+            by this chart, another visual or a filter chip, and nothing on load.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartSelectionStatus.Selected">
+            <summary>The selected marks' names; null without a selection.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartSelectionStatus.Highlighted">
+            <summary>The highlighted marks' names the selection does not name; null to say nothing of it.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.ChartTip`1">
+            <summary>
+            One chart's tooltip (DX-20), held by every chart beside its <see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>:
+            the panel for the mark the pointer is on, or a key made active or focused
+            (<see cref="P:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.TipIndex"/>), showing the chart's <c>TooltipTemplate</c> over the
+            mark's <typeparamref name="T"/> (a <see cref="T:BlazorDX.Components.ChartPoint"/>, or the chart's own mark type), else the
+            mark's own label.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.#ctor(BlazorDX.Primitives.Charts.ChartSelectionPrimitive,System.String)">
+            <summary>
+            One chart's tooltip (DX-20), held by every chart beside its <see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>:
+            the panel for the mark the pointer is on, or a key made active or focused
+            (<see cref="P:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.TipIndex"/>), showing the chart's <c>TooltipTemplate</c> over the
+            mark's <typeparamref name="T"/> (a <see cref="T:BlazorDX.Components.ChartPoint"/>, or the chart's own mark type), else the
+            mark's own label.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Mark(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Int32,`0,System.String,System.Boolean)">
+            <summary>
+            At an interactive mark: remembers its point and label when the tooltip is for it, and points the
+            mark at a template's panel (a default tooltip says what the mark's name says, so it is not read twice).
+            Returns whether the mark keeps its SVG <c>title</c>: not while a rich tooltip stands in for it,
+            or the browser's own tooltip would show the same thing again.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Focus(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object)">
+            <summary>
+            On the chart's focus target, once a mark is active: focus shows the active mark's tooltip, blur
+            closes one a key opened. Absent before that, so a chart nobody has used renders as it did.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Keys(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.Func{System.Int32,System.String})">
+            <summary>
+            On the focus target of a chart whose only interaction is its tooltip (line, area, combo, box
+            plot, histogram): a tab stop whose arrow keys move the active mark (<see cref="M:BlazorDX.Components.ChartTip`1.Point(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.String,`0,System.String,System.Boolean)"/>), Escape
+            closing the tooltip. <paramref name="count"/> and <paramref name="markId"/> as <see cref="M:BlazorDX.Components.ChartTip`1.Active(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Int32,System.Func{System.Int32,System.String})"/> takes them.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Active(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Int32,System.Func{System.Int32,System.String})">
+            <summary>
+            The focus target's <c>aria-activedescendant</c>, once a mark is active, after the active mark is
+            clamped to the <paramref name="count"/> marks this render draws: new data or a hidden series never
+            leaves it naming a mark that is gone (WCAG 4.1.2), and focus shows the tooltip of the one it moved to.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Key(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)">
+            <summary>A key on such a chart: Escape, or an arrow / Home / End over the marks drawn last.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Point(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.String,`0,System.String,System.Boolean)">
+            <summary>
+            A mark of such a chart: its id, its name (a <c>role="img"</c>: it does nothing but describe), the
+            pointer's hover, and <see cref="M:BlazorDX.Components.ChartTip`1.Mark(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Int32,`0,System.String,System.Boolean)"/>. Marks are numbered in drawing order from 0.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Own(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.Boolean)">
+            <summary>
+            The pointer's hover on a mark, and with <paramref name="focusable"/> (a chart whose marks are each
+            a tab stop: treemap, sunburst, Sankey, chord, network, parallel coordinates, word cloud) its focus,
+            which shows its tooltip, and blur, which closes one a key opened.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.State(System.Int32)">
+            <summary>The active and hovered classes a mark of a chart with <see cref="M:BlazorDX.Components.ChartTip`1.Keys(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.Func{System.Int32,System.String})"/> takes.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Escape(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)">
+            <summary>Escape on the chart closes its tooltip; returns whether the key was Escape.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Render(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.String,Microsoft.AspNetCore.Components.RenderFragment{`0})">
+            <summary>The panel, after the chart's <c>svg</c>, anchored to <paramref name="anchorId"/>, while a mark has one.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.ChartTooltip">
+            <summary>
+            The tooltip panel itself (WCAG 1.4.13): anchored to its mark by the positioning bridge, never
+            focused, kept while the pointer is on it, closed by Escape wherever focus is (the overlay bridge's
+            one Escape listener, which takes the topmost overlay only, without its focus return) and a moment
+            after the pointer leaves both mark and panel; a pointer crossing another mark on its way moves it
+            only once it rests there.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartTooltip.Lingering">
+            <summary>
+            The pointer opened it and is off its mark (on no mark, or crossing another): after
+            <see cref="F:BlazorDX.Components.ChartTooltip.GraceMs"/> off the panel too, <see cref="P:BlazorDX.Components.ChartTooltip.OnSettle"/> moves it to the mark the pointer is on or closes it.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartTooltip.OnClose">
+            <summary>Escape: closes it.</summary>
+        </member>
         <member name="T:BlazorDX.Components.ChartTreeNode">
             <summary>
             A hierarchical data node for <see cref="T:BlazorDX.Components.DxTreemap"/> and <see cref="T:BlazorDX.Components.DxSunburst"/>. A leaf (no
@@ -449,6 +779,162 @@
         <member name="P:BlazorDX.Components.SankeyLink.Color">
             <summary>Optional CSS color override; otherwise inherits the source node's color.</summary>
         </member>
+        <member name="T:BlazorDX.Components.ConditionalFormat">
+            <summary>
+            Conditional formatting for one <see cref="T:BlazorDX.Components.DxDataGrid`1"/> column (its <c>ConditionalFormats</c>,
+            keyed by column index) or for the <see cref="T:BlazorDX.Components.DxPivotGrid`1"/> measure (its <c>ConditionalFormat</c>):
+            a data bar, a two- or three-colour scale, an icon set and threshold rules, in any combination.
+            The value always stays as text. A cell given a background colour gets black or white text,
+            whichever contrasts more (never below 4.58:1, so WCAG AA in either theme); icons and matched
+            thresholds carry screen-reader text and a cue other than colour.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.ConditionalFormat.DataBar">
+            <summary>A bar along the cell's foot, its length the value's place in the range (from zero, or <see cref="P:BlazorDX.Components.ConditionalFormat.Min"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ConditionalFormat.ColorScale">
+            <summary>Two or three <c>#rrggbb</c> colours, low to high (the second of three sits at the middle of the range).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ConditionalFormat.IconSet">
+            <summary>▲, ● or ▼ for the top, middle and bottom third of the range, read as High, Medium or Low.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ConditionalFormat.Thresholds">
+            <summary>Threshold rules, in order. Each match adds its class and label; the last matching colour wins over the scale.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ConditionalFormat.Min">
+            <summary>The low end of the range; unset, the lowest value formatted.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ConditionalFormat.Max">
+            <summary>The high end of the range; unset, the highest value formatted.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.ThresholdOperator">
+            <summary>How a <see cref="T:BlazorDX.Components.CellThreshold"/> compares a value.</summary>
+        </member>
+        <member name="F:BlazorDX.Components.ThresholdOperator.GreaterThan">
+            <summary>Above <see cref="P:BlazorDX.Components.CellThreshold.Value"/>.</summary>
+        </member>
+        <member name="F:BlazorDX.Components.ThresholdOperator.LessThan">
+            <summary>Below <see cref="P:BlazorDX.Components.CellThreshold.Value"/>.</summary>
+        </member>
+        <member name="F:BlazorDX.Components.ThresholdOperator.Between">
+            <summary>From <see cref="P:BlazorDX.Components.CellThreshold.Value"/> to <see cref="P:BlazorDX.Components.CellThreshold.Upper"/>, both included.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.CellThreshold">
+            <summary>
+            A threshold rule: a matching cell turns bold (the cue that is not colour), takes
+            <see cref="P:BlazorDX.Components.CellThreshold.CssClass"/> and the <see cref="P:BlazorDX.Components.CellThreshold.Color"/> background, and screen readers hear
+            <see cref="P:BlazorDX.Components.CellThreshold.Label"/> ("above 80" when unset) after the value.
+            </summary>
+            <param name="Operator">The comparison.</param>
+            <param name="Value">The bound, or the lower bound of <see cref="F:BlazorDX.Components.ThresholdOperator.Between"/>.</param>
+            <param name="Upper">The upper bound of <see cref="F:BlazorDX.Components.ThresholdOperator.Between"/>.</param>
+        </member>
+        <member name="M:BlazorDX.Components.CellThreshold.#ctor(BlazorDX.Components.ThresholdOperator,System.Double,System.Double)">
+            <summary>
+            A threshold rule: a matching cell turns bold (the cue that is not colour), takes
+            <see cref="P:BlazorDX.Components.CellThreshold.CssClass"/> and the <see cref="P:BlazorDX.Components.CellThreshold.Color"/> background, and screen readers hear
+            <see cref="P:BlazorDX.Components.CellThreshold.Label"/> ("above 80" when unset) after the value.
+            </summary>
+            <param name="Operator">The comparison.</param>
+            <param name="Value">The bound, or the lower bound of <see cref="F:BlazorDX.Components.ThresholdOperator.Between"/>.</param>
+            <param name="Upper">The upper bound of <see cref="F:BlazorDX.Components.ThresholdOperator.Between"/>.</param>
+        </member>
+        <member name="P:BlazorDX.Components.CellThreshold.Operator">
+            <summary>The comparison.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.CellThreshold.Value">
+            <summary>The bound, or the lower bound of <see cref="F:BlazorDX.Components.ThresholdOperator.Between"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.CellThreshold.Upper">
+            <summary>The upper bound of <see cref="F:BlazorDX.Components.ThresholdOperator.Between"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.CellThreshold.CssClass">
+            <summary>A class added to a matching cell. Its colours are yours to keep at 4.5:1.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.CellThreshold.Color">
+            <summary>A <c>#rrggbb</c> background for a matching cell; the text turns black or white to suit it.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.CellThreshold.Label">
+            <summary>What screen readers hear after a matching value.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxConditionalFormatResources">
+            <summary>
+            Resource-name anchor for the conditional formatting strings both grids render (icon and
+            threshold labels), so they live in one <c>DxConditionalFormatResources.resx</c>.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Components.GridColumnLook">
+            <summary>What the grids show by a column's format and alignment, besides its cells.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.GridColumnLook.AlignClass(BlazorDX.Primitives.Grid.GridColumnInfo)">
+            <summary>The class of an end-aligned column's cells, with a leading space, or empty.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.GridColumnLook.Aggregate(BlazorDX.Primitives.Grid.GridColumnInfo,BlazorDX.Compute.GridAggregateKind,System.Double)">
+            <summary>A total of the column's values, in the column's format; empty for NaN.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.GridColumnLook.Number(BlazorDX.Primitives.Grid.GridColumnInfo,System.Double)">
+            <summary>A number in the column's format, as its cells show theirs.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.CellLook">
+            <summary>What a <see cref="T:BlazorDX.Components.ConditionalFormat"/> does to one cell.</summary>
+            <param name="Class">Classes to append to the cell's own, with a leading space.</param>
+            <param name="Style">Inline background and text colour, or empty.</param>
+            <param name="Bar">The data bar's length, 0 to 1, or null for none.</param>
+            <param name="Icon">The icon glyph, or null.</param>
+            <param name="Spoken">Screen-reader text read after the value, or null.</param>
+        </member>
+        <member name="M:BlazorDX.Components.CellLook.#ctor(System.String,System.String,System.Nullable{System.Double},System.String,System.String)">
+            <summary>What a <see cref="T:BlazorDX.Components.ConditionalFormat"/> does to one cell.</summary>
+            <param name="Class">Classes to append to the cell's own, with a leading space.</param>
+            <param name="Style">Inline background and text colour, or empty.</param>
+            <param name="Bar">The data bar's length, 0 to 1, or null for none.</param>
+            <param name="Icon">The icon glyph, or null.</param>
+            <param name="Spoken">Screen-reader text read after the value, or null.</param>
+        </member>
+        <member name="P:BlazorDX.Components.CellLook.Class">
+            <summary>Classes to append to the cell's own, with a leading space.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.CellLook.Style">
+            <summary>Inline background and text colour, or empty.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.CellLook.Bar">
+            <summary>The data bar's length, 0 to 1, or null for none.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.CellLook.Icon">
+            <summary>The icon glyph, or null.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.CellLook.Spoken">
+            <summary>Screen-reader text read after the value, or null.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.ConditionalFormatter">
+            <summary>Evaluates a <see cref="T:BlazorDX.Components.ConditionalFormat"/> for a cell and renders the cell's content.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ConditionalFormatter.#ctor(System.IServiceProvider)">
+            <summary>Evaluates a <see cref="T:BlazorDX.Components.ConditionalFormat"/> for a cell and renders the cell's content.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ConditionalFormatter.Range(System.Collections.Generic.IEnumerable{System.Double})">
+            <summary>The lowest and highest finite number in <paramref name="values"/>; NaN when there is none.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ConditionalFormatter.Look(BlazorDX.Components.ConditionalFormat,System.Double,System.ValueTuple{System.Double,System.Double},BlazorDX.Primitives.Grid.GridColumnInfo)">
+            <summary>The look of one of a column's cells, or null when no rule touches it (or it holds no number).</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ConditionalFormatter.Content(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.String,BlazorDX.Components.CellLook)">
+            <summary>Renders a formatted cell's content (icon, value, screen-reader text, data bar) as a region at <paramref name="sequence"/>.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ConditionalFormatter.TextOn(System.String)">
+            <summary>Black or white, whichever contrasts more with <paramref name="background"/> (#rrggbb).</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DayLabel">
+            <summary>The accessible name of a day cell whose visible text is the bare day number.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.DayLabel.For(System.DateOnly,System.Globalization.CultureInfo)">
+            <summary>
+            The culture's long date with the day number unpadded: day 1 is "Tuesday, 1 December 2026", not
+            "Tuesday, 01 December 2026". The invariant culture's pattern ("dddd, dd MMMM yyyy") pads it, and
+            a name without the visible "1" fails WCAG 2.5.3, Label in Name (axe's label-content-name-mismatch).
+            A server running with no locale prerenders in the invariant culture.
+            </summary>
+        </member>
         <member name="T:BlazorDX.Components.DxAccordion">
             <summary>
             Tier 2 styled accordion. Inherits all behavior from
@@ -464,21 +950,63 @@
         </member>
         <member name="T:BlazorDX.Components.DxAreaChart">
             <summary>
-            An area chart: a single series rendered as a filled SVG polygon with a stroked
-            top edge. Like <see cref="T:BlazorDX.Components.DxLineChart"/> it offloads LTTB downsampling to the
+            An area chart: one series, or two or more stacked by <see cref="P:BlazorDX.Components.ChartPoint.Series"/>, rendered as
+            filled SVG polygons with a stroked top edge. Like <see cref="T:BlazorDX.Components.DxLineChart"/> it offloads LTTB downsampling to the
             compute backend (Rust in the browser) so a huge series draws as a few hundred
             points. Styling is token-driven (see dx-chart.css).
             </summary>
+            <remarks>
+            Zoom/pan works exactly like <see cref="T:BlazorDX.Components.DxLineChart"/> (see its remarks and
+            <c>docs/adr/0017-chart-zoom-pan-strategy.md</c>), with one difference: this chart lays out
+            points evenly by *index*, not <see cref="P:BlazorDX.Components.ChartPoint.X"/>, so the zoom domain is
+            <c>[0, pointCount - 1]</c> point-index units rather than real X values.
+            <para>
+            Two or more distinct <see cref="P:BlazorDX.Components.ChartPoint.Series"/> names stack: the series are aligned by
+            <see cref="P:BlazorDX.Components.ChartPoint.X"/> (laid out evenly by the index of each distinct X, ascending), each
+            layer drawn from the top of the one below it in first-seen order, with its own colour and a
+            dashed top edge like <see cref="T:BlazorDX.Components.DxLineChart"/>'s lines. <see cref="P:BlazorDX.Components.DxAreaChart.Percent"/> stacks each X to
+            100%. A legend hides or restores a series and raises <see cref="P:BlazorDX.Components.DxAreaChart.OnLegendToggled"/>. Each series is
+            LTTB-downsampled on its own and every layer is drawn at the union of the X they keep. One series
+            (or none) renders exactly as before.
+            </para>
+            </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxAreaChart.Points">
             <summary>
-            The series to plot, in order. Only <see cref="P:BlazorDX.Components.ChartPoint.Y"/> is read — points are laid
-            out evenly by index (matching the prior Values-only behavior), so <see cref="P:BlazorDX.Components.ChartPoint.X"/>
-            is ignored.
+            The points to plot. <see cref="P:BlazorDX.Components.ChartPoint.Y"/> is read. With one series, points are laid out
+            evenly by index in list order (matching the prior Values-only behavior) and
+            <see cref="P:BlazorDX.Components.ChartPoint.X"/> is ignored. With two or more <see cref="P:BlazorDX.Components.ChartPoint.Series"/> names,
+            X aligns the series: one column per distinct X, ascending.
             </summary>
         </member>
         <member name="P:BlazorDX.Components.DxAreaChart.Threshold">
-            <summary>Approximate number of points to draw.</summary>
+            <summary>Approximate number of points to draw per series; a stacked chart draws the union of
+            the points each series keeps.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxAreaChart.Zoomable">
+            <summary>Opts into wheel-zoom, drag-pan, and keyboard zoom/pan. Off by default, so a chart
+            leaves the mouse wheel to scroll the page unless asked.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxAreaChart.OnZoomChanged">
+            <summary>Raised whenever the visible index range changes from a zoom/pan gesture or a reset.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxAreaChart.TooltipTemplate">
+            <summary>The tooltip's content for a drawn point (see <see cref="P:BlazorDX.Components.DxLineChart.TooltipTemplate"/>); stacked,
+            a layer's point at that X (a series with none there gets a zero point).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxAreaChart.Percent">
+            <summary>Two or more series: stack each X's visible series to 100% (a 100% stacked area chart).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxAreaChart.OnLegendToggled">
+            <summary>Raised when a legend entry hides or restores a series (two or more series only).</summary>
+        </member>
+        <member name="M:BlazorDX.Components.DxAreaChart.ProjectX(System.Double)">
+            <summary>Projects a point index onto the padded plotting area, over the full index domain —
+            unchanged by zoom, exactly as before this feature existed.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.DxAreaChart.ViewBoxX(System.Double)">
+            <summary>Projects a point index onto the *unpadded* full SVG canvas — used only for the
+            viewBox crop, so full zoom-out exactly reduces to the original static viewBox.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxAvatar">
             <summary>
@@ -536,7 +1064,29 @@
             select) — mirroring the DataGrid/Scheduler/Calendar active-cell pattern via
             <see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>. With neither wired, the chart stays exactly the
             pre-existing decorative <c>role="img"</c> with no behavior change.
+            <para>
+            Two or more distinct <see cref="P:BlazorDX.Components.ChartPoint.Series"/> names draw clustered bars: one band per
+            <see cref="P:BlazorDX.Components.ChartPoint.Category"/> (first-seen order), the series side by side inside it in
+            legend order, and a legend that hides or restores a series and raises
+            <see cref="P:BlazorDX.Components.DxBarChart.OnLegendToggled"/>, as <see cref="T:BlazorDX.Components.DxStackedBarChart"/>'s does. One series (or none)
+            renders exactly as before.
+            </para>
+            <para>
+            A negative value grows its bar down (leftward when <see cref="P:BlazorDX.Components.DxBarChart.Horizontal"/>) from a zero line,
+            with room left for its value label; with no negative value there is no zero line and the
+            layout is unchanged.
+            </para>
             </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxBarChart.Min">
+            <summary>
+            The value scale's lower end; unset, the lowest value. The scale always holds zero, so only a
+            negative <c>Min</c> moves it. With <see cref="P:BlazorDX.Components.DxBarChart.Max"/> it lets several charts share one scale
+            (<see cref="T:BlazorDX.Components.DxSmallMultiples`1"/>); a value beyond them runs off the plot.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBarChart.Max">
+            <summary>The value scale's upper end; unset, the highest value. See <see cref="P:BlazorDX.Components.DxBarChart.Min"/>.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxBarChart.Gradient">
             <summary>Fill each bar with a top-to-bottom fade of its own color instead of a flat fill.</summary>
@@ -546,6 +1096,37 @@
         </member>
         <member name="P:BlazorDX.Components.DxBarChart.OnPointHovered">
             <summary>Raised when the pointer enters/leaves a bar (leaving reports index -1).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBarChart.OnLegendToggled">
+            <summary>Raised when a legend entry hides or restores a series (two or more series only).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBarChart.Highlight">
+            <summary>
+            The marks to highlight (Power BI's cross-highlight): every other mark fades, and these are
+            outlined, so the two read apart by more than colour. A mark matches when the set holds its
+            point's string <see cref="P:BlazorDX.Components.ChartPoint.Tag"/>, else its <see cref="P:BlazorDX.Components.ChartPoint.Category"/>, or its
+            <see cref="P:BlazorDX.Components.ChartPoint.Series"/>. Null (the default) changes nothing. Inside a
+            <see cref="T:BlazorDX.Components.DxFilterScope"/>, <see cref="M:BlazorDX.Components.FilterState.Highlight``1(System.Collections.Generic.IReadOnlyCollection{``0},System.Collections.Generic.IReadOnlyDictionary{System.String,System.Func{``0,System.String}},System.String)"/> computes it.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBarChart.Selected">
+            <summary>
+            The selected marks, by the same keys as <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>: outlined, with
+            <c>aria-pressed="true"</c> on an interactive chart's marks (<c>"false"</c> on the rest), and a
+            polite status that names the selection when it changes. Null (the default) renders no
+            selection state; a chart that filters a <see cref="T:BlazorDX.Components.FilterState"/> field passes
+            <see cref="M:BlazorDX.Components.FilterState.Values(System.String)"/> of it.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBarChart.TooltipTemplate">
+            <summary>
+            The tooltip's content for a mark, over its point (whose <see cref="P:BlazorDX.Components.ChartPoint.Tag"/> can carry
+            your own record): any markup or component, a small chart included (Power BI's report-page
+            tooltip). A tooltip opens when the pointer is on a mark or the arrow keys make one active, stays
+            while the pointer is on it, closes on Escape, and never takes focus. Unset, an interactive chart's
+            tooltip shows the mark's label. A template makes the chart interactive (focusable, the arrow keys
+            move between marks) even with no callback wired.
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.DxBarcode">
             <summary>
@@ -582,6 +1163,13 @@
         <member name="P:BlazorDX.Components.DxBoxPlot.Violin">
             <summary>Also draw a density silhouette (binned like <see cref="T:BlazorDX.Components.DxHistogram"/>) behind each box.</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxBoxPlot.TooltipTemplate">
+            <summary>
+            The tooltip's content for a group's box, over its <see cref="T:BlazorDX.Components.BoxPlotGroup"/> (see
+            <see cref="P:BlazorDX.Components.DxHistogram.TooltipTemplate"/>; <see cref="M:BlazorDX.Primitives.Charts.BoxPlotStatistics.Compute(System.Collections.Generic.IReadOnlyList{System.Double})"/> gives its
+            quartiles). Unset, the tooltip shows the box's label (median, quartiles and range).
+            </summary>
+        </member>
         <member name="T:BlazorDX.Components.BreadcrumbItem">
             <summary>One entry in a <see cref="T:BlazorDX.Components.DxBreadcrumbs"/> trail.</summary>
             <param name="Text">Visible label.</param>
@@ -604,9 +1192,19 @@
             <c>&lt;ol&gt;</c>; the final item is marked <c>aria-current="page"</c> and is
             never a link. Styling is token-driven (see dx-structure.css).
             </summary>
+            <remarks>
+            With <see cref="P:BlazorDX.Components.DxBreadcrumbs.OnItemSelected"/> wired, an item without <see cref="P:BlazorDX.Components.BreadcrumbItem.Href"/> (but the
+            last) is a button that raises it: an in-page trail, such as <see cref="T:BlazorDX.Components.DxDrillDown`1"/>'s.
+            </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxBreadcrumbs.Separator">
             <summary>Separator glyph between items.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBreadcrumbs.OnItemSelected">
+            <summary>
+            Raised with the index of a chosen item that has no <see cref="P:BlazorDX.Components.BreadcrumbItem.Href"/>. When the
+            chosen item becomes the last, focus moves to it, so it does not fall to the page with its button.
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.DxBubbleChart">
             <summary>
@@ -616,7 +1214,29 @@
             series' own min/max into <see cref="P:BlazorDX.Components.DxBubbleChart.MinRadius"/>..<see cref="P:BlazorDX.Components.DxBubbleChart.MaxRadius"/>. A point with no
             <see cref="P:BlazorDX.Components.ChartPoint.Y2"/> draws at <see cref="P:BlazorDX.Components.DxBubbleChart.MinRadius"/>. Pure SVG; styling via dx-chart.css.
             </summary>
-            <remarks>Selection is a progressive enhancement — see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks.</remarks>
+            <remarks>
+            Selection is a progressive enhancement — see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks. Rectangular
+            (both-axes) zoom/pan is a separate progressive enhancement — see <see cref="T:BlazorDX.Components.DxScatterChart"/>'s
+            remarks for the full design (this chart follows the identical pattern). Bubble radius is always
+            computed from the full, unfiltered <see cref="P:BlazorDX.Components.DxBubbleChart.Points"/> list and is never affected by zoom —
+            only a bubble's center position, and which bubbles fall inside the cropped view, change.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxBubbleChart.Highlight">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxBubbleChart.Selected">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxBubbleChart.TooltipTemplate">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxBubbleChart.Zoomable">
+            <summary>Opts into wheel-zoom, brush-drag-zoom, shift-drag-pan, and keyboard zoom/pan.
+            Off by default, so a chart leaves the mouse wheel to scroll the page unless asked.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBubbleChart.OnZoomChanged2D">
+            <summary>Raised whenever the visible X or Y range changes from a zoom/pan gesture or a reset.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxBulletChart">
             <summary>
@@ -629,6 +1249,15 @@
             Selection is a progressive enhancement (see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks) — the
             interactive mark is a whole row.
             </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxBulletChart.Highlight">
+            <summary>The rows to highlight, by a row's string <see cref="P:BlazorDX.Components.BulletPoint.Tag"/>, else its <see cref="P:BlazorDX.Components.BulletPoint.Label"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBulletChart.Selected">
+            <summary>The selected rows, by the same keys as <see cref="P:BlazorDX.Components.DxBulletChart.Highlight"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBulletChart.TooltipTemplate">
+            <summary>The tooltip's content for a row, over its <see cref="T:BlazorDX.Components.BulletPoint"/> (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>).</summary>
         </member>
         <member name="T:BlazorDX.Components.DxButton">
             <summary>
@@ -712,6 +1341,15 @@
         <member name="P:BlazorDX.Components.DxCandlestickChart.DownColor">
             <summary>Colour for candles that closed below their open.</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxCandlestickChart.Highlight">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxCandlestickChart.Selected">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxCandlestickChart.TooltipTemplate">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+        </member>
         <member name="T:BlazorDX.Components.DxCard">
             <summary>
             A surface container with optional header and footer regions. A leaf component;
@@ -732,11 +1370,54 @@
         </member>
         <member name="T:BlazorDX.Components.DxCarousel">
             <summary>
-            A slide carousel with previous/next controls, dot indicators, and
-            Left/Right-arrow keyboard navigation. Slides wrap around. Follows the WAI-ARIA
-            carousel pattern (group + roledescription). Two-way bind the active slide via
-            <c>@bind-Index</c>. Styling is token-driven (see dx-structure.css).
+            A slide carousel with previous/next controls, dot indicators, and Left/Right/Home/End
+            keyboard navigation scoped to the previous/next buttons — so a slide holding its own
+            interactive content (a chart, a grid, a tree) keeps its own arrow-key behavior instead of
+            having it stolen by the carousel. Slides wrap around. Follows the WAI-ARIA carousel pattern
+            (group + roledescription). Two-way bind the active slide via <c>@bind-Index</c>. Styling is
+            token-driven (see dx-structure.css).
             </summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxChartExport">
+            <summary>
+            Wraps a chart with Download SVG and Download PNG buttons. The export takes the first
+            <c>svg</c> in the wrapper, so it works for any BlazorDX chart (or any content holding an svg).
+            The SVG carries the computed styles of <c>dx-chart.css</c> inline, so it renders on its own;
+            the PNG is drawn on a canvas at the device pixel ratio. Both download through a blob URL.
+            A polite live region reports the result, since a download gives a screen reader no cue.
+            Given the chart's <see cref="P:BlazorDX.Components.DxChartExport.Points"/>, the buttons become one "More options" menu, as on a
+            Power BI visual: export the data as CSV or Excel, show it as a table, or export the image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChartExport.ChildContent">
+            <summary>The chart to export.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChartExport.FileName">
+            <summary>
+            The downloaded file's name without extension; <c>.svg</c>, <c>.png</c>, <c>.csv</c> or
+            <c>.xlsx</c> is added.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChartExport.Class">
+            <summary>Extra CSS classes appended to the wrapper.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChartExport.Points">
+            <summary>
+            The points the wrapped chart draws. When set, a "More options" menu replaces the two
+            buttons: Download CSV and Download Excel export the points, Show as table lists them in a
+            table under the chart (a row per point, and a column per field any point sets: Series,
+            Category or else X, Value, then Y2 to Y4), and Download SVG and Download PNG export the image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChartExport.ColumnLabels">
+            <summary>
+            Column headings by field for the table and the data export, such as
+            <c>{ [ChartField.Category] = "Day", [ChartField.Y] = "Tickets" }</c>; a field not named keeps
+            its default heading.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChartExport.Caption">
+            <summary>The table's caption; "Chart data" when not set.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxChat">
             <summary>
@@ -782,6 +1463,9 @@
         <member name="P:BlazorDX.Components.DxChip.Dismissible">
             <summary>When true, shows a remove button that raises <see cref="P:BlazorDX.Components.DxChip.OnDismiss"/>.</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxChip.DismissLabel">
+            <summary>Accessible name of the remove button, e.g. "Remove Berlin"; falls back to a localized "Remove".</summary>
+        </member>
         <member name="P:BlazorDX.Components.DxChip.OnDismiss">
             <summary>Raised when the remove button is clicked.</summary>
         </member>
@@ -795,6 +1479,15 @@
             Pure SVG; styling via dx-chart.css.
             </summary>
             <remarks>Node selection is opt-in, natural tab order — see <see cref="T:BlazorDX.Components.DxTreemap"/>'s remarks. Ribbons are hover-only (title tooltip).</remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxChordDiagram.Highlight">
+            <summary>The nodes to highlight, by <see cref="P:BlazorDX.Components.ChordNode.Label"/>; a ribbon fades when it reaches neither end (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChordDiagram.Selected">
+            <summary>The selected nodes, by <see cref="P:BlazorDX.Components.ChordNode.Label"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChordDiagram.TooltipTemplate">
+            <summary>The tooltip's content for a node's arc, over its <see cref="T:BlazorDX.Components.ChordNode"/> (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
         </member>
         <member name="T:BlazorDX.Components.DxColorPicker">
             <summary>
@@ -835,6 +1528,63 @@
             </summary>
             <typeparam name="TValue">The option value type.</typeparam>
         </member>
+        <member name="T:BlazorDX.Components.DxComboBoxResources">
+            <summary>
+            Resource-name anchor for <see cref="T:BlazorDX.Components.DxComboBox`1"/>, which is generic: the default localizer
+            factory derives a resource name from the <i>closed</i> type, so localizing against the
+            component itself would look for a different resource per type argument.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxComboChart">
+            <summary>
+            Bars and lines over one category axis: every <see cref="P:BlazorDX.Components.ChartPoint.Series"/> named in
+            <see cref="P:BlazorDX.Components.DxComboChart.LineSeries"/> draws as a line, every other series as clustered bars. With
+            <see cref="P:BlazorDX.Components.DxComboChart.SecondaryAxis"/>, the lines read against a second value axis on the chart's
+            inline-end side. Points are placed by <see cref="P:BlazorDX.Components.ChartPoint.Category"/> (first-seen order).
+            Each value axis is signed: it spans zero and the data, a bar grows up or down from zero and a
+            line dips below it, and a negative value draws a zero line. With a second axis and a negative
+            value both axes take the same number of steps above zero and below it, so they share the zero
+            line and gridlines; with no negative value each axis keeps its own steps.
+            Styling is token-driven (see dx-chart.css).
+            </summary>
+            <remarks>
+            The value axes and category labels are HTML laid out with logical CSS around a marks-only SVG,
+            so under <c>dir="rtl"</c> the whole chart mirrors: categories run right to left, the primary
+            axis sits on the right and the second axis on the left. The plot is one <c>role="application"</c>
+            with a summary label, a tab stop whose arrow keys walk its marks (<see cref="P:BlazorDX.Components.DxComboChart.TooltipTemplate"/>). The legend hides or restores a series and raises
+            <see cref="P:BlazorDX.Components.DxComboChart.OnLegendToggled"/>, as <see cref="T:BlazorDX.Components.DxStackedBarChart"/>'s does; a series on the second
+            axis says so in its legend entry, and each line has its own dash pattern.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxComboChart.Points">
+            <summary>The points to plot; grouped by <see cref="P:BlazorDX.Components.ChartPoint.Series"/>, placed by <see cref="P:BlazorDX.Components.ChartPoint.Category"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxComboChart.LineSeries">
+            <summary>The series drawn as lines; every other series is drawn as bars.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxComboChart.SecondaryAxis">
+            <summary>Scale the line series against a second value axis on the inline-end side.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxComboChart.Highlight">
+            <summary>
+            The bars and line markers to highlight, by the keys <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/> takes.
+            The combo chart is a single image with no selection, so it takes no <c>Selected</c>.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxComboChart.TooltipTemplate">
+            <summary>
+            The tooltip's content for a bar or line marker, over its point (see
+            <see cref="P:BlazorDX.Components.DxHistogram.TooltipTemplate"/>): the plot is a tab stop whose arrow keys walk the
+            bars, then each line's markers. Unset, the tooltip shows the mark's label.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.DxComboChart.Scale(System.Double,System.Double)">
+            <summary>
+            A 1-2-5 step of about a quarter of the signed range [min(0, <paramref name="lo"/>),
+            max(0, <paramref name="hi"/>)], and the whole steps it takes to cover the range above zero
+            and below it, so 0 is always a tick.
+            </summary>
+        </member>
         <member name="T:BlazorDX.Components.DxCommandPalette">
             <summary>
             Tier 2 styled command palette (⌘K). Inherits all behavior from
@@ -863,12 +1613,19 @@
         <member name="P:BlazorDX.Components.DxDataGrid`1.Class">
             <summary>Optional extra CSS classes appended to the grid container.</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxDataGrid`1.ConditionalFormats">
+            <summary>
+            Conditional formatting by column index: data bars, colour scales, icon sets and thresholds
+            (see <see cref="T:BlazorDX.Components.ConditionalFormat"/>). The range is each column's lowest and highest value
+            over <c>Items</c>; in remote mode set <see cref="P:BlazorDX.Components.ConditionalFormat.Min"/> and <c>Max</c>.
+            </summary>
+        </member>
         <member name="T:BlazorDX.Components.DxDataGridResources">
             <summary>
-            Non-generic marker type <see cref="T:BlazorDX.Components.DxDataGrid`1"/> injects <see cref="T:Microsoft.Extensions.Localization.IStringLocalizer`1"/>
-            against, so its resource lookup has one stable name shared across every <c>TRow</c>
-            instantiation instead of one that varies per closed generic type. See the doc comment on
-            <see cref="T:BlazorDX.Components.DxDataGrid`1"/>'s own <c>L</c> field.
+            Non-generic marker type <see cref="T:BlazorDX.Components.DxDataGrid`1"/> localizes against, so its resource
+            lookup has one stable name shared across every <c>TRow</c> instantiation instead of one that
+            varies per closed generic type. See the comment on <see cref="T:BlazorDX.Components.DxDataGrid`1"/>'s own
+            <c>S</c> field.
             </summary>
         </member>
         <member name="T:BlazorDX.Components.DxDatePicker">
@@ -986,9 +1743,9 @@
         </member>
         <member name="P:BlazorDX.Components.DxDocumentViewer.ShowToolbar">
             <summary>
-            Shows the action toolbar (title, kind badge, and — per kind — zoom, download,
-            print, open-in-new-tab). On by default. The accessible download fallback link
-            below an embedded PDF is shown regardless, so turning the toolbar off never
+            Shows the action toolbar (the title, the kind badge, and whichever of zoom, download,
+            print and open-in-new-tab the kind supports). On by default. The accessible download
+            fallback link below an embedded PDF is shown regardless, so turning the toolbar off never
             strips the only way to obtain the file.
             </summary>
         </member>
@@ -1029,6 +1786,82 @@
         </member>
         <member name="P:BlazorDX.Components.DxDrawer.ChildContent">
             <summary>The main content the panel sits beside.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DrillLevel`1">
+            <summary>One level of a <see cref="T:BlazorDX.Components.DxDrillDown`1"/> hierarchy.</summary>
+            <param name="Name">The level's name ("Quarter"): announced, and the filter field it writes in a <see cref="T:BlazorDX.Components.DxFilterScope"/>.</param>
+            <param name="Key">A row's value at this level ("Q2"): its chart category.</param>
+        </member>
+        <member name="M:BlazorDX.Components.DrillLevel`1.#ctor(System.String,System.Func{`0,System.String})">
+            <summary>One level of a <see cref="T:BlazorDX.Components.DxDrillDown`1"/> hierarchy.</summary>
+            <param name="Name">The level's name ("Quarter"): announced, and the filter field it writes in a <see cref="T:BlazorDX.Components.DxFilterScope"/>.</param>
+            <param name="Key">A row's value at this level ("Q2"): its chart category.</param>
+        </member>
+        <member name="P:BlazorDX.Components.DrillLevel`1.Name">
+            <summary>The level's name ("Quarter"): announced, and the filter field it writes in a <see cref="T:BlazorDX.Components.DxFilterScope"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DrillLevel`1.Key">
+            <summary>A row's value at this level ("Q2"): its chart category.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DrillDownContext">
+            <summary>What a <see cref="T:BlazorDX.Components.DxDrillDown`1"/> hands its child chart.</summary>
+            <param name="Level">The name of the level shown.</param>
+            <param name="Points">One point per value at that level: <see cref="P:BlazorDX.Components.ChartPoint.Category"/> the value, <see cref="P:BlazorDX.Components.ChartPoint.Y"/> the aggregate.</param>
+            <param name="OnPointSelected">Pass to the chart's <c>OnPointSelected</c>: it drills into the selected category.</param>
+        </member>
+        <member name="M:BlazorDX.Components.DrillDownContext.#ctor(System.String,System.Collections.Generic.IReadOnlyList{BlazorDX.Components.ChartPoint},Microsoft.AspNetCore.Components.EventCallback{BlazorDX.Components.ChartPointEventArgs})">
+            <summary>What a <see cref="T:BlazorDX.Components.DxDrillDown`1"/> hands its child chart.</summary>
+            <param name="Level">The name of the level shown.</param>
+            <param name="Points">One point per value at that level: <see cref="P:BlazorDX.Components.ChartPoint.Category"/> the value, <see cref="P:BlazorDX.Components.ChartPoint.Y"/> the aggregate.</param>
+            <param name="OnPointSelected">Pass to the chart's <c>OnPointSelected</c>: it drills into the selected category.</param>
+        </member>
+        <member name="P:BlazorDX.Components.DrillDownContext.Level">
+            <summary>The name of the level shown.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DrillDownContext.Points">
+            <summary>One point per value at that level: <see cref="P:BlazorDX.Components.ChartPoint.Category"/> the value, <see cref="P:BlazorDX.Components.ChartPoint.Y"/> the aggregate.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DrillDownContext.OnPointSelected">
+            <summary>Pass to the chart's <c>OnPointSelected</c>: it drills into the selected category.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxDrillDown`1">
+            <summary>
+            Steps a chart down a hierarchy (Year &gt; Quarter &gt; Month) and back. It aggregates the rows
+            inside the drilled path into one point per value of the current level, the child chart's
+            selection drills into a value, and a <see cref="T:BlazorDX.Components.DxBreadcrumbs"/> trail climbs back. Each level
+            change is announced in a polite live region. Inside a <see cref="T:BlazorDX.Components.DxFilterScope"/> it writes the
+            path there (one field per drilled level, named after it), so the other visuals filter to it;
+            it owns those fields, and clears a level the scope no longer holds (a removed chip) and every
+            level below. Styling: dx-drilldown.css with dx-structure.css's breadcrumbs.
+            </summary>
+            <typeparam name="TRow">The row type.</typeparam>
+        </member>
+        <member name="P:BlazorDX.Components.DxDrillDown`1.Rows">
+            <summary>The rows to aggregate; values appear in first-seen order, so pass them sorted.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxDrillDown`1.Levels">
+            <summary>The hierarchy, top level first. The last level does not drill.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxDrillDown`1.Value">
+            <summary>A row's value.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxDrillDown`1.Aggregate">
+            <summary>Folds a value's rows into its point; the sum by default.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxDrillDown`1.ChildContent">
+            <summary>The chart, given the level's points and the selection handler that drills.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxDrillDown`1.RootLabel">
+            <summary>The first breadcrumb's text; "All" by default.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxDrillDown`1.Path">
+            <summary>The drilled values, top level first; empty at the top.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxDrillDownResources">
+            <summary>
+            Resource-name anchor for <see cref="T:BlazorDX.Components.DxDrillDown`1"/>, which is generic: the default localizer
+            factory derives a resource name from the closed type.
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.DxEan13">
             <summary>
@@ -1262,7 +2095,7 @@
             <summary>Optional leading glyph (a single emoji/character kept decorative via aria-hidden).</summary>
         </member>
         <member name="P:BlazorDX.Components.DxEditorialSidebar.Caveat">
-            <summary>An honest limitation/caveat, set off from the main spec body — for claims that need one.</summary>
+            <summary>A limitation or caveat, set off from the main spec body, for claims that need one.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxEditorialSpread">
             <summary>
@@ -1275,10 +2108,10 @@
             </summary>
         </member>
         <member name="P:BlazorDX.Components.DxEditorialSpread.Kicker">
-            <summary>A short serif-italic label above the title — the "classic" counterpoint to the bold sans title.</summary>
+            <summary>A short serif-italic label above the bold sans title.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxEditorialSpread.SpecLabel">
-            <summary>Overlaps the photo's corner. Use a real fact, not decoration — e.g. a cipher suite or a test name.</summary>
+            <summary>Overlaps the photo's corner. Use a real fact, such as a cipher suite or a test name.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxEditorialSpread.Reverse">
             <summary>Puts the photo on the right instead of the left, for rhythm across a piece with more than one spread.</summary>
@@ -1334,6 +2167,41 @@
         </member>
         <member name="P:BlazorDX.Components.DxErrorBoundary.Class">
             <summary>Extra CSS classes appended to the default fallback.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.CollectionItemContext`1">
+            <summary>Per-item render context handed to <see cref="P:BlazorDX.Components.DxFieldList`1.ItemTemplate"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.CollectionItemContext`1.SetItemAsync">
+            <summary>Replaces this item's value in the list — for a scalar item (a nested item's own fields are mutated in place instead, via reference identity).</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxFieldList`1">
+            <summary>
+            Tier 2 styled editable list: add/remove/reorder rows, each rendered by
+            <see cref="P:BlazorDX.Components.DxFieldList`1.ItemTemplate"/>. Backs an array-kind form field — array-of-scalar
+            (<c>TItem = string</c>) and array-of-nested-object (<c>TItem</c> = the nested
+            model type) rows share this one component, differing only in what
+            <see cref="P:BlazorDX.Components.DxFieldList`1.ItemTemplate"/> renders for each row. Inherits all reorder/add/remove
+            behavior from <see cref="T:BlazorDX.Primitives.Interaction.CollectionEditPrimitive`1"/>; row chrome mirrors
+            <see cref="T:BlazorDX.Components.DxSortableList"/>'s established convention, and the remove button
+            matches <c>DxChip</c>'s dismiss idiom.
+            </summary>
+            <typeparam name="TItem">The item type.</typeparam>
+        </member>
+        <member name="P:BlazorDX.Components.DxFieldList`1.ItemTemplate">
+            <summary>Renders one row's editor for its current item.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFieldList`1.AddLabel">
+            <summary>Text for the "add a row" button.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFieldList`1.Class">
+            <summary>Extra CSS classes appended to the list.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxFieldListResources">
+            <summary>
+            Resource-name anchor for <see cref="T:BlazorDX.Components.DxFieldList`1"/>, which is generic: the default
+            localizer factory derives a resource name from the <i>closed</i> type, so localizing against
+            the component itself would look for a different resource per <c>TItem</c>.
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.DxFileManager">
              <summary>
@@ -1447,18 +2315,107 @@
         <member name="P:BlazorDX.Components.DxFileUpload.Class">
             <summary>Extra CSS classes appended to the root.</summary>
         </member>
-        <member name="T:BlazorDX.Components.DxForm`1">
+        <member name="T:BlazorDX.Components.DxFilterBar">
             <summary>
-            Renders and validates a <c>[DxFormModel]</c>-annotated model through its generated
-            <see cref="T:BlazorDX.Primitives.Forms.IFormModel`1"/> descriptor — no reflection. With no
-            <see cref="P:BlazorDX.Components.DxForm`1.ChildContent"/> it auto-renders every field; supply child content (e.g.
-            <see cref="T:BlazorDX.Components.DxFormSection"/>, <see cref="T:BlazorDX.Components.DxFormGrid"/>, <see cref="T:BlazorDX.Components.DxFormField"/>) to
-            lay them out yourself. Every layer is templatable via
-            <see cref="P:BlazorDX.Components.DxForm`1.FieldTemplate"/>/<see cref="P:BlazorDX.Components.DxForm`1.InputTemplate"/>/<see cref="P:BlazorDX.Components.DxForm`1.LabelTemplate"/>.
-            The same descriptor powers the AI-tool projection (see <c>FormTool</c>), so this UI
-            and an AI tool call share one model and one set of validation rules.
+            The enclosing <see cref="T:BlazorDX.Components.DxFilterScope"/>'s active filters, one dismissible chip per field
+            (styled as <see cref="T:BlazorDX.Components.DxChip"/>), and a Clear all button. A polite live region says what the
+            filters are after each change, since a click on a chart redraws visuals elsewhere on the page.
+            Styling: dx-filterbar.css with dx-display.css's chip and button classes.
             </summary>
-            <typeparam name="TModel">The annotated model type.</typeparam>
+        </member>
+        <member name="T:BlazorDX.Components.FilterBookmark">
+            <summary>A named snapshot of a <see cref="T:BlazorDX.Components.FilterState"/>: its <see cref="M:BlazorDX.Components.FilterState.ToQuery"/> text.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterBookmark.#ctor(System.String,System.String)">
+            <summary>A named snapshot of a <see cref="T:BlazorDX.Components.FilterState"/>: its <see cref="M:BlazorDX.Components.FilterState.ToQuery"/> text.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxFilterBookmarks">
+            <summary>
+            Bookmarks for the enclosing <see cref="T:BlazorDX.Components.DxFilterScope"/>: a name box and Save bookmark keep the
+            current filters under that name (the same name replaces it), each bookmark's button restores
+            them, and its × deletes it. A status line says what happened. A fieldset with the legend
+            "Bookmarks"; native buttons and a text input only. Renders nothing outside a scope. Styling:
+            dx-slicer.css (it is laid out as a slicer panel) with dx-input.css and dx-display.css's buttons.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFilterBookmarks.Bookmarks">
+            <summary>
+            The bookmarks, in the order saved. By default this component's own list, gone with it; pass
+            a list the app keeps (in a scoped service it lasts the session) or one it persists from
+            <see cref="P:BlazorDX.Components.DxFilterBookmarks.BookmarksChanged"/>.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFilterBookmarks.BookmarksChanged">
+            <summary>Raised with <see cref="P:BlazorDX.Components.DxFilterBookmarks.Bookmarks"/> after a save or a delete.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxFilterScope">
+            <summary>
+            Shares one <see cref="T:BlazorDX.Components.FilterState"/> with everything inside it and re-renders its content when
+            the state changes, so every chart and grid fed from <see cref="M:BlazorDX.Components.FilterState.Apply``1(System.Collections.Generic.IEnumerable{``0},System.Collections.Generic.IReadOnlyDictionary{System.String,System.Func{``0,System.String}},System.String)"/> redraws
+            together, whichever visual (or <see cref="T:BlazorDX.Components.DxFilterBar"/> chip) changed it. Renders no markup of
+            its own.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFilterScope.State">
+            <summary>The shared filter state. The host owns it, so its handlers can change it.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFilterScope.ChildContent">
+            <summary>The visuals the state filters.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxFilterUrl">
+            <summary>
+            Keeps the enclosing <see cref="T:BlazorDX.Components.DxFilterScope"/>'s <see cref="T:BlazorDX.Components.FilterState"/> and the URL's
+            <see cref="P:BlazorDX.Components.DxFilterUrl.Name"/> query parameter in step, so a filtered view can be shared, reloaded or kept as
+            a browser bookmark. On load the URL's filters replace the state's (a URL without the parameter
+            keeps the state, so an app-level one carries over, and then shows it); every change replaces the
+            URL, never pushes a history entry; a navigation to the same path (a link, Back or Forward) reads it
+            again, and one without the parameter clears it. The URL is untrusted:
+            <see cref="M:BlazorDX.Components.FilterState.LoadQuery(System.String,System.Collections.Generic.IReadOnlyCollection{System.String})"/> bounds it, and <see cref="P:BlazorDX.Components.DxFilterUrl.Fields"/> drops the fields the page
+            does not have. Renders nothing.
+            </summary>
+            <remarks>
+            A navigation to another path is left alone, since the router is about to replace this page. A
+            page whose route values change under it (<c>/orders/5</c> to <c>/orders/6</c>) is another path
+            too: give the component a <c>@key</c> of the route value so it starts over and reads the new URL.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxFilterUrl.Name">
+            <summary>The query parameter that holds the filters.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFilterUrl.Fields">
+            <summary>The fields this page filters by; others in the URL are ignored. Null keeps every field.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.DxFilterUrl.Link(System.String,BlazorDX.Components.FilterState,System.String,System.String,System.String)">
+            <summary>
+            A link to <paramref name="page"/> carrying <paramref name="filters"/>, for a
+            <see cref="T:BlazorDX.Components.DxFilterUrl"/> there to read back (drill-through). With <paramref name="field"/>
+            and <paramref name="value"/>, the link filters that field to the value drilled through as well;
+            <paramref name="filters"/> itself does not change.
+            </summary>
+            <exception cref="T:System.ArgumentException"><paramref name="page"/> has a fragment (<c>#</c>) or already
+            carries the <paramref name="name"/> parameter.</exception>
+        </member>
+        <member name="T:BlazorDX.Components.DxForm`1">
+             <summary>
+             Renders and validates a <c>[DxFormModel]</c>-annotated model through its generated
+             <see cref="T:BlazorDX.Primitives.Forms.IFormModel`1"/> descriptor — no reflection. With no
+             <see cref="P:BlazorDX.Components.DxForm`1.ChildContent"/> it auto-renders every field; supply child content (e.g.
+             <see cref="T:BlazorDX.Components.DxFormSection"/>, <see cref="T:BlazorDX.Components.DxFormGrid"/>, <see cref="T:BlazorDX.Components.DxFormField"/>) to
+             lay them out yourself. Every layer is templatable via
+             <see cref="P:BlazorDX.Components.DxForm`1.FieldTemplate"/>/<see cref="P:BlazorDX.Components.DxForm`1.InputTemplate"/>/<see cref="P:BlazorDX.Components.DxForm`1.LabelTemplate"/>.
+             The same descriptor powers the AI-tool projection (see <c>FormTool</c>), so this UI
+             and an AI tool call share one model and one set of validation rules.
+            
+             A thin typed wrapper: the actual rendering/validation lives in
+             <see cref="T:BlazorDX.Components.DxFormBody"/> (over <see cref="T:BlazorDX.Primitives.Forms.IFormModelUntyped"/>/<c>object</c>, not
+             generic) — this class exists to give callers a strongly-typed <see cref="P:BlazorDX.Components.DxForm`1.Model"/>/
+             <see cref="P:BlazorDX.Components.DxForm`1.Descriptor"/>/<see cref="P:BlazorDX.Components.DxForm`1.OnValidSubmit"/> surface and to render the
+             actual <c>&lt;form&gt;</c> element. A nested Object/Array field opens
+             <see cref="T:BlazorDX.Components.DxFormBody"/> directly instead, since dynamically opening
+             <c>DxForm&lt;TNested&gt;</c> for a runtime-only-known <c>TNested</c> would need
+             <c>Type.MakeGenericType</c> — incompatible with Native AOT.
+             </summary>
+             <typeparam name="TModel">The annotated model type.</typeparam>
         </member>
         <member name="P:BlazorDX.Components.DxForm`1.Model">
             <summary>The model instance the form edits.</summary>
@@ -1484,6 +2441,27 @@
         <member name="P:BlazorDX.Components.DxForm`1.LabelTemplate">
             <summary>Overrides the label for every field.</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxForm`1.InputAttributes">
+            <summary>
+            Extra attributes for one field's generated input, keyed by attribute name. Return null
+            for fields that need none.
+            </summary>
+            <remarks>
+            The gap this closes, reported by the first real consumer: the generated input took a
+            fixed attribute set, so <c>spellcheck="false"</c> on a field holding a repository name or
+            a URL meant rendering the whole input yourself through <c>InputTemplate</c> — which hands
+            back the presentation of a control whose descriptor, wrapper, errors and binding
+            <c>DxForm</c> is still supplying.
+            <code>
+            InputAttributes="@(f => f.Name == "Repository"
+                ? new Dictionary&lt;string, object&gt; { ["spellcheck"] = "false" }
+                : null)"
+            </code>
+            These are written before the control's own attributes, so they cannot clobber its
+            accessible name, value or change handler. Replacing those is what <c>InputTemplate</c>
+            is for.
+            </remarks>
+        </member>
         <member name="P:BlazorDX.Components.DxForm`1.ValidateOnChange">
             <summary>Re-validate after every field change (default: validate on submit only).</summary>
         </member>
@@ -1501,6 +2479,39 @@
             Re-reads the model into the rendered fields. Call this after the model is changed
             from outside the form — e.g. when an AI tool call fills it via <c>FormTool</c>.
             </summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxFormBody">
+             <summary>
+             The actual field-rendering/validation engine behind <see cref="T:BlazorDX.Components.DxForm`1"/> —
+             over <see cref="T:BlazorDX.Primitives.Forms.IFormModelUntyped"/>/<c>object</c> rather than a generic
+             <c>TModel</c>. Not public API: <c>DxForm&lt;TModel&gt;</c> is a thin typed wrapper
+             around one of these (boxing <c>Model</c>/passing <c>Descriptor</c>, which already
+             implements <see cref="T:BlazorDX.Primitives.Forms.IFormModelUntyped"/>), and it's also what a nested Object/
+             Array field opens directly for its sub-form.
+            
+             This split exists specifically so nested rendering never needs
+             <c>Type.MakeGenericType</c> to open a <c>DxForm&lt;TNested&gt;</c> for a
+             runtime-only-known <c>TNested</c> — that API is incompatible with Native AOT (this
+             repo publishes and smoke-tests an AOT build in CI). <c>DxFormBody</c> is not
+             generic, so opening one for any nested model is an ordinary
+             <c>builder.OpenComponent&lt;DxFormBody&gt;(...)</c> — ordinary, ahead-of-time-
+             compilable component instantiation. It also renders no <c>&lt;form&gt;</c> element
+             of its own, so a nested sub-form can never produce the invalid nested-<c>&lt;form&gt;</c>
+             HTML a generic-wrapper approach risked.
+             </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFormBody.InputAttributes">
+            <summary>Per-field extra attributes for the generated input.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.DxFormBody.Refresh">
+            <summary>
+            Re-reads the model into the rendered fields. Called by <see cref="M:BlazorDX.Components.DxForm`1.Refresh"/>
+            after the model is changed from outside the form — e.g. an AI tool call filling it via
+            <c>FormTool</c> — and propagated into every nested sub-form too.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.DxFormBody.SubmitAsync">
+            <summary>Called by <see cref="T:BlazorDX.Components.DxForm`1"/>'s own <c>onsubmit</c> handler.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxFormField">
             <summary>
@@ -1564,6 +2575,15 @@
         </member>
         <member name="P:BlazorDX.Components.DxFunnelChart.Points">
             <summary>The funnel stages, top to bottom (<see cref="P:BlazorDX.Components.ChartPoint.Category"/> + <see cref="P:BlazorDX.Components.ChartPoint.Y"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFunnelChart.Highlight">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxFunnelChart.Selected">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxFunnelChart.TooltipTemplate">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
         </member>
         <member name="T:BlazorDX.Components.DxGantt">
             <summary>
@@ -1703,8 +2723,26 @@
         <member name="P:BlazorDX.Components.DxGraph.Max">
             <summary>
             Used by <see cref="F:BlazorDX.Components.GraphKind.Radar"/> (axis max; <c>null</c> auto-scales) and the gauges
-            (full-scale max; <c>null</c> defaults to 100) — same parameter, different per-kind default.
+            (full-scale max; <c>null</c> defaults to 100).
             </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxGraph.Highlight">
+            <summary>
+            The marks to highlight, passed to every kind that takes one (all but area, line, sparkline,
+            the gauges and histogram): see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxGraph.Selected">
+            <summary>The selected marks, passed as <see cref="P:BlazorDX.Components.DxGraph.Highlight"/> is: see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxGraph.Zoomable">
+            <summary>Used by <see cref="F:BlazorDX.Components.GraphKind.Line"/> and <see cref="F:BlazorDX.Components.GraphKind.Area"/>: opts into wheel/drag/keyboard zoom-pan.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxGraph.OnZoomChanged">
+            <summary>Used by <see cref="F:BlazorDX.Components.GraphKind.Line"/> and <see cref="F:BlazorDX.Components.GraphKind.Area"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxGraph.OnZoomChanged2D">
+            <summary>Used by <see cref="F:BlazorDX.Components.GraphKind.Scatter"/> and <see cref="F:BlazorDX.Components.GraphKind.Bubble"/>, which zoom a rectangle on both axes (see <see cref="P:BlazorDX.Components.DxGraph.Zoomable"/>).</summary>
         </member>
         <member name="T:BlazorDX.Components.DxHeatmap">
             <summary>
@@ -1721,12 +2759,29 @@
         <member name="P:BlazorDX.Components.DxHeatmap.ShowValues">
             <summary>Show each cell's value as text (in addition to the tooltip).</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxHeatmap.Highlight">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxHeatmap.Selected">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxHeatmap.TooltipTemplate">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+        </member>
         <member name="T:BlazorDX.Components.DxHistogram">
             <summary>
             A histogram: bins a raw value series into equal-width buckets and draws the
             per-bin counts as bars. The binning runs on the compute backend (Rust in the
             browser, managed C# on the server), so large datasets bin off the UI thread.
             Styling is token-driven (see dx-chart.css).
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxHistogram.TooltipTemplate">
+            <summary>
+            The tooltip's content for a bin, over a <see cref="T:BlazorDX.Components.ChartPoint"/> whose <see cref="P:BlazorDX.Components.ChartPoint.X"/>
+            is the bin's start, <see cref="P:BlazorDX.Components.ChartPoint.Y"/> its count and <see cref="P:BlazorDX.Components.ChartPoint.Category"/> its
+            range (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>). The histogram is a tab stop whose
+            arrow keys move between bins; unset, the tooltip shows the bin's range and count.
             </summary>
         </member>
         <member name="T:BlazorDX.Components.Hotkey">
@@ -1797,8 +2852,8 @@
         </member>
         <member name="T:BlazorDX.Components.DxKanban">
             <summary>
-            A Kanban board: columns of cards that move by drag-and-drop (HTML5 native drag — no
-            JS) across and within columns, or by keyboard (Alt+Up/Down to reorder within a
+            A Kanban board: columns of cards that move by drag-and-drop (native HTML5 drag events,
+            no custom JavaScript) across and within columns, or by keyboard (Alt+Up/Down to reorder within a
             column, Ctrl+Left/Right to move to an adjacent column), with focus following the
             moved card. Raises <see cref="P:BlazorDX.Components.DxKanban.OnChange"/> after any move. Styling via dx-display.css.
             </summary>
@@ -1841,7 +2896,7 @@
             <summary>The shortcuts to list (typically the same list given to <see cref="T:BlazorDX.Components.DxHotkeys"/>).</summary>
         </member>
         <member name="P:BlazorDX.Components.DxKeyboardShortcuts.Open">
-            <summary>Whether the overlay is shown. Controlled — pair with <see cref="P:BlazorDX.Components.DxKeyboardShortcuts.OpenChanged"/>.</summary>
+            <summary>Whether the overlay is shown. It is controlled, so pair it with <see cref="P:BlazorDX.Components.DxKeyboardShortcuts.OpenChanged"/>.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxKeyboardShortcuts.OpenChanged">
             <summary>Raised when the overlay requests to open or close (backdrop, button, Escape).</summary>
@@ -1854,6 +2909,55 @@
         </member>
         <member name="P:BlazorDX.Components.DxKeyboardShortcuts.Class">
             <summary>Extra CSS classes appended to the panel.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxKpiCard">
+            <summary>
+            A dashboard KPI tile built on <see cref="T:BlazorDX.Components.DxCard"/>: a label, a value formatted for the current
+            culture, the change against a previous value (direction by icon and text; good or bad by a
+            visible "favorable"/"unfavorable" word, with colour as an extra cue, decided by
+            <see cref="P:BlazorDX.Components.DxKpiCard.HigherIsBetter"/>), an optional target with a
+            <see cref="T:BlazorDX.Components.DxProgress"/> bar and an optional <see cref="T:BlazorDX.Components.DxSparkline"/>. Set
+            <see cref="P:BlazorDX.Components.DxKpiCard.OnClick"/> for drill-down: the label becomes a real button whose hit area covers the
+            card. Styling via dx-kpi.css.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxKpiCard.Label">
+            <summary>What the number measures, e.g. "Revenue". It is also the drill button's name.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxKpiCard.Value">
+            <summary>The current value.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxKpiCard.Format">
+            <summary>
+            A .NET numeric format string ("C0", "N1", "P1", ...) applied with the current culture to the
+            value, the target and an absolute change.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxKpiCard.Previous">
+            <summary>The value to compare against. When set, the card shows the change.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxKpiCard.ComparisonLabel">
+            <summary>Text that follows the change, e.g. "vs last month".</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxKpiCard.HigherIsBetter">
+            <summary>
+            Whether an increase is good (the default) or bad (cost, churn, response time). It decides
+            the change's colour and its "favorable"/"unfavorable" word.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxKpiCard.Target">
+            <summary>
+            A positive target. When set, the card shows the value as a percentage of it with a progress bar.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxKpiCard.Trend">
+            <summary>Optional trend points, drawn as a sparkline.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxKpiCard.OnClick">
+            <summary>Drill-down handler. When it is set, the label renders as a button.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxKpiCard.Class">
+            <summary>Extra CSS classes appended to the card.</summary>
         </member>
         <member name="T:BlazorDX.Components.GaugeZone">
             <summary>A colored zone for <see cref="T:BlazorDX.Components.DxLinearGauge"/>: applies up to <paramref name="UpTo"/>.</summary>
@@ -1881,6 +2985,9 @@
         <member name="P:BlazorDX.Components.DxLinearGauge.Zones">
             <summary>Optional zones (ascending by <see cref="P:BlazorDX.Components.GaugeZone.UpTo"/>) that color the fill.</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxLinearGauge.AriaLabel">
+            <summary>The meter's accessible name; a localized "Linear gauge" when unset, so it is never unnamed.</summary>
+        </member>
         <member name="T:BlazorDX.Components.DxLineChart">
             <summary>
             A line chart that renders a large (x, y) series as a single SVG polyline,
@@ -1888,12 +2995,68 @@
             visual shape while drawing only a few hundred points. Styling is CSS-variable
             driven (see dx-layout.css).
             </summary>
+            <remarks>
+            Zoom/pan is a progressive enhancement, opt in via <see cref="P:BlazorDX.Components.DxLineChart.Zoomable"/> — wheel to zoom
+            (center-anchored), drag to pan, keyboard alternative (Shift+arrows pan, +/-/Ctrl+ArrowUp/Down zoom,
+            Shift+Home/0 reset; the plain arrows move between points, see <see cref="P:BlazorDX.Components.DxLineChart.TooltipTemplate"/>). See <c>docs/adr/0017-chart-zoom-pan-strategy.md</c> for the design: it re-crops
+            the SVG <c>viewBox</c> rather than reprojecting points (this chart already sets
+            <c>preserveAspectRatio="none"</c> and <c>vector-effect="non-scaling-stroke"</c>, which is
+            exactly what a viewBox crop needs), never re-downsamples past the initial LTTB pass, and only
+            zooms the X axis — Y always covers the full dataset's range. With <see cref="P:BlazorDX.Components.DxLineChart.Zoomable"/> false
+            (the default), rendering is byte-for-byte identical to before this feature existed.
+            <para>
+            Two or more distinct <see cref="P:BlazorDX.Components.ChartPoint.Series"/> names draw one polyline per series, each
+            LTTB-downsampled on its own to <see cref="P:BlazorDX.Components.DxLineChart.Threshold"/>, over a shared X domain and a Y range
+            fitted to the visible series. Each line has its own colour and dash pattern, and a legend
+            hides or restores a series and raises <see cref="P:BlazorDX.Components.DxLineChart.OnLegendToggled"/>, as
+            <see cref="T:BlazorDX.Components.DxStackedBarChart"/>'s does. One series (or none) renders exactly as before.
+            </para>
+            </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxLineChart.Points">
             <summary>The series to plot, reading <see cref="P:BlazorDX.Components.ChartPoint.X"/> + <see cref="P:BlazorDX.Components.ChartPoint.Y"/>.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxLineChart.Threshold">
             <summary>Approximate number of points to draw.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxLineChart.Min">
+            <summary>
+            The bottom of the Y scale; unset, the lowest Y drawn. With <see cref="P:BlazorDX.Components.DxLineChart.Max"/> it lets several
+            charts share one scale (<see cref="T:BlazorDX.Components.DxSmallMultiples`1"/>); a Y beyond them runs off the plot.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxLineChart.Max">
+            <summary>The top of the Y scale; unset, the highest Y drawn. See <see cref="P:BlazorDX.Components.DxLineChart.Min"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxLineChart.Zoomable">
+            <summary>Opts into wheel-zoom, drag-pan, and keyboard zoom/pan. Off by default, so a chart
+            leaves the mouse wheel to scroll the page unless asked.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxLineChart.OnZoomChanged">
+            <summary>Raised whenever the visible X range changes from a zoom/pan gesture or a reset.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxLineChart.OnLegendToggled">
+            <summary>Raised when a legend entry hides or restores a series (two or more series only).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxLineChart.TooltipTemplate">
+            <summary>
+            The tooltip's content for a drawn point, over its <see cref="T:BlazorDX.Components.ChartPoint"/> (see
+            <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>): each point the downsample keeps gets a round target,
+            and the pointer on it or the arrow keys (Home, End) on the chart open its tooltip. With
+            <see cref="P:BlazorDX.Components.DxLineChart.Zoomable"/>, Shift+arrows pan and Shift+Home resets. Unset, the tooltip shows the
+            point's label (its series, category or X, and Y).
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.DxLineChart.ProjectX(System.Double)">
+            <summary>Projects a data-space X onto the padded plotting area, [Padding, Width - Padding]
+            over the FULL data domain — unchanged by zoom, exactly as before this feature existed.
+            Point coordinates are always computed against the full domain; only the viewBox crops.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.DxLineChart.ViewBoxX(System.Double)">
+            <summary>Projects a data-space X onto the *unpadded* full SVG canvas, [0, Width] over the
+            full data domain — used only for the viewBox crop, so that at full zoom-out the viewBox
+            exactly reduces to "0 0 Width Height" (unpadded), matching this chart's original static
+            viewBox byte-for-byte.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxListbox`1">
             <summary>
@@ -1903,6 +3066,118 @@
             CSS-variable driven (see dx-overlay.css).
             </summary>
             <typeparam name="TValue">The option value type.</typeparam>
+        </member>
+        <member name="P:BlazorDX.Components.DxListbox`1.AriaLabel">
+            <summary>
+            Accessible name for the listbox. A listbox with no name is announced as an unlabelled
+            widget, so this falls back to a generic localized label rather than nothing.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxListboxResources">
+            <summary>
+            Resource-name anchor for <see cref="T:BlazorDX.Components.DxListbox`1"/>, which is generic: the default
+            localizer factory derives a resource name from the <i>closed</i> type, so localizing against
+            the component itself would look for a different resource per <c>TValue</c>.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Components.MapPoint">
+            <summary>One marker of a <see cref="T:BlazorDX.Components.DxMap"/>'s point layer, placed by latitude and longitude.</summary>
+            <param name="Name">What the marker is called; also its id in <see cref="T:BlazorDX.Components.MapSelectionEventArgs"/>.</param>
+            <param name="Latitude">Degrees north (negative is south).</param>
+            <param name="Longitude">Degrees east (negative is west).</param>
+            <param name="Value">Its value; the bubble's area is proportional to it.</param>
+        </member>
+        <member name="M:BlazorDX.Components.MapPoint.#ctor(System.String,System.Double,System.Double,System.Double)">
+            <summary>One marker of a <see cref="T:BlazorDX.Components.DxMap"/>'s point layer, placed by latitude and longitude.</summary>
+            <param name="Name">What the marker is called; also its id in <see cref="T:BlazorDX.Components.MapSelectionEventArgs"/>.</param>
+            <param name="Latitude">Degrees north (negative is south).</param>
+            <param name="Longitude">Degrees east (negative is west).</param>
+            <param name="Value">Its value; the bubble's area is proportional to it.</param>
+        </member>
+        <member name="P:BlazorDX.Components.MapPoint.Name">
+            <summary>What the marker is called; also its id in <see cref="T:BlazorDX.Components.MapSelectionEventArgs"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapPoint.Latitude">
+            <summary>Degrees north (negative is south).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapPoint.Longitude">
+            <summary>Degrees east (negative is west).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapPoint.Value">
+            <summary>Its value; the bubble's area is proportional to it.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxMap">
+            <summary>
+            A geographic map drawn as SVG: GeoJSON regions shaded by value (a choropleth, with a legend)
+            under a layer of bubbles placed by latitude and longitude. Projection and layout are C#
+            (<see cref="T:BlazorDX.Primitives.Geo.GeoProjection"/>), like the charts; no tiles, no JavaScript map library.
+            </summary>
+            <remarks>
+            <para>
+            Regions come from <see cref="P:BlazorDX.Components.DxMap.GeoJson"/> (a FeatureCollection's text, parsed once per new
+            string) or <see cref="P:BlazorDX.Components.DxMap.Features"/> (already parsed, e.g. by <see cref="M:BlazorDX.Primitives.Geo.GeoJsonReader.Read(System.String)"/>).
+            BlazorDX ships no boundary data: docs/learn/maps.md shows how the /maps demo loads Natural Earth's.
+            </para>
+            <para>
+            One tab stop: arrow keys / Home / End move through the regions, then the points, in list order,
+            and a letter moves to the next one whose name starts with it (pressed again, it cycles); Enter,
+            Space or a click raises <see cref="P:BlazorDX.Components.DxMap.OnSelected"/>. The focused shape's name and value are shown and
+            announced politely; a data table under the map lists every value. The SVG is not mirrored under
+            <c>dir="rtl"</c>: east stays to the right. Styles: dx-map.css.
+            </para>
+            <para>
+            <see cref="P:BlazorDX.Components.DxMap.Zoomable"/> adds zoom and pan, through the charts' <see cref="T:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive"/>:
+            the wheel, the buttons under the map and + / - zoom, a drag or Shift+arrows pan, 0 or Reset
+            shows the whole map, and "Zoom to" fits the focused region or point. The level is shown and
+            announced; bubbles keep their size on screen.
+            </para>
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.GeoJson">
+            <summary>A GeoJSON FeatureCollection (Polygon, MultiPolygon and Point features). Ignored when <see cref="P:BlazorDX.Components.DxMap.Features"/> is set.</summary>
+            <exception cref="T:System.Text.Json.JsonException">Thrown on render when the text is not a FeatureCollection; parse untrusted text yourself with <see cref="M:BlazorDX.Primitives.Geo.GeoJsonReader.Read(System.String)"/>.</exception>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.Features">
+            <summary>
+            Already-parsed features; takes precedence over <see cref="P:BlazorDX.Components.DxMap.GeoJson"/>. The map projects them
+            again only when a feature, a point's place, the projection or the size changes, so give a changed
+            shape a new <see cref="T:BlazorDX.Primitives.Geo.GeoFeature"/> rather than editing its rings in place. Projecting again
+            shows the whole map: a zoomed view's coordinates would show another place.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.Values">
+            <summary>Values keyed by <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Id"/>: they shade regions and size GeoJSON points. A region without one shows "No data".</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.Points">
+            <summary>The bubble layer, drawn over the regions.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.Projection">
+            <summary>The projection; <see cref="F:BlazorDX.Primitives.Geo.GeoProjectionKind.AlbersUsa"/> moves Alaska and Hawaii into framed insets.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.Label">
+            <summary>The map's accessible name, e.g. "Sales by territory".</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.Zoomable">
+            <summary>
+            Opts into zoom and pan: wheel, buttons, keys and drag. Off by default, as the charts'
+            <c>Zoomable</c>, so a map never takes the page's wheel scroll unless asked.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.OnSelected">
+            <summary>Raised on a click, or Enter/Space on the focused region or point.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.Highlight">
+            <summary>
+            The regions and points to highlight, by <see cref="P:BlazorDX.Components.MapSelectionEventArgs.Id"/>: the rest fade and
+            these are outlined (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>); a polite status names them.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.Selected">
+            <summary>
+            The selected regions and points, by the same ids: outlined, and named by a polite status
+            (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>; a region is an image inside the map's one tab stop, so
+            the status says it, not <c>aria-pressed</c>).
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.DxMarkdown">
             <summary>
@@ -1965,6 +3240,32 @@
             WAI-ARIA menu semantics. Styling is CSS-variable driven (see dx-overlay.css).
             </summary>
         </member>
+        <member name="T:BlazorDX.Components.DxMultiSelect`1">
+            <summary>
+            Tier 2 styled multi-select dropdown. Inherits all behavior from
+            <see cref="T:BlazorDX.Primitives.Overlays.MultiSelectPrimitive`1"/> and renders the chosen values as dismissible chips
+            (the rest collapse into "+N"), a filter input with the WAI-ARIA combobox role, a Clear button, a
+            polite status region, and an anchored multiselectable listbox headed by "Select all". The panel
+            reuses DxSelect's option styles (dx-overlay.css); the field is styled by dx-multiselect.css.
+            </summary>
+            <typeparam name="TValue">The option value type.</typeparam>
+        </member>
+        <member name="P:BlazorDX.Components.DxMultiSelect`1.AriaLabel">
+            <summary>Accessible name of the combobox and its listbox; falls back to a localized "Options".</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMultiSelect`1.Placeholder">
+            <summary>Shown in the input while nothing is chosen; falls back to a localized "Select...".</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMultiSelect`1.MaxVisibleChips">
+            <summary>How many chips show before the rest collapse into "+N".</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxMultiSelectResources">
+            <summary>
+            Resource-name anchor for <see cref="T:BlazorDX.Components.DxMultiSelect`1"/>, which is generic: the default localizer
+            factory derives a resource name from the <i>closed</i> type, so localizing against the component itself
+            would look for a different resource per type argument.
+            </summary>
+        </member>
         <member name="T:BlazorDX.Components.DxNetworkGraph">
             <summary>
             A network/force-directed graph: nodes settle into a stable layout (<see cref="T:BlazorDX.Primitives.Charts.ForceDirectedLayout"/>)
@@ -1972,6 +3273,15 @@
             Rust/wasm kernel (see the layout's own remarks for why); styling via dx-chart.css.
             </summary>
             <remarks>Selection is opt-in, natural tab order — see <see cref="T:BlazorDX.Components.DxTreemap"/>'s remarks.</remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxNetworkGraph.Highlight">
+            <summary>The nodes to highlight, by <see cref="P:BlazorDX.Components.GraphNode.Id"/>; an edge fades when it reaches neither end (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxNetworkGraph.Selected">
+            <summary>The selected nodes, by <see cref="P:BlazorDX.Components.GraphNode.Id"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxNetworkGraph.TooltipTemplate">
+            <summary>The tooltip's content for a node, over its <see cref="T:BlazorDX.Components.GraphNode"/> (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
         </member>
         <member name="T:BlazorDX.Components.DxNumeric`1">
             <summary>
@@ -2016,6 +3326,15 @@
         <member name="P:BlazorDX.Components.DxParallelCoordinates.Axes">
             <summary>Dimension names, left to right; each <see cref="P:BlazorDX.Components.ParallelCoordinateRow.Values"/> must have one value per axis.</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxParallelCoordinates.Highlight">
+            <summary>The rows to highlight, by <see cref="P:BlazorDX.Components.ParallelCoordinateRow.Label"/>: the rest fade, these draw thicker (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxParallelCoordinates.Selected">
+            <summary>The selected rows, by <see cref="P:BlazorDX.Components.ParallelCoordinateRow.Label"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxParallelCoordinates.TooltipTemplate">
+            <summary>The tooltip's content for a row's line, over its <see cref="T:BlazorDX.Components.ParallelCoordinateRow"/> (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
+        </member>
         <member name="T:BlazorDX.Components.DxPassword">
             <summary>
             A labelled password field with a show/hide toggle. Built on a native
@@ -2042,14 +3361,43 @@
         <member name="P:BlazorDX.Components.DxPieChart.OnLegendToggled">
             <summary>Raised when a legend entry's visibility is toggled (the chart already hides the slice itself).</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxPieChart.Highlight">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxPieChart.Selected">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxPieChart.TooltipTemplate">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+        </member>
         <member name="T:BlazorDX.Components.DxPivotGrid`1">
             <summary>
             Tier 2 styled pivot table built on <see cref="T:BlazorDX.Primitives.Grid.PivotGridPrimitive`1"/>. It
             renders a cross-tab: pivot-row keys down the side, pivot-column keys across the
-            top, aggregated value cells in the body, and row/column/grand totals. Styling
-            is class- and CSS-variable-based (see dx-datagrid.css).
+            top, aggregated value cells in the body, and row/column/grand totals. With two or
+            more <c>RowFields</c> the table is a WAI-ARIA treegrid, as <see cref="T:BlazorDX.Components.DxTreeGrid`1"/>:
+            a single tab stop whose active row moves by arrow keys, Right/Left expanding and
+            collapsing, plus Expand all and Collapse all buttons announced in a polite status.
+            With two or more <c>ColumnFields</c> the column headers nest over several header rows: a
+            parent column's header spans its children and holds a native disclosure button (in Tab
+            order) that collapses it to its subtotal column, and a "{0} Total" column follows its children.
+            Styling is class- and CSS-variable-based (see dx-datagrid.css).
             </summary>
             <typeparam name="TRow">The row type, bound via a generated accessor.</typeparam>
+        </member>
+        <member name="P:BlazorDX.Components.DxPivotGrid`1.ConditionalFormat">
+            <summary>
+            Conditional formatting for the measure (see <see cref="P:BlazorDX.Components.DxPivotGrid`1.ConditionalFormat"/>). It applies to the
+            innermost levels' body cells only, and its range is theirs: subtotal rows and columns, the Total
+            column, the totals row and the grand total stay plain, since a Sum subtotal would top every scale.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxPivotGridResources">
+            <summary>
+            Resource-name anchor for <see cref="T:BlazorDX.Components.DxPivotGrid`1"/>, which is generic: the default localizer
+            factory derives a resource name from the <i>closed</i> type, so localizing against the
+            component itself would look for a different resource per type argument.
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.DxPopover">
             <summary>
@@ -2061,10 +3409,29 @@
         <member name="P:BlazorDX.Components.DxPopover.Class">
             <summary>Optional extra CSS classes appended to the panel.</summary>
         </member>
+        <member name="T:BlazorDX.Components.DxPrintRegion">
+            <summary>
+            A dashboard region with a Print button that prints only this region. While it prints,
+            <c>dx-export.css</c> hides the rest of the page, so the browser's print dialog ("Save as PDF")
+            produces a PDF of the region alone; no PDF library is involved. The button itself never prints.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxPrintRegion.ChildContent">
+            <summary>The region's content.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxPrintRegion.Class">
+            <summary>Extra CSS classes appended to the region.</summary>
+        </member>
         <member name="T:BlazorDX.Components.DxProgress">
             <summary>
             A progress bar. Determinate when <see cref="P:BlazorDX.Components.DxProgress.Value"/> is set (0–100); indeterminate
             (animated) when null. WAI-ARIA progressbar. Styling via dx-layout.css.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxProgress.AriaLabel">
+            <summary>
+            Accessible name for the progress bar. Defaults to a generic localized label, because a
+            progressbar with no name tells a screen-reader user a percentage and not what it measures.
             </summary>
         </member>
         <member name="T:BlazorDX.Components.DxQrCode">
@@ -2103,7 +3470,7 @@
             A radar (spider) chart: one polygon per series over a shared set of <see cref="P:BlazorDX.Components.DxRadarChart.Axes"/>.
             Reuses the shared <see cref="T:BlazorDX.Components.ChartPoint"/> model: each point's <see cref="P:BlazorDX.Components.ChartPoint.Category"/>
             matches one of <see cref="P:BlazorDX.Components.DxRadarChart.Axes"/> and its <see cref="P:BlazorDX.Components.ChartPoint.Series"/> groups it into a
-            named series. Pure SVG, no JS or DI; styling via dx-chart.css.
+            named series. Drawn as SVG; styling via dx-chart.css.
             </summary>
             <remarks>
             Selection is a progressive enhancement (see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks). A small vertex
@@ -2124,6 +3491,19 @@
         </member>
         <member name="P:BlazorDX.Components.DxRadarChart.Rings">
             <summary>Number of concentric grid rings.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxRadarChart.Highlight">
+            <summary>
+            The series to highlight, by name: every other series' outline and vertices fade, and these
+            are drawn thicker. A vertex also matches by its axis, which fades no series: the vertices off it
+            fade and its label is underlined (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxRadarChart.Selected">
+            <summary>The selected vertices, by axis or series name (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxRadarChart.TooltipTemplate">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
         </member>
         <member name="T:BlazorDX.Components.DxRadialGauge">
             <summary>
@@ -2263,6 +3643,25 @@
             model-driven host owns the edit (ADR-0015).
             </summary>
         </member>
+        <member name="P:BlazorDX.Components.DxRichTextEditor.FormatState">
+            <summary>
+            Optional source for which toggle commands (<c>bold</c>, <c>italic</c>, <c>underline</c>,
+            <c>strikeThrough</c>) are on at the current selection, which the toolbar renders as
+            <c>aria-pressed</c>. Asked after each selection change and each command. A model-driven
+            host (<see cref="P:BlazorDX.Components.DxRichTextEditor.OnCommand"/>) answers from its own model, so the state matches what its
+            toggle does; without one, the browser's <c>queryCommandState</c> answers.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.DxRichTextEditor.Tool(System.String)">
+            <summary>The key-cap glyph and the accessible label for a toolbar command.</summary>
+            <remarks>
+            The letter glyphs are localized along with their labels: "B" for Bold is an English
+            mnemonic, and a German toolbar wants "F" for <i>Fett</i>. The purely symbolic ones
+            (• ⇤ ↔ ⇥ ≡ ⌫ and the x²/x₂ pair) carry no language and stay literal, the same rule
+            DX1003 applies when it ignores letter-free literals. x², x₂ and 1. still read as text, so
+            their label ends with the glyph: WCAG 2.5.3 wants visible text inside the accessible name.
+            </remarks>
+        </member>
         <member name="M:BlazorDX.Components.DxRichTextEditor.PromptLinkAsync">
             <summary>Prompts for a URL (http/https/mailto only) and returns it, or empty on cancel —
             the model-driven host then sets the link itself.</summary>
@@ -2313,13 +3712,64 @@
             tooltip — a ribbon has no single natural keyboard target the way a node rect does.
             </remarks>
         </member>
+        <member name="P:BlazorDX.Components.DxSankeyChart.Highlight">
+            <summary>The nodes to highlight, by <see cref="P:BlazorDX.Components.SankeyNode.Id"/>; a flow fades when it reaches neither end (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSankeyChart.Selected">
+            <summary>The selected nodes, by <see cref="P:BlazorDX.Components.SankeyNode.Id"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSankeyChart.TooltipTemplate">
+            <summary>The tooltip's content for a node, over its <see cref="T:BlazorDX.Components.SankeyNode"/> (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
+        </member>
         <member name="T:BlazorDX.Components.DxScatterChart">
             <summary>
             A scatter plot: each (x, y) point is drawn as a dot, scaled to the data's
             bounds. Reuses the shared <see cref="T:BlazorDX.Components.ChartPoint"/> model (<see cref="P:BlazorDX.Components.ChartPoint.X"/> +
             <see cref="P:BlazorDX.Components.ChartPoint.Y"/>). Pure SVG. Styling is token-driven (see dx-chart.css).
             </summary>
-            <remarks>Selection is a progressive enhancement — see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks.</remarks>
+            <remarks>
+            Selection is a progressive enhancement — see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks.
+            Rectangular (both-axes) zoom/pan is a separate progressive enhancement, opt in via
+            <see cref="P:BlazorDX.Components.DxScatterChart.Zoomable"/> — wheel to zoom (uniform on both axes, center-anchored),
+            drag to brush-zoom into a region, Shift+drag to pan, keyboard alternative. See
+            <c>docs/adr/0020-scatter-bubble-2d-zoom-strategy.md</c> for the design: unlike
+            <see cref="T:BlazorDX.Components.DxLineChart"/>/<see cref="T:BlazorDX.Components.DxAreaChart"/> (X-only, since Y always covers
+            the full dataset for those), a scatter plot's X and Y are both genuinely
+            continuous, so this crops the SVG <c>viewBox</c> on both axes via
+            <see cref="T:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive"/>. When <see cref="P:BlazorDX.Components.DxScatterChart.Zoomable"/> and point
+            selection are both wired, plain arrow keys/Home/End keep navigating points as
+            before — zoom/pan then requires a modifier (Shift+Arrow pans, Ctrl+Arrow/+/-/Home
+            zooms/resets).
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxScatterChart.Highlight">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxScatterChart.Selected">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxScatterChart.TooltipTemplate">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxScatterChart.Zoomable">
+            <summary>Opts into wheel-zoom, brush-drag-zoom, shift-drag-pan, and keyboard zoom/pan.
+            Off by default, so a chart leaves the mouse wheel to scroll the page unless asked.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxScatterChart.OnZoomChanged2D">
+            <summary>Raised whenever the visible X or Y range changes from a zoom/pan gesture or a reset.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.DxScatterChart.ProjectX(System.Double)">
+            <summary>Projects onto the padded plotting area over the FULL data domain — unchanged
+            by zoom. Point coordinates are always computed against the full domain; only the
+            viewBox crops.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.DxScatterChart.ViewBoxX(System.Double)">
+            <summary>Projects onto the unpadded full SVG canvas, [0, Width] over the full domain —
+            used only for the viewBox crop, so full zoom-out reduces exactly to "0 0 Width Height".</summary>
+        </member>
+        <member name="M:BlazorDX.Components.DxScatterChart.ViewBoxY(System.Double)">
+            <summary>Same, for Y — inverted to match <see cref="M:BlazorDX.Components.DxScatterChart.ProjectY(System.Double)"/>'s top-down flip (SVG y
+            grows downward; a larger data Y must land at a SMALLER viewBox y).</summary>
         </member>
         <member name="T:BlazorDX.Components.DxScheduler">
             <summary>
@@ -2364,8 +3814,28 @@
             <summary>Edge the sheet slides from: left, right, top, or bottom.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxSkeleton">
-            <summary>A shimmering placeholder block shown while content loads. Decorative
-            (aria-hidden). Styling via dx-layout.css.</summary>
+            <summary>
+            A shimmering placeholder block shown while content loads. Styling via dx-layout.css.
+            </summary>
+            <remarks>
+            The shimmer itself is always <c>aria-hidden</c> — it is decorative, and hiding it is correct.
+            What it does not do by default is tell anyone the region is loading at all: several
+            <see cref="T:BlazorDX.Components.DxSkeleton"/>s typically stand in for one paragraph or card, and if each announced
+            itself, a screen reader user would hear "Loading" repeated once per line. See
+            <see cref="P:BlazorDX.Components.DxSkeleton.Announce"/> for the one-per-region opt-in.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxSkeleton.Announce">
+            <summary>
+            When true, this instance also renders a visually-hidden <c>role="status"</c> text node
+            announcing that the region is loading, with the same <c>DxStrings</c>/localized-default pattern
+            <see cref="T:BlazorDX.Components.DxSpinner"/> uses. Off by default: a group of skeletons standing in for one
+            paragraph should set this on exactly one of them, not all of them, or a screen reader hears
+            "Loading" once per line instead of once per region.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSkeleton.Label">
+            <summary>Overrides the announced text. Defaults to the localized word for "Loading".</summary>
         </member>
         <member name="T:BlazorDX.Components.DxSkipLink">
              <summary>
@@ -2387,6 +3857,44 @@
         </member>
         <member name="P:BlazorDX.Components.DxSkipLink.Class">
             <summary>Extra CSS classes appended to the link.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.SlicerMode">
+            <summary>How a <see cref="T:BlazorDX.Components.DxSlicer"/> picks its field's values.</summary>
+        </member>
+        <member name="F:BlazorDX.Components.SlicerMode.List">
+            <summary>A native checkbox per value, with a search box, Select all and Clear.</summary>
+        </member>
+        <member name="F:BlazorDX.Components.SlicerMode.Dropdown">
+            <summary>A <see cref="T:BlazorDX.Components.DxMultiSelect`1"/> dropdown (its own Select all and Clear).</summary>
+        </member>
+        <member name="F:BlazorDX.Components.SlicerMode.DateRange">
+            <summary>Native From and To date inputs; the field's values are ISO dates (<c>yyyy-MM-dd</c>).</summary>
+        </member>
+        <member name="F:BlazorDX.Components.SlicerMode.NumberRange">
+            <summary>Native From and To number inputs; the field's values are invariant-culture numbers.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxSlicer">
+            <summary>
+            A slicer for one field of the enclosing <see cref="T:BlazorDX.Components.DxFilterScope"/>: it shows the scope's
+            selection of <see cref="P:BlazorDX.Components.DxSlicer.Field"/> and writes the user's choice back, so a chart click, a
+            <see cref="T:BlazorDX.Components.DxFilterBar"/> chip or another slicer on the same field updates it too. A fieldset
+            whose legend is <see cref="P:BlazorDX.Components.DxSlicer.Label"/>, a visible "n of m selected" count (a polite status), and a
+            list, dropdown, date range or number range body (<see cref="P:BlazorDX.Components.DxSlicer.Mode"/>). Native controls only, so
+            Tab, Space and the arrow keys are the browser's own. Renders nothing outside a scope.
+            Styling: dx-slicer.css with dx-input.css and dx-display.css's button classes.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSlicer.Field">
+            <summary>The <see cref="T:BlazorDX.Components.FilterState"/> field this slicer reads and writes.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSlicer.Items">
+            <summary>
+            The field's values: the options, in display order. A range slicer takes its inputs' min and
+            max and its count from them; its filter is the range itself, so a value they lack still matches.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSlicer.Label">
+            <summary>The visible legend and accessible name; falls back to <see cref="P:BlazorDX.Components.DxSlicer.Field"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxSlider">
             <summary>
@@ -2423,6 +3931,66 @@
         <member name="P:BlazorDX.Components.DxSlider.Class">
             <summary>Extra CSS classes appended to the wrapper.</summary>
         </member>
+        <member name="T:BlazorDX.Components.SmallMultipleContext">
+            <summary>What a <see cref="T:BlazorDX.Components.DxSmallMultiples`1"/> hands each multiple's chart.</summary>
+            <param name="Facet">The facet's value ("North"): the multiple's heading.</param>
+            <param name="Points">The facet's rows as points, in row order.</param>
+            <param name="Min">The lowest <see cref="P:BlazorDX.Components.ChartPoint.Y"/> across every facet: pass it to the chart's <c>Min</c>.</param>
+            <param name="Max">The highest <see cref="P:BlazorDX.Components.ChartPoint.Y"/> across every facet: pass it to the chart's <c>Max</c>.</param>
+        </member>
+        <member name="M:BlazorDX.Components.SmallMultipleContext.#ctor(System.String,System.Collections.Generic.IReadOnlyList{BlazorDX.Components.ChartPoint},System.Double,System.Double)">
+            <summary>What a <see cref="T:BlazorDX.Components.DxSmallMultiples`1"/> hands each multiple's chart.</summary>
+            <param name="Facet">The facet's value ("North"): the multiple's heading.</param>
+            <param name="Points">The facet's rows as points, in row order.</param>
+            <param name="Min">The lowest <see cref="P:BlazorDX.Components.ChartPoint.Y"/> across every facet: pass it to the chart's <c>Min</c>.</param>
+            <param name="Max">The highest <see cref="P:BlazorDX.Components.ChartPoint.Y"/> across every facet: pass it to the chart's <c>Max</c>.</param>
+        </member>
+        <member name="P:BlazorDX.Components.SmallMultipleContext.Facet">
+            <summary>The facet's value ("North"): the multiple's heading.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.SmallMultipleContext.Points">
+            <summary>The facet's rows as points, in row order.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.SmallMultipleContext.Min">
+            <summary>The lowest <see cref="P:BlazorDX.Components.ChartPoint.Y"/> across every facet: pass it to the chart's <c>Min</c>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.SmallMultipleContext.Max">
+            <summary>The highest <see cref="P:BlazorDX.Components.ChartPoint.Y"/> across every facet: pass it to the chart's <c>Max</c>.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxSmallMultiples`1">
+            <summary>
+            Small multiples: one chart per facet (region, product, year), on one shared value scale so the
+            charts compare at a glance. It splits <see cref="P:BlazorDX.Components.DxSmallMultiples`1.Rows"/> by <see cref="P:BlazorDX.Components.DxSmallMultiples`1.Facet"/> in first-seen
+            order and renders <see cref="P:BlazorDX.Components.DxSmallMultiples`1.ChildContent"/> once per facet, under a heading with the facet's
+            value, in a responsive grid that fills a row before starting the next, so reading order, Tab
+            order and the layout agree (right to left under <c>dir="rtl"</c>). Each multiple is a group
+            named by its heading. The child gets the facet's points and the shared <c>Min</c> and
+            <c>Max</c>, which <see cref="T:BlazorDX.Components.DxBarChart"/> and <see cref="T:BlazorDX.Components.DxLineChart"/> take. Styling:
+            dx-small-multiples.css (column width <c>--dx-small-multiple-size</c>, 240px by default).
+            </summary>
+            <typeparam name="TRow">The row type.</typeparam>
+        </member>
+        <member name="P:BlazorDX.Components.DxSmallMultiples`1.Rows">
+            <summary>The rows; facets and each facet's points keep first-seen order, so pass them sorted.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSmallMultiples`1.Facet">
+            <summary>A row's facet: the multiple it belongs to.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSmallMultiples`1.Point">
+            <summary>A row as a chart point (usually <see cref="P:BlazorDX.Components.ChartPoint.Category"/> or <see cref="P:BlazorDX.Components.ChartPoint.X"/>, and <see cref="P:BlazorDX.Components.ChartPoint.Y"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSmallMultiples`1.ChildContent">
+            <summary>One multiple's chart, given its facet, points and the shared scale.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSmallMultiples`1.HeadingLevel">
+            <summary>The level of each facet's heading, 3 (<c>h3</c>) by default; set it to follow the page's outline.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxSmallMultiplesResources">
+            <summary>
+            Resource-name anchor for <see cref="T:BlazorDX.Components.DxSmallMultiples`1"/>, which is generic: the default
+            localizer factory derives a resource name from the closed type.
+            </summary>
+        </member>
         <member name="T:BlazorDX.Components.DxSortableList">
             <summary>
             Tier 2 styled sortable list. Inherits all behavior from
@@ -2439,7 +4007,7 @@
         </member>
         <member name="P:BlazorDX.Components.DxSparkline.Points">
             <summary>
-            The trend points, in order. Only <see cref="P:BlazorDX.Components.ChartPoint.Y"/> is read — a sparkline lays its
+            The trend points, in order. Only <see cref="P:BlazorDX.Components.ChartPoint.Y"/> is read. A sparkline lays its
             points out evenly by index, so <see cref="P:BlazorDX.Components.ChartPoint.X"/> is ignored.
             </summary>
         </member>
@@ -2520,7 +4088,7 @@
             <remarks>
             Selection is a progressive enhancement (see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks). The legend is
             always click/keyboard-operable — clicking a series name hides its bars across every category
-            and raises <see cref="P:BlazorDX.Components.DxStackedBarChart.OnLegendToggled"/>.
+            and raises <see cref="P:BlazorDX.Components.DxStackedBarChart.OnLegendToggled"/>. <see cref="P:BlazorDX.Components.DxStackedBarChart.Percent"/> draws a 100% stacked bar chart.
             </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxStackedBarChart.Points">
@@ -2528,6 +4096,22 @@
         </member>
         <member name="P:BlazorDX.Components.DxStackedBarChart.Stacked">
             <summary>Stack the series (default) or draw them grouped side-by-side.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxStackedBarChart.Percent">
+            <summary>
+            100% stacked: each category's visible series stack to 100%, whatever <see cref="P:BlazorDX.Components.DxStackedBarChart.Stacked"/> says.
+            A bar reads its share of the category ("North, Q1: 25.0%") and a 0–100% axis runs along the
+            plot's start, both formatted in the current culture. Hiding a series spreads the rest over 100%.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxStackedBarChart.Highlight">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxStackedBarChart.Selected">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxStackedBarChart.TooltipTemplate">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
         </member>
         <member name="T:BlazorDX.Components.StepItem">
             <summary>One step in a stepper: a title and the content shown when it is active.</summary>
@@ -2540,7 +4124,7 @@
             A horizontal stepper / wizard: numbered step indicators (completed / current /
             upcoming), the current step's content, and Back / Next navigation. Steps can
             also be clicked. The current index is two-way bindable. Styling is CSS-variable
-            driven (see dx-layout.css).
+            driven (see dx-layout.css; the buttons are .dx-btn, dx-display.css).
             </summary>
         </member>
         <member name="P:BlazorDX.Components.DxStepper.Current">
@@ -2554,6 +4138,15 @@
             <see cref="T:BlazorDX.Components.DxTreemap"/>. Pure SVG; styling via dx-chart.css.
             </summary>
             <remarks>Selection is opt-in, natural tab order — see <see cref="T:BlazorDX.Components.DxTreemap"/>'s remarks.</remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxSunburst.Highlight">
+            <summary>The segments to highlight, by the label of the node or any node above it (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSunburst.Selected">
+            <summary>The selected segments, by the same labels as <see cref="P:BlazorDX.Components.DxSunburst.Highlight"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSunburst.TooltipTemplate">
+            <summary>The tooltip's content for a segment, over its node and path (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
         </member>
         <member name="T:BlazorDX.Components.DxSwitch">
             <summary>
@@ -2598,7 +4191,8 @@
             <summary>
             Scopes a theme over its children by setting <c>data-dx-theme</c> (light/dark)
             and optional inline token overrides. Everything inside inherits the tokens via
-            CSS custom properties — no per-component wiring. Requires dx-theme.css.
+            CSS custom properties — no per-component wiring. Requires dx-theme.css. It sets the text
+            colour and paints no background: put the dark theme on a dark one, such as var(--dx-surface).
             </summary>
         </member>
         <member name="P:BlazorDX.Components.DxThemeProvider.Theme">
@@ -2620,6 +4214,43 @@
         </member>
         <member name="P:BlazorDX.Components.DxTileLayout.MinColumnWidth">
             <summary>Minimum tile column width before the grid wraps (px).</summary>
+        </member>
+        <member name="T:BlazorDX.Components.DxTileMap">
+            <summary>
+            A tile map of the United States: the 50 states and DC as equal squares on a fixed grid, each
+            roughly where it sits on the map, shaded by value. Needs no boundary data, and every state is
+            the same size, so small states read as clearly as large ones.
+            </summary>
+            <remarks>
+            Each tile shows its postal code and value as text. The keyboard model, status line, legend and
+            data table are <see cref="T:BlazorDX.Components.DxMap"/>'s, except that an arrow key moves to the nearest tile on that
+            side of the grid (Down from Vermont is Rhode Island). The grid is not mirrored under
+            <c>dir="rtl"</c>, so neither are the arrows: Left is always west. Home and End go to the first
+            and last tile, row by row, and a letter to the next state by name. State names are localized.
+            Styles: dx-map.css.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxTileMap.Values">
+            <summary>Values keyed by two-letter postal code ("CA", "DC"). A state without one shows "No data".</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTileMap.Label">
+            <summary>The map's accessible name, e.g. "Subscriptions by state".</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTileMap.OnSelected">
+            <summary>Raised on a click, or Enter/Space on the focused tile; <see cref="P:BlazorDX.Components.MapSelectionEventArgs.Id"/> is the postal code.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTileMap.Highlight">
+            <summary>
+            The regions and points to highlight, by <see cref="P:BlazorDX.Components.MapSelectionEventArgs.Id"/>: the rest fade and
+            these are outlined (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>); a polite status names them.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTileMap.Selected">
+            <summary>
+            The selected regions and points, by the same ids: outlined, and named by a polite status
+            (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>; a region is an image inside the map's one tab stop, so
+            the status says it, not <c>aria-pressed</c>).
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.TimelineItem">
             <summary>One event on a <see cref="T:BlazorDX.Components.DxTimeline"/>.</summary>
@@ -2734,7 +4365,9 @@
             <see cref="T:BlazorDX.Primitives.Grid.TreeGridPrimitive`1"/>. The first column carries the expand/
             collapse twisty and indentation; the rest render like a normal grid. Markup
             uses <see cref="T:Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder"/> with static sequence numbers and the
-            inherited virtualization. Styling is CSS-variable-based (see dx-datagrid.css).
+            inherited virtualization. The first column keeps to the start, where its indentation
+            shows the depth; the others follow their <see cref="P:BlazorDX.Primitives.Grid.GridColumnAttribute.Align"/>.
+            Styling is CSS-variable-based (see dx-datagrid.css).
             </summary>
             <typeparam name="TRow">The node type (a reference type).</typeparam>
         </member>
@@ -2753,13 +4386,32 @@
             or slice list does.
             </remarks>
         </member>
+        <member name="P:BlazorDX.Components.DxTreemap.Highlight">
+            <summary>The cells to highlight, by the label of the node or any node above it (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTreemap.Selected">
+            <summary>The selected cells, by the same labels as <see cref="P:BlazorDX.Components.DxTreemap.Highlight"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTreemap.TooltipTemplate">
+            <summary>
+            The tooltip's content for a cell, over its node and path (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>).
+            It opens on hover and when the cell takes focus; unset, an interactive treemap's tooltip shows the
+            cell's path and value. A template makes the cells tab stops even with no callback wired.
+            </summary>
+        </member>
         <member name="T:BlazorDX.Components.ChartTreeNodeEventArgs">
-            <summary>The node a click/Enter/Space interaction occurred on, for <see cref="T:BlazorDX.Components.DxTreemap"/>/<see cref="T:BlazorDX.Components.DxSunburst"/>.</summary>
+            <summary>
+            The node a click/Enter/Space interaction occurred on, for <see cref="T:BlazorDX.Components.DxTreemap"/>/<see cref="T:BlazorDX.Components.DxSunburst"/>,
+            and the one their <c>TooltipTemplate</c> shows.
+            </summary>
             <param name="Node">The node itself.</param>
             <param name="Path">Breadcrumb of labels from the root's direct child down to (and including) this node.</param>
         </member>
         <member name="M:BlazorDX.Components.ChartTreeNodeEventArgs.#ctor(BlazorDX.Components.ChartTreeNode,System.Collections.Generic.IReadOnlyList{System.String})">
-            <summary>The node a click/Enter/Space interaction occurred on, for <see cref="T:BlazorDX.Components.DxTreemap"/>/<see cref="T:BlazorDX.Components.DxSunburst"/>.</summary>
+            <summary>
+            The node a click/Enter/Space interaction occurred on, for <see cref="T:BlazorDX.Components.DxTreemap"/>/<see cref="T:BlazorDX.Components.DxSunburst"/>,
+            and the one their <c>TooltipTemplate</c> shows.
+            </summary>
             <param name="Node">The node itself.</param>
             <param name="Path">Breadcrumb of labels from the root's direct child down to (and including) this node.</param>
         </member>
@@ -2869,6 +4521,15 @@
         <member name="P:BlazorDX.Components.DxWaterfallChart.TotalColor">
             <summary>Color for an absolute "total" bar (a point with <see cref="P:BlazorDX.Components.ChartPoint.Y2"/> set).</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxWaterfallChart.Highlight">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxWaterfallChart.Selected">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
+        </member>
+        <member name="P:BlazorDX.Components.DxWaterfallChart.TooltipTemplate">
+            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+        </member>
         <member name="T:BlazorDX.Components.DxWordCloud">
             <summary>
             A word cloud: words sized by <see cref="P:BlazorDX.Components.WordCloudEntry.Weight"/>, spiral-packed
@@ -2876,6 +4537,129 @@
             that can't find room within the chart's bounds is silently dropped by the layout — no
             truncation error, it just doesn't appear (a caller with a `Words.Count` vs. rendered-count
             mismatch can detect this). Pure SVG; styling via dx-chart.css.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWordCloud.Highlight">
+            <summary>The words to highlight, by <see cref="P:BlazorDX.Components.WordCloudEntry.Text"/>: the rest fade, these are underlined (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWordCloud.Selected">
+            <summary>The selected words, by <see cref="P:BlazorDX.Components.WordCloudEntry.Text"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWordCloud.TooltipTemplate">
+            <summary>The tooltip's content for a word, over its <see cref="T:BlazorDX.Components.WordCloudEntry"/> (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
+        </member>
+        <member name="T:BlazorDX.Components.FilterState">
+            <summary>
+            The selection several visuals share: for each field, the values a user picked. Share one
+            through a <see cref="T:BlazorDX.Components.DxFilterScope"/>; <see cref="T:BlazorDX.Components.DxFilterBar"/> shows it, and each visual
+            passes <see cref="M:BlazorDX.Components.FilterState.Apply``1(System.Collections.Generic.IEnumerable{``0},System.Collections.Generic.IReadOnlyDictionary{System.String,System.Func{``0,System.String}},System.String)"/>'s rows to its own data.
+            </summary>
+            <remarks>
+            A row matches when, for every filtering field, its value is one of that field's selected
+            values (or, for a field set by <see cref="M:BlazorDX.Components.FilterState.SetMatch(System.String,System.String,System.Func{System.String,System.Boolean})"/>, its match accepts it): values of one
+            field are alternatives (OR), fields narrow each other (AND). A field with no selected value is
+            not filtering. Fields and values compare ordinally and enumerate in ordinal order. Not
+            thread-safe: change it from the renderer's context (an event handler), like any other component
+            state. One registered as a scoped service (<c>AddScoped&lt;FilterState&gt;()</c>) is shared by
+            every page that injects it, so their slicers stay in sync; <see cref="M:BlazorDX.Components.FilterState.ToQuery"/> and
+            <see cref="M:BlazorDX.Components.FilterState.LoadQuery(System.String,System.Collections.Generic.IReadOnlyCollection{System.String})"/> carry it in a URL (<see cref="T:BlazorDX.Components.DxFilterUrl"/>) or a bookmark
+            (<see cref="T:BlazorDX.Components.DxFilterBookmarks"/>).
+            </remarks>
+        </member>
+        <member name="E:BlazorDX.Components.FilterState.Changed">
+            <summary>Raised after every change that altered the selection, or <see cref="P:BlazorDX.Components.FilterState.Highlighting"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.FilterState.Highlighting">
+            <summary>
+            Highlight mode (Power BI's cross-highlight) rather than filter mode: a chart keeps every row
+            and fades the marks <see cref="M:BlazorDX.Components.FilterState.Highlight``1(System.Collections.Generic.IReadOnlyCollection{``0},System.Collections.Generic.IReadOnlyDictionary{System.String,System.Func{``0,System.String}},System.String)"/> leaves out, where in filter mode it is passed
+            <see cref="M:BlazorDX.Components.FilterState.Apply``1(System.Collections.Generic.IEnumerable{``0},System.Collections.Generic.IReadOnlyDictionary{System.String,System.Func{``0,System.String}},System.String)"/>'s rows. The host reads it to choose; a grid, which cannot fade a row,
+            stays filtered. Setting it raises <see cref="E:BlazorDX.Components.FilterState.Changed"/>, so a <see cref="T:BlazorDX.Components.DxFilterScope"/>
+            redraws its visuals in the new mode.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.FilterState.Fields">
+            <summary>The fields with at least one selected value, in ordinal order.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterState.Values(System.String)">
+            <summary>The selected values of <paramref name="field"/>, in ordinal order; empty when it is not filtering.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterState.Toggle(System.String,System.String)">
+            <summary>Selects <paramref name="value"/> for <paramref name="field"/>, or deselects it when it was selected.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterState.Toggle(System.String,BlazorDX.Components.ChartPointEventArgs)">
+            <summary>
+            Toggles the value of a chart's selected point: its <see cref="P:BlazorDX.Components.ChartPoint.Tag"/> when that is
+            a string (so a chart can show a formatted label and filter by a raw key), else its
+            <see cref="P:BlazorDX.Components.ChartPoint.Category"/>. A point with neither changes nothing.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterState.Set(System.String,System.Collections.Generic.IEnumerable{System.String})">
+            <summary>
+            Replaces the selected values of <paramref name="field"/>; no values clears it. A grid's
+            selection maps onto it directly: <c>SelectionChanged="rows => filters.Set("Order", rows.Select(r => r.Id))"</c>.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterState.SetMatch(System.String,System.String,System.Func{System.String,System.Boolean})">
+            <summary>
+            Filters <paramref name="field"/> to the values <paramref name="match"/> accepts, such as a
+            range, so a value no one listed when it was set still matches. <see cref="M:BlazorDX.Components.FilterState.Values(System.String)"/> then
+            holds <paramref name="label"/> alone, the text a <see cref="T:BlazorDX.Components.DxFilterBar"/> chip shows; the
+            label names the filter, so the same label again changes nothing. A Toggle, Set or Clear of
+            the field replaces it.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterState.SetRange(System.String,System.String,System.String)">
+            <summary>
+            Filters <paramref name="field"/> to the values from <paramref name="from"/> to
+            <paramref name="to"/>, both included, through <see cref="M:BlazorDX.Components.FilterState.SetMatch(System.String,System.String,System.Func{System.String,System.Boolean})"/> with the label
+            "from–to" (an en dash), which is what <see cref="M:BlazorDX.Components.FilterState.ToQuery"/> writes and <see cref="M:BlazorDX.Components.FilterState.LoadQuery(System.String,System.Collections.Generic.IReadOnlyCollection{System.String})"/>
+            reads back. The bounds are invariant-culture numbers, or ISO dates (<c>yyyy-MM-dd</c>) when
+            neither is a number; an empty or unreadable bound leaves that end open, and two clear the field.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterState.ToQuery">
+            <summary>
+            The selection as one compact string for a URL query parameter or a bookmark:
+            <c>Product:Gizmos;Region:East,North;Amount~420–700</c>. Fields are separated by <c>;</c>, a
+            field's values by <c>,</c>, and a field set by <see cref="M:BlazorDX.Components.FilterState.SetMatch(System.String,System.String,System.Func{System.String,System.Boolean})"/> carries its label after
+            <c>~</c>; a <c>%</c>, <c>:</c>, <c>;</c>, <c>,</c> or <c>~</c> inside a name or value is
+            percent-encoded. Escape the whole string once more for a URL, as
+            <c>NavigationManager.GetUriWithQueryParameter</c> does. Empty when nothing filters.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterState.LoadQuery(System.String,System.Collections.Generic.IReadOnlyCollection{System.String})">
+            <summary>
+            Replaces the selection with the one <paramref name="query"/> holds (as <see cref="M:BlazorDX.Components.FilterState.ToQuery"/>
+            writes it), raising <see cref="E:BlazorDX.Components.FilterState.Changed"/> once if that differs; null or empty clears it. The
+            query is untrusted input, a link anyone can send, so what does not fit is dropped rather than
+            guessed at: a query over 4096 characters, fields after the 32nd and values after a field's
+            200th, a name or value over 200 characters or holding a control or bidirectional-override
+            character, a field <paramref name="fields"/> (when given) does not name, and a <c>~</c> label
+            that is not a range (<see cref="M:BlazorDX.Components.FilterState.SetRange(System.String,System.String,System.String)"/>), since only a range's match can be rebuilt.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterState.Clear(System.String)">
+            <summary>Stops <paramref name="field"/> filtering.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterState.ClearAll">
+            <summary>Stops every field filtering.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterState.Apply``1(System.Collections.Generic.IEnumerable{``0},System.Collections.Generic.IReadOnlyDictionary{System.String,System.Func{``0,System.String}},System.String)">
+            <summary>
+            The rows that match every filtering field but <paramref name="except"/>. A visual passes its
+            own field there, so it keeps showing every value of that field while the others narrow it
+            (cross-filtering). <paramref name="keys"/> maps a field to the row's value of it; a
+            filtering field missing from it does not narrow these rows.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.FilterState.Highlight``1(System.Collections.Generic.IReadOnlyCollection{``0},System.Collections.Generic.IReadOnlyDictionary{System.String,System.Func{``0,System.String}},System.String)">
+            <summary>
+            A chart's <c>Highlight</c>: the values of <paramref name="field"/> (the chart's marks) among
+            the <paramref name="rows"/> that match every filtering field, or null when they all match,
+            so nothing fades. Pass the chart's own rows: in highlight mode every row, so a selection in
+            any visual fades the marks it does not reach; in filter mode <c>Apply(rows, keys, except:
+            field)</c>, so only the chart's own selection fades the rest of its marks.
             </summary>
         </member>
         <member name="T:BlazorDX.Components.FormFieldRenderContext">
@@ -2893,6 +4677,30 @@
             <summary>Unique-per-form id stem, used to build stable element ids (e.g. error
             regions for <c>aria-describedby</c>). Set by <see cref="T:BlazorDX.Components.DxForm`1"/>.</summary>
         </member>
+        <member name="P:BlazorDX.Components.FormContext.IsActive">
+            <summary>Whether a (possibly conditional) field is currently active — see
+            <see cref="T:BlazorDX.Primitives.Forms.FormFieldActivity"/>. Always true for an unconditional field.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.FormContext.CaptureNestedRef">
+            <summary>
+            Captures a nested <c>DxForm&lt;TNested&gt;</c>'s component reference so the
+            owning form can propagate <c>Refresh()</c> into it — keyed by field name and,
+            for an array-of-nested row, its index (-1 for a singular Object field).
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.FormContext.InputAttributes">
+            <summary>
+            Extra attributes to splat onto one field's generated input — <c>spellcheck</c>,
+            <c>autocomplete</c>, <c>inputmode</c>, a <c>data-*</c> hook. Null, or a null return, for
+            the common case.
+            </summary>
+            <remarks>
+            These are written <em>before</em> the control's own attributes, so a supplied
+            <c>aria-label</c>, <c>value</c> or change handler cannot clobber the library's — the
+            accessible name and the binding are not a consumer's to remove by accident. Overriding
+            those on purpose is what <c>InputTemplate</c> is for.
+            </remarks>
+        </member>
         <member name="E:BlazorDX.Components.FormContext.Changed">
             <summary>Raised when any field value or the validation state changes, so manually
             laid-out <see cref="T:BlazorDX.Components.DxFormField"/>s re-render even when the model is mutated elsewhere
@@ -2905,6 +4713,114 @@
             <see cref="P:BlazorDX.Components.FormContext.FieldTemplate"/>/<see cref="P:BlazorDX.Components.FormContext.InputTemplate"/>/
             <see cref="P:BlazorDX.Components.FormContext.LabelTemplate"/>. Shared by the auto-render loop and
             <see cref="T:BlazorDX.Components.DxFormField"/>.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.FormFieldRenderer.FieldClass(BlazorDX.Primitives.Forms.FormFieldInfo,System.Boolean)">
+            <summary>
+            The wrapper's classes: the shared <c>dx-field</c>, the invalid marker, and a per-field
+            <c>dx-field-{name}</c>.
+            </summary>
+            <remarks>
+            The per-field class is the smaller half of a real cost. A rendered field carried nothing
+            to select on, so a page styling one field differently had to supply
+            <c>LabelTemplate</c> <em>and</em> <c>InputTemplate</c> — at which point DxForm supplies
+            the descriptor, the wrapper, the errors and the binding, and none of the presentation.
+            The first consumer's third surface grew from six lines of markup to eighteen that way.
+            </remarks>
+        </member>
+        <member name="T:BlazorDX.Components.MapSelectionEventArgs">
+            <summary>The region or point a <see cref="T:BlazorDX.Components.DxMap"/> or <see cref="T:BlazorDX.Components.DxTileMap"/> was selected on.</summary>
+            <param name="Id">The feature's id: a <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Id"/>, a state's postal code, or a <see cref="P:BlazorDX.Components.MapPoint.Name"/>.</param>
+            <param name="Name">Its display name.</param>
+            <param name="Value">Its value, or null when it has none.</param>
+        </member>
+        <member name="M:BlazorDX.Components.MapSelectionEventArgs.#ctor(System.String,System.String,System.Nullable{System.Double})">
+            <summary>The region or point a <see cref="T:BlazorDX.Components.DxMap"/> or <see cref="T:BlazorDX.Components.DxTileMap"/> was selected on.</summary>
+            <param name="Id">The feature's id: a <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Id"/>, a state's postal code, or a <see cref="P:BlazorDX.Components.MapPoint.Name"/>.</param>
+            <param name="Name">Its display name.</param>
+            <param name="Value">Its value, or null when it has none.</param>
+        </member>
+        <member name="P:BlazorDX.Components.MapSelectionEventArgs.Id">
+            <summary>The feature's id: a <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Id"/>, a state's postal code, or a <see cref="P:BlazorDX.Components.MapPoint.Name"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapSelectionEventArgs.Name">
+            <summary>Its display name.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapSelectionEventArgs.Value">
+            <summary>Its value, or null when it has none.</summary>
+        </member>
+        <member name="T:BlazorDX.Components.MapMark">
+            <summary>
+            One focusable thing on a map: a region (shaded by value) or a point (sized by value), with its
+            bounding box in the map's coordinates (what zooming to it fits; X1 &lt; X0 when it has no shape).
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.MapMark.#ctor(System.String,System.String,System.Nullable{System.Double},System.Boolean,System.ValueTuple{System.Double,System.Double,System.Double,System.Double})">
+            <summary>
+            One focusable thing on a map: a region (shaded by value) or a point (sized by value), with its
+            bounding box in the map's coordinates (what zooming to it fits; X1 &lt; X0 when it has no shape).
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Components.MapFrame">
+            <summary>
+            What <see cref="T:BlazorDX.Components.DxMap"/> and <see cref="T:BlazorDX.Components.DxTileMap"/> share around their shapes: one tab stop
+            whose arrow keys move a virtual focus over the marks (<c>aria-activedescendant</c>, as the
+            charts do) and whose letters jump to the next mark by name, a visible polite status line giving
+            the focused mark's name and value, a legend of the value classes, and a data table as the
+            non-visual alternative. Colour is never the only signal: every value is also text (status,
+            tooltip, table) and "no data" is a dashed border. A map that opts into zoom (<see cref="M:BlazorDX.Components.MapFrame.SetZoom(System.Boolean,System.Double,System.Double)"/>)
+            also zooms by wheel, buttons and keys and pans by drag and Shift+arrows, through the charts'
+            <see cref="T:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive"/> over the viewBox.
+            </summary>
+            <param name="services">For the localized strings.</param>
+            <param name="arrow">
+            Where an arrow key moves the focus from mark index to mark index, when the marks have a layout
+            to move over (the tile map's grid); null steps through them in list order.
+            </param>
+        </member>
+        <member name="M:BlazorDX.Components.MapFrame.#ctor(System.IServiceProvider,System.Func{System.Int32,System.String,System.Int32})">
+            <summary>
+            What <see cref="T:BlazorDX.Components.DxMap"/> and <see cref="T:BlazorDX.Components.DxTileMap"/> share around their shapes: one tab stop
+            whose arrow keys move a virtual focus over the marks (<c>aria-activedescendant</c>, as the
+            charts do) and whose letters jump to the next mark by name, a visible polite status line giving
+            the focused mark's name and value, a legend of the value classes, and a data table as the
+            non-visual alternative. Colour is never the only signal: every value is also text (status,
+            tooltip, table) and "no data" is a dashed border. A map that opts into zoom (<see cref="M:BlazorDX.Components.MapFrame.SetZoom(System.Boolean,System.Double,System.Double)"/>)
+            also zooms by wheel, buttons and keys and pans by drag and Shift+arrows, through the charts'
+            <see cref="T:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive"/> over the viewBox.
+            </summary>
+            <param name="services">For the localized strings.</param>
+            <param name="arrow">
+            Where an arrow key moves the focus from mark index to mark index, when the marks have a layout
+            to move over (the tile map's grid); null steps through them in list order.
+            </param>
+        </member>
+        <member name="P:BlazorDX.Components.MapFrame.Highlight">
+            <summary>The host's <c>Highlight</c>, by mark id: the marks it leaves out fade, the ones it holds are outlined.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapFrame.Selected">
+            <summary>The host's <c>Selected</c>, by mark id: outlined, and named by a polite status (a mark is a <c>role="img"</c>, which takes no <c>aria-pressed</c>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapFrame.Scale">
+            <summary>How many times the view is magnified: 1 when it shows the whole map.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.MapFrame.SetZoom(System.Boolean,System.Double,System.Double)">
+            <summary>Turns zoom on or off for a map <paramref name="width"/> by <paramref name="height"/>.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.MapFrame.ResetZoom">
+            <summary>Shows the whole map again: a map calls it when it projects its shapes again (a new projection, size or shapes), as the old view's coordinates would then show another place.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.MapFrame.ClassOf(System.Int32,System.String)">
+            <summary>The shape's classes: its own, its value class (regions only), its highlight or selection, and the focus ring.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.MapFrame.AddClick(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,Microsoft.AspNetCore.Components.ComponentBase,System.Int32,Microsoft.AspNetCore.Components.EventCallback{BlazorDX.Components.MapSelectionEventArgs})">
+            <summary>Wires a shape's click to select mark <paramref name="index"/>; the click that ends a drag-pan selects nothing.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.MapFrame.AddRing(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Int32)">
+            <summary>
+            The focused shape drawn again on top, so its whole outline shows over its neighbours, when
+            it is one of marks <paramref name="first"/> to <paramref name="end"/> (exclusive). A map calls
+            this after drawing those marks and before any layer the redrawn shape must not cover.
             </summary>
         </member>
         <member name="T:BlazorDX.Components.MarkdownRenderer">
@@ -2954,6 +4870,21 @@
              these to pointer/focus events for WCAG 2.2.1 (Timing Adjustable).
              </summary>
         </member>
+        <member name="M:BlazorDX.Components.ToastService.#ctor">
+            <summary>Creates a service that dismisses toasts against the system clock.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ToastService.#ctor(System.TimeProvider)">
+            <summary>
+            Creates a service that dismisses toasts against <paramref name="timeProvider"/>.
+            </summary>
+            <remarks>
+            The seam exists for tests. A countdown measured against the wall clock can only be
+            asserted by sleeping for longer than it and hoping, which is a test that passes on an idle
+            machine and fails on a loaded CI runner — as this suite's did. Nothing in the library
+            passes anything but <see cref="P:System.TimeProvider.System"/>.
+            </remarks>
+            <param name="timeProvider">Clock used for the auto-dismiss countdown.</param>
+        </member>
         <member name="E:BlazorDX.Components.ToastService.OnChange">
             <summary>Raised whenever the set of active toasts changes.</summary>
         </member>
@@ -2970,6 +4901,93 @@
         <member name="M:BlazorDX.Components.ToastService.ResumeAll">
             <summary>Restarts auto-dismiss for every visible toast (e.g. when the pointer or focus
             leaves the region). Each toast gets a fresh countdown.</summary>
+        </member>
+        <member name="T:BlazorDX.DxStrings`1">
+            <summary>
+            Per-component localized-string lookup where localization is <b>optional</b>: every call site
+            supplies the English text, and that text is what renders when no <see cref="T:Microsoft.Extensions.Localization.IStringLocalizer`1"/>
+            is registered. A consumer who never localizes needs no <c>AddLocalization()</c> call and sees
+            no behavior change — which is the whole point.
+            </summary>
+            <remarks>
+            <para>
+            The alternative — <c>[Inject] IStringLocalizer&lt;T&gt;</c> directly, as ADR 0016's two pilots
+            originally did — resolves <b>unconditionally at component activation</b>, so a consumer who
+            hasn't called <c>AddLocalization()</c> gets an <see cref="T:System.InvalidOperationException"/> rather
+            than English. At two components that was an obscure edge; across the ~83 components carrying
+            user-facing text it would silently become a mandatory registration for the entire library.
+            See docs/adr/0021-optional-localization-and-rollout-guardrails.md and docs/localization.md.
+            </para>
+            <para>
+            The fallback also covers a <i>registered but incomplete</i> localizer:
+            <see cref="P:Microsoft.Extensions.Localization.LocalizedString.ResourceNotFound"/> means the key had no resource entry, in which
+            case <see cref="T:Microsoft.Extensions.Localization.IStringLocalizer"/> returns the raw <i>key</i> as its value. Rendering
+            "SelectAllRows" to a user is worse than rendering "Select all rows", so a not-found lookup
+            falls back too — this is the same class of bug ADR 0016 hit during Phase 0, where a broken
+            lookup returning the key was indistinguishable from a correct one.
+            </para>
+            <para>
+            Resolution is deferred and cached: the service lookup happens on first use, not at activation,
+            so a component that never renders a localized string never touches DI at all.
+            </para>
+            </remarks>
+            <typeparam name="T">
+            The type naming the resource file — normally the component itself (<c>DxAlert</c> →
+            <c>DxAlert.resx</c>). A generic component must use a non-generic marker type instead (see
+            <c>DxDataGridResources</c>): the default factory derives the resource name from the
+            <i>closed</i> generic type, so <c>DxDataGrid&lt;Person&gt;</c> and <c>DxDataGrid&lt;Order&gt;</c>
+            would each look for a differently-named resource.
+            </typeparam>
+        </member>
+        <member name="M:BlazorDX.DxStrings`1.#ctor(System.IServiceProvider)">
+            <summary>
+            Per-component localized-string lookup where localization is <b>optional</b>: every call site
+            supplies the English text, and that text is what renders when no <see cref="T:Microsoft.Extensions.Localization.IStringLocalizer`1"/>
+            is registered. A consumer who never localizes needs no <c>AddLocalization()</c> call and sees
+            no behavior change — which is the whole point.
+            </summary>
+            <remarks>
+            <para>
+            The alternative — <c>[Inject] IStringLocalizer&lt;T&gt;</c> directly, as ADR 0016's two pilots
+            originally did — resolves <b>unconditionally at component activation</b>, so a consumer who
+            hasn't called <c>AddLocalization()</c> gets an <see cref="T:System.InvalidOperationException"/> rather
+            than English. At two components that was an obscure edge; across the ~83 components carrying
+            user-facing text it would silently become a mandatory registration for the entire library.
+            See docs/adr/0021-optional-localization-and-rollout-guardrails.md and docs/localization.md.
+            </para>
+            <para>
+            The fallback also covers a <i>registered but incomplete</i> localizer:
+            <see cref="P:Microsoft.Extensions.Localization.LocalizedString.ResourceNotFound"/> means the key had no resource entry, in which
+            case <see cref="T:Microsoft.Extensions.Localization.IStringLocalizer"/> returns the raw <i>key</i> as its value. Rendering
+            "SelectAllRows" to a user is worse than rendering "Select all rows", so a not-found lookup
+            falls back too — this is the same class of bug ADR 0016 hit during Phase 0, where a broken
+            lookup returning the key was indistinguishable from a correct one.
+            </para>
+            <para>
+            Resolution is deferred and cached: the service lookup happens on first use, not at activation,
+            so a component that never renders a localized string never touches DI at all.
+            </para>
+            </remarks>
+            <typeparam name="T">
+            The type naming the resource file — normally the component itself (<c>DxAlert</c> →
+            <c>DxAlert.resx</c>). A generic component must use a non-generic marker type instead (see
+            <c>DxDataGridResources</c>): the default factory derives the resource name from the
+            <i>closed</i> generic type, so <c>DxDataGrid&lt;Person&gt;</c> and <c>DxDataGrid&lt;Order&gt;</c>
+            would each look for a differently-named resource.
+            </typeparam>
+        </member>
+        <member name="P:BlazorDX.DxStrings`1.Item(System.String,System.String)">
+            <summary>
+            The localized text for <paramref name="key"/>, falling back to <paramref name="english"/>
+            when no localizer is registered or the key has no resource entry.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.DxStrings`1.Item(System.String,System.String,System.Object[])">
+            <summary>
+            Composite-formatting overload: <paramref name="english"/> is a composite format string
+            (<c>"{0} of {1} columns"</c>) used both as the fallback and — deliberately — with the same
+            argument order the resource entry must use, so a translator sees the same placeholders.
+            </summary>
         </member>
     </members>
 </doc>

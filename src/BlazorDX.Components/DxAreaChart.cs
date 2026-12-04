@@ -10,8 +10,8 @@ using Microsoft.AspNetCore.Components.Web;
 namespace BlazorDX.Components;
 
 /// <summary>
-/// An area chart: a single series rendered as a filled SVG polygon with a stroked
-/// top edge. Like <see cref="DxLineChart"/> it offloads LTTB downsampling to the
+/// An area chart: one series, or two or more stacked by <see cref="ChartPoint.Series"/>, rendered as
+/// filled SVG polygons with a stroked top edge. Like <see cref="DxLineChart"/> it offloads LTTB downsampling to the
 /// compute backend (Rust in the browser) so a huge series draws as a few hundred
 /// points. Styling is token-driven (see dx-chart.css).
 /// </summary>
@@ -20,6 +20,15 @@ namespace BlazorDX.Components;
 /// <c>docs/adr/0017-chart-zoom-pan-strategy.md</c>), with one difference: this chart lays out
 /// points evenly by *index*, not <see cref="ChartPoint.X"/>, so the zoom domain is
 /// <c>[0, pointCount - 1]</c> point-index units rather than real X values.
+/// <para>
+/// Two or more distinct <see cref="ChartPoint.Series"/> names stack: the series are aligned by
+/// <see cref="ChartPoint.X"/> (laid out evenly by the index of each distinct X, ascending), each
+/// layer drawn from the top of the one below it in first-seen order, with its own colour and a
+/// dashed top edge like <see cref="DxLineChart"/>'s lines. <see cref="Percent"/> stacks each X to
+/// 100%. A legend hides or restores a series and raises <see cref="OnLegendToggled"/>. Each series is
+/// LTTB-downsampled on its own and every layer is drawn at the union of the X they keep. One series
+/// (or none) renders exactly as before.
+/// </para>
 /// </remarks>
 public sealed class DxAreaChart : ComponentBase
 {
@@ -32,19 +41,28 @@ public sealed class DxAreaChart : ComponentBase
     private int[] selected = [];
     private object? lastSeries;
 
+    // Two or more series: each one's Y at every distinct X (see OnParametersSetAsync), in first-seen order.
+    private List<string> names = [];
+    private double[][] layers = [];
+    private ChartPoint[][] sources = [];   // the point behind each layer's value (a zero point where a series has none)
+    private readonly HashSet<string> hiddenSeries = new(StringComparer.Ordinal);
+
     private bool isPanning;
     private double panStartClientX;
+    private double panLastClientX;
     private double panStartMeasuredWidth;
     private double panAppliedDelta;
 
     /// <summary>
-    /// The series to plot, in order. Only <see cref="ChartPoint.Y"/> is read — points are laid
-    /// out evenly by index (matching the prior Values-only behavior), so <see cref="ChartPoint.X"/>
-    /// is ignored.
+    /// The points to plot. <see cref="ChartPoint.Y"/> is read. With one series, points are laid out
+    /// evenly by index in list order (matching the prior Values-only behavior) and
+    /// <see cref="ChartPoint.X"/> is ignored. With two or more <see cref="ChartPoint.Series"/> names,
+    /// X aligns the series: one column per distinct X, ascending.
     /// </summary>
     [Parameter, EditorRequired] public IReadOnlyList<ChartPoint> Points { get; set; } = [];
 
-    /// <summary>Approximate number of points to draw.</summary>
+    /// <summary>Approximate number of points to draw per series; a stacked chart draws the union of
+    /// the points each series keeps.</summary>
     [Parameter] public int Threshold { get; set; } = 300;
 
     [Parameter] public int Width { get; set; } = 640;
@@ -53,12 +71,30 @@ public sealed class DxAreaChart : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
-    /// <summary>Opts into wheel-zoom, drag-pan, and keyboard zoom/pan. Off by default — a chart
-    /// doesn't start eating the page's mouse-wheel scroll gesture unless asked.</summary>
+    /// <summary>Opts into wheel-zoom, drag-pan, and keyboard zoom/pan. Off by default, so a chart
+    /// leaves the mouse wheel to scroll the page unless asked.</summary>
     [Parameter] public bool Zoomable { get; set; }
 
     /// <summary>Raised whenever the visible index range changes from a zoom/pan gesture or a reset.</summary>
     [Parameter] public EventCallback<ChartZoomChangedEventArgs> OnZoomChanged { get; set; }
+
+    /// <summary>The tooltip's content for a drawn point (see <see cref="DxLineChart.TooltipTemplate"/>); stacked,
+    /// a layer's point at that X (a series with none there gets a zero point).</summary>
+    [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
+
+    private readonly ChartSelectionPrimitive selection = new();
+    private readonly ChartTip<ChartPoint> tip;
+
+    public DxAreaChart() => tip = new(selection, $"{chartId}-tip");
+
+    /// <summary>Two or more series: stack each X's visible series to 100% (a 100% stacked area chart).</summary>
+    [Parameter] public bool Percent { get; set; }
+
+    /// <summary>Raised when a legend entry hides or restores a series (two or more series only).</summary>
+    [Parameter] public EventCallback<ChartLegendToggledEventArgs> OnLegendToggled { get; set; }
 
     [Inject] private IGridCompute Compute { get; set; } = default!;
 
@@ -69,6 +105,14 @@ public sealed class DxAreaChart : ComponentBase
         if (!ReferenceEquals(lastSeries, Points))
         {
             lastSeries = Points;
+            List<string> seriesNames = ChartSeries.Names(Points);
+            if (seriesNames.Count > 1)
+            {
+                await StackAsync(seriesNames);
+                StateHasChanged();
+                return;
+            }
+
             yValues = new double[Points.Count];
             double[] xs = new double[Points.Count];
             for (int i = 0; i < xs.Length; i++)
@@ -80,12 +124,44 @@ public sealed class DxAreaChart : ComponentBase
             selected = yValues.Length > 0
                 ? await Compute.DownsampleAsync(xs, yValues, Threshold)
                 : [];
+            (names, layers, sources) = ([], [], []);
 
             // Zoom domain is point-index units, not real X — this chart lays out evenly by index.
             zoom.SetDomain(0, Math.Max(0, yValues.Length - 1));
 
             StateHasChanged();
         }
+    }
+
+    // ponytail: series align on equal X only. A series with no point at another's X adds 0 there (no
+    // interpolation) and a repeated X keeps its first Y; interpolate when series sample different X.
+    private async Task StackAsync(List<string> seriesNames)
+    {
+        double[] xs = [.. Points.Where(p => p.Series is { Length: > 0 }).Select(p => p.X).Distinct().Order()];
+        Dictionary<double, int> column = xs.Select((x, i) => (x, i)).ToDictionary(e => e.x, e => e.i);
+        double[][] built = [.. seriesNames.Select(_ => new double[xs.Length])];
+        ChartPoint[][] points = [.. seriesNames.Select(n => xs.Select(x => new ChartPoint(X: x, Y: 0, Series: n)).ToArray())];
+        HashSet<(int, int)> filled = [];
+        foreach (ChartPoint p in Points)
+        {
+            int s = p.Series is null ? -1 : seriesNames.IndexOf(p.Series);
+            if (s >= 0 && filled.Add((s, column[p.X])))
+            {
+                built[s][column[p.X]] = p.Y;
+                points[s][column[p.X]] = p;
+            }
+        }
+
+        double[] index = [.. Enumerable.Range(0, xs.Length).Select(i => (double)i)];
+        SortedSet<int> keep = [];
+        foreach (double[] layer in built)
+        {
+            keep.UnionWith(await Compute.DownsampleAsync(index, layer, Threshold));
+        }
+
+        // Swapped in whole after the awaits: a render between them shows the old chart, not half the new.
+        (names, layers, sources, yValues, selected) = (seriesNames, built, points, [], [.. keep]);
+        zoom.SetDomain(0, Math.Max(0, xs.Length - 1));
     }
 
     [Inject] private IServiceProvider Services { get; set; } = default!;
@@ -106,11 +182,26 @@ public sealed class DxAreaChart : ComponentBase
         builder.AddAttribute(4, "class", Zoomable ? "dx-chart-svg dx-chart-zoomable" : "dx-chart-svg");
         builder.AddAttribute(5, "viewBox", ViewBox());
         builder.AddAttribute(6, "preserveAspectRatio", "none");
-        builder.AddAttribute(7, "role", Zoomable ? "application" : "img");
-        builder.AddAttribute(8, "aria-label",
-            zoomed
-                ? $"Area chart of {selected.Length} downsampled points, zoomed in"
-                : $"Area chart of {selected.Length} downsampled points");
+        builder.AddAttribute(7, "role", Zoomable || InTooltip is null ? "application" : "img");
+        List<int> visible = [.. Enumerable.Range(0, layers.Length).Where(s => !hiddenSeries.Contains(names[s]))];
+        int drawn = layers.Length > 0 ? selected.Length * visible.Count : selected.Length;
+        if (layers.Length > 0)
+        {
+            builder.AddAttribute(8, "aria-label", (Percent, zoomed) switch
+            {
+                (true, true) => S["AreaChartPercentZoomedLabel", "100% stacked area chart, {0} series, {1} downsampled points, zoomed in", visible.Count, drawn],
+                (true, false) => S["AreaChartPercentLabel", "100% stacked area chart, {0} series, {1} downsampled points", visible.Count, drawn],
+                (false, true) => S["AreaChartStackedZoomedLabel", "Stacked area chart, {0} series, {1} downsampled points, zoomed in", visible.Count, drawn],
+                (false, false) => S["AreaChartStackedLabel", "Stacked area chart, {0} series, {1} downsampled points", visible.Count, drawn],
+            });
+        }
+        else
+        {
+            builder.AddAttribute(8, "aria-label",
+                zoomed
+                    ? $"Area chart of {selected.Length} downsampled points, zoomed in"
+                    : $"Area chart of {selected.Length} downsampled points");
+        }
 
         if (Zoomable)
         {
@@ -121,23 +212,50 @@ public sealed class DxAreaChart : ComponentBase
                 EventCallback.Factory.Create<PointerEventArgs>(this, StartPanAsync));
             builder.AddAttribute(13, "onkeydown",
                 EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddEventPreventDefaultAttribute(14, "onkeydown", true);
+            builder.AddAttribute(14, "data-dx-nav-keys", string.Empty);
             builder.AddAttribute(15, "ondblclick", EventCallback.Factory.Create(this, ResetAsync));
+            // The overlay below takes over once it is in the DOM; until then (a slow machine, or
+            // Server rendering's round trip) the chart itself has to see the drag and its end.
+            builder.AddAttribute(151, "onpointermove",
+                EventCallback.Factory.Create<PointerEventArgs>(this, OnPointerMovePan));
+            builder.AddAttribute(152, "onpointerup",
+                EventCallback.Factory.Create<PointerEventArgs>(this, EndPan));
+            tip.Active(builder, 153, drawn, PointId);
+            tip.Focus(builder, 154, this);
+        }
+        else if (InTooltip is null)
+        {
+            tip.Keys(builder, 156, this, drawn, PointId);
         }
 
-        (string line, string area) = BuildPaths();
+        if (layers.Length == 0)
+        {
+            (string line, string area) = BuildPaths();
 
-        builder.OpenElement(16, "polygon");
-        builder.AddAttribute(17, "class", "dx-area-fill dx-chart-reveal");
-        builder.AddAttribute(18, "points", area);
-        builder.CloseElement();
+            builder.OpenElement(16, "polygon");
+            builder.AddAttribute(17, "class", "dx-area-fill dx-chart-reveal");
+            builder.AddAttribute(18, "points", area);
+            builder.CloseElement();
 
-        builder.OpenElement(19, "polyline");
-        builder.AddAttribute(20, "class", "dx-chart-line dx-chart-reveal");
-        builder.AddAttribute(21, "fill", "none");
-        builder.AddAttribute(22, "vector-effect", "non-scaling-stroke");
-        builder.AddAttribute(23, "points", line);
-        builder.CloseElement();
+            builder.OpenElement(19, "polyline");
+            builder.AddAttribute(20, "class", "dx-chart-line dx-chart-reveal");
+            builder.AddAttribute(21, "fill", "none");
+            builder.AddAttribute(22, "vector-effect", "non-scaling-stroke");
+            builder.AddAttribute(23, "points", line);
+            builder.CloseElement();
+
+            if (selected.Length > 0)
+            {
+                double minY = yValues.Min();
+                double spanY = yValues.Max() - minY == 0 ? 1 : yValues.Max() - minY;
+                BuildTargets(builder, [.. selected.Select(i =>
+                    (Points[i], i, ProjectY(yValues[i], minY, spanY), $"{Points[i].Category ?? ChartSeries.Name(Points[i].X)}: {ChartSeries.Num(Points[i].Y)}"))]);
+            }
+        }
+        else
+        {
+            BuildLayers(builder, visible);
+        }
 
         builder.CloseElement();
 
@@ -147,14 +265,21 @@ public sealed class DxAreaChart : ComponentBase
             builder.AddAttribute(25, "class", "dx-chart-pan-overlay");
             builder.AddAttribute(26, "onpointermove",
                 EventCallback.Factory.Create<PointerEventArgs>(this, OnPointerMovePan));
-            builder.AddAttribute(27, "onpointerup", EventCallback.Factory.Create(this, EndPan));
-            builder.AddAttribute(28, "onpointerleave", EventCallback.Factory.Create(this, EndPan));
+            builder.AddAttribute(27, "onpointerup", EventCallback.Factory.Create<PointerEventArgs>(this, EndPan));
+            builder.AddAttribute(28, "onpointerleave", EventCallback.Factory.Create<PointerEventArgs>(this, EndPan));
             builder.CloseElement();
+        }
+
+        if (layers.Length > 0)
+        {
+            ChartSeries.RenderLegend(builder, this,
+                [.. names.Select((n, i) => (n, n, ChartSeries.Color(Points, names, n), (string?)ChartSeries.Dash(i)))],
+                hiddenSeries, key => ChartSeries.ToggleAsync(hiddenSeries, key, OnLegendToggled), InTooltip is not null);
         }
 
         builder.OpenElement(29, "div");
         builder.AddAttribute(30, "class", "dx-chart-caption");
-        builder.AddContent(31, S["PointsCaption", "{0:N0} of {1:N0} points · {2}", selected.Length, Points.Count, Compute.Backend]);
+        builder.AddContent(31, S["PointsCaption", "{0:N0} of {1:N0} points · {2}", drawn, Points.Count, Compute.Backend]);
 
         if (zoomed)
         {
@@ -178,6 +303,9 @@ public sealed class DxAreaChart : ComponentBase
             builder.CloseElement();
         }
 
+        // Last, so its sequence number follows every sibling's: before them, opening or closing it re-created
+        // the legend and the Reset zoom button, and a focused one lost focus to the page.
+        tip.Render(builder, 980, this, PointId(selection.TipIndex), TooltipTemplate);
         builder.CloseElement();
     }
 
@@ -196,9 +324,7 @@ public sealed class DxAreaChart : ComponentBase
         StringBuilder line = new(selected.Length * 12);
         foreach (int index in selected)
         {
-            double px = ProjectX(index);
-            double py = baseline - ((yValues[index] - minY) / spanY * (Height - (2 * Padding)));
-            line.Append(F(px)).Append(',').Append(F(py)).Append(' ');
+            line.Append(F(ProjectX(index))).Append(',').Append(F(ProjectY(yValues[index], minY, spanY))).Append(' ');
         }
 
         string linePoints = line.ToString().TrimEnd();
@@ -212,6 +338,112 @@ public sealed class DxAreaChart : ComponentBase
         return (linePoints, areaPoints);
     }
 
+    private double ProjectY(double y, double minY, double spanY) =>
+        (Height - Padding) - ((y - minY) / spanY * (Height - (2 * Padding)));
+
+    // A round target on every drawn point, as DxLineChart draws them, numbered in drawing order: the one
+    // series' points, or each visible layer's top edge in stacking order.
+    private void BuildTargets(RenderTreeBuilder builder, (ChartPoint Point, int Index, double Y, string Label)[] drawn)
+    {
+        for (int m = 0; m < drawn.Length; m++)
+        {
+            (ChartPoint point, int index, double y, string label) = drawn[m];
+            string px = F(ProjectX(index));
+            string py = F(y);
+            builder.OpenElement(42, "line");
+            builder.SetKey(m);
+            builder.AddAttribute(43, "class", "dx-chart-hit" + tip.State(m));
+            builder.AddAttribute(44, "x1", px);
+            builder.AddAttribute(45, "y1", py);
+            builder.AddAttribute(46, "x2", px);
+            builder.AddAttribute(47, "y2", py);
+            builder.AddAttribute(48, "vector-effect", "non-scaling-stroke");
+            tip.Point(builder, 49, this, m, PointId(m), point, label, TooltipTemplate is not null);
+            builder.CloseElement();
+        }
+    }
+
+    // Each visible layer as a filled band from the top of the one below it (the zero line for the
+    // first) to its own top, which is stroked in the series' colour and dash.
+    // ponytail: a negative value stacks downward over the band below it; stack losses below zero to show one.
+    private void BuildLayers(RenderTreeBuilder builder, List<int> visible)
+    {
+        double[] sum = new double[selected.Length];
+        double[][] tops = new double[visible.Count][];
+        for (int v = 0; v < visible.Count; v++)
+        {
+            tops[v] = new double[selected.Length];
+            for (int j = 0; j < selected.Length; j++)
+            {
+                sum[j] += layers[visible[v]][selected[j]];
+                tops[v][j] = sum[j];
+            }
+        }
+
+        if (Percent)
+        {
+            foreach (double[] top in tops)
+            {
+                for (int j = 0; j < top.Length; j++)
+                {
+                    top[j] = sum[j] == 0 ? 0 : top[j] / sum[j];
+                }
+            }
+        }
+
+        double minY = Math.Min(0, tops.SelectMany(t => t).DefaultIfEmpty().Min());
+        double maxY = Math.Max(0, tops.SelectMany(t => t).DefaultIfEmpty().Max());
+        double spanY = maxY - minY == 0 ? 1 : maxY - minY;
+        string Edge(double[]? top, bool reverse)
+        {
+            IEnumerable<int> order = Enumerable.Range(0, selected.Length);
+            return string.Join(' ', (reverse ? order.Reverse() : order).Select(j =>
+                $"{F(ProjectX(selected[j]))},{F(ProjectY(top?[j] ?? 0, minY, spanY))}"));
+        }
+
+        for (int v = 0; v < visible.Count; v++)
+        {
+            string name = names[visible[v]];
+            string color = ChartSeries.Color(Points, names, name);
+            string top = Edge(tops[v], false);
+
+            builder.OpenElement(300, "g");
+            builder.SetKey(name);
+            builder.OpenElement(301, "polygon");
+            builder.AddAttribute(302, "class", "dx-area-layer dx-chart-reveal");
+            builder.AddAttribute(303, "style", $"fill:{color}");
+            builder.AddAttribute(304, "points", $"{top} {Edge(v > 0 ? tops[v - 1] : null, true)}");
+            builder.CloseElement();
+
+            builder.OpenElement(305, "polyline");
+            builder.AddAttribute(306, "class", "dx-chart-line dx-chart-reveal");
+            builder.AddAttribute(307, "fill", "none");
+            builder.AddAttribute(308, "vector-effect", "non-scaling-stroke");
+            builder.AddAttribute(309, "style", $"stroke:{color}");
+            string dash = ChartSeries.Dash(visible[v]);
+            if (dash.Length > 0)
+            {
+                builder.AddAttribute(310, "stroke-dasharray", dash);
+            }
+
+            builder.AddAttribute(311, "points", top);
+            builder.CloseElement();
+            builder.CloseElement();
+        }
+
+        // Each layer's targets on its top edge, reading the series' own value (its share under Percent).
+        BuildTargets(builder, [.. visible.SelectMany((l, v) => selected.Select((i, j) =>
+        {
+            ChartPoint point = sources[l][i];
+            string value = Percent
+                ? (sum[j] == 0 ? 0 : layers[l][i] / sum[j]).ToString("P1", CultureInfo.CurrentCulture)
+                : ChartSeries.Num(layers[l][i]);
+            return (point, i, ProjectY(tops[v][j], minY, spanY), $"{names[l]}, {point.Category ?? ChartSeries.Name(point.X)}: {value}");
+        }))]);
+    }
+
+    private string PointId(int index) => $"{chartId}-p{index}";
+
     /// <summary>Projects a point index onto the padded plotting area, over the full index domain —
     /// unchanged by zoom, exactly as before this feature existed.</summary>
     private double ProjectX(double index) =>
@@ -223,6 +455,12 @@ public sealed class DxAreaChart : ComponentBase
 
     private string ViewBox()
     {
+        // Until the first downsample sets the domain, it is still [0, 0]: 0/0 would make "NaN 0 NaN h".
+        if (zoom.DataMax <= zoom.DataMin)
+        {
+            return $"0 0 {Width} {Height}";
+        }
+
         double x0 = ViewBoxX(zoom.VisibleMin);
         double w = ViewBoxX(zoom.VisibleMax) - x0;
         return $"{F(x0)} 0 {F(w)} {Height}";
@@ -246,17 +484,31 @@ public sealed class DxAreaChart : ComponentBase
 
     private async Task StartPanAsync(PointerEventArgs e)
     {
+        // The pan starts before the width is measured, and the overlay goes up with it, so
+        // nothing of the drag is lost to the wait: moves are recorded and applied once the width
+        // is known, and a release during it ends the pan. Started after the await, a slow machine
+        // dropped quick drags, and could raise the overlay after the release, where it stayed.
+        isPanning = true;
+        panStartClientX = e.ClientX;
+        panLastClientX = e.ClientX;
+        panStartMeasuredWidth = 0;
+        panAppliedDelta = 0;
+
         double width = await ChartZoomInterop.MeasureWidthAsync(chartId);
         if (width <= 0)
         {
+            isPanning = false;
+            StateHasChanged();
             return;
         }
 
-        isPanning = true;
-        panStartClientX = e.ClientX;
         panStartMeasuredWidth = width;
-        panAppliedDelta = 0;
-        StateHasChanged();
+        if (panLastClientX != panStartClientX)
+        {
+            ApplyPan();
+            StateHasChanged();
+            await RaiseZoomChangedAsync();
+        }
     }
 
     private Task OnPointerMovePan(PointerEventArgs e)
@@ -266,22 +518,44 @@ public sealed class DxAreaChart : ComponentBase
             return Task.CompletedTask;
         }
 
-        double totalPixelDelta = e.ClientX - panStartClientX;
-        double totalDataDelta = -(totalPixelDelta * (zoom.VisibleSpan / panStartMeasuredWidth));
-        zoom.PanBy(totalDataDelta - panAppliedDelta);
-        panAppliedDelta = totalDataDelta;
+        panLastClientX = e.ClientX;
+        if (panStartMeasuredWidth <= 0)
+        {
+            return Task.CompletedTask; // applied when the measurement lands
+        }
+
+        ApplyPan();
         StateHasChanged();
         return RaiseZoomChangedAsync();
     }
 
-    private void EndPan()
+    private void ApplyPan()
     {
+        double totalPixelDelta = panLastClientX - panStartClientX;
+        double totalDataDelta = -(totalPixelDelta * (zoom.VisibleSpan / panStartMeasuredWidth));
+        zoom.PanBy(totalDataDelta - panAppliedDelta);
+        panAppliedDelta = totalDataDelta;
+    }
+
+    private void EndPan(PointerEventArgs e)
+    {
+        if (!isPanning)
+        {
+            return;
+        }
+
+        panLastClientX = e.ClientX;
         isPanning = false;
         StateHasChanged();
     }
 
     private async Task OnKeyDownAsync(KeyboardEventArgs e)
     {
+        if (!e.ShiftKey && !e.CtrlKey && tip.Key(e))
+        {
+            return;   // the points' keys; Shift+arrows pan
+        }
+
         switch (e.Key)
         {
             case "ArrowLeft":

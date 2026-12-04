@@ -3,7 +3,8 @@
 @using BlazorDX.Components
 @using BlazorDX.Primitives.Chat
 
-<PageTitle>Chat</PageTitle>
+<PageMeta Title="Blazor AI chat UI demo"
+          Description="DxChat renders assistant replies as Markdown through DxMarkdown and user turns as plain text. This demo answers with a canned reply." />
 
 <h1>BlazorDX Chat</h1>
 
@@ -18,7 +19,7 @@
 @code {
     private readonly List<ChatMessage> messages =
     [
-        new ChatMessage(ChatRole.Assistant, "Hi! Ask me about **BlazorDX** — try `headless` or `rust`."),
+        new ChatMessage(ChatRole.Assistant, "Hi! Ask me about **BlazorDX**. Try `headless` or `rust`."),
     ];
     private bool busy;
 
@@ -39,8 +40,8 @@
         string p = prompt.ToLowerInvariant();
         if (p.Contains("rust"))
         {
-            return "BlazorDX offloads heavy work to **Rust** compiled to `wasm32` — sort, "
-                + "filter, aggregate, downsample, and histogram binning, all with a managed C# fallback.";
+            return "BlazorDX runs some number crunching in **Rust** compiled to `wasm32`: single-column "
+                + "numeric sorts, totals, histogram binning and chart downsampling. Each has a managed C# fallback.";
         }
 
         if (p.Contains("headless"))
@@ -49,6 +50,6 @@
                 + "- Tier 2 *styled* components add CSS-variable theming\n\nSo you can restyle freely.";
         }
 
-        return $"You said: *{prompt}*. Ask about `rust` or `headless` for a real answer.";
+        return $"You said: *{prompt}*. Ask about `rust` or `headless` for a prepared answer.";
     }
 }

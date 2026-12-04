@@ -35,6 +35,22 @@ public sealed class DxBoxPlot : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// The tooltip's content for a group's box, over its <see cref="BoxPlotGroup"/> (see
+    /// <see cref="DxHistogram.TooltipTemplate"/>; <see cref="BoxPlotStatistics.Compute"/> gives its
+    /// quartiles). Unset, the tooltip shows the box's label (median, quartiles and range).
+    /// </summary>
+    [Parameter] public RenderFragment<BoxPlotGroup>? TooltipTemplate { get; set; }
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
+
+    private readonly string chartId = $"dx-boxplot-{Guid.NewGuid():N}";
+    private readonly ChartSelectionPrimitive selection = new();
+    private readonly ChartTip<BoxPlotGroup> tip;
+
+    public DxBoxPlot() => tip = new(selection, $"{chartId}-tip");
+
     [Inject] private IGridCompute Compute { get; set; } = default!;
 
     private static readonly string[] Palette =
@@ -115,8 +131,12 @@ public sealed class DxBoxPlot : ComponentBase
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "class", "dx-chart-svg");
         builder.AddAttribute(4, "viewBox", $"0 0 {Width} {Height}");
-        builder.AddAttribute(5, "role", "img");
+        builder.AddAttribute(5, "role", InTooltip is null ? "application" : "img");
         builder.AddAttribute(6, "aria-label", S["BoxPlotLabel", "Box plot with {0} groups", Groups.Count]);
+        if (InTooltip is null)
+        {
+            tip.Keys(builder, 7, this, Enumerable.Range(0, Groups.Count).Count(Drawn), BoxId);
+        }
 
         const double labelSpace = 22;
         double axisH = Height - labelSpace;
@@ -126,15 +146,16 @@ public sealed class DxBoxPlot : ComponentBase
         double slot = Groups.Count == 0 ? Width : (double)Width / Groups.Count;
         double boxWidth = Math.Max(8, slot * 0.35);
         double maxViolinWidth = Math.Max(boxWidth, slot * 0.7);
+        int box = 0;   // the boxes drawn, which the arrow keys walk
 
         for (int i = 0; i < Groups.Count; i++)
         {
             BoxPlotGroup group = Groups[i];
             Text(builder, (i * slot) + (slot / 2), Height - 4, group.Label);
 
-            if (group.Values.Count == 0 || stats.Count <= i)
+            if (!Drawn(i))
             {
-                continue;   // no data, or the async compute pass hasn't landed yet
+                continue;
             }
 
             double cx = (i * slot) + (slot / 2);
@@ -149,19 +170,26 @@ public sealed class DxBoxPlot : ComponentBase
             Whisker(builder, cx, Y(s.Min), Y(s.Q1), boxWidth * 0.5);
             Whisker(builder, cx, Y(s.Q3), Y(s.Max), boxWidth * 0.5);
 
+            string label = S["BoxPlotPointLabel", "{0}: median {1}, Q1 {2}, Q3 {3}, range {4}–{5}", group.Label, ChartSeries.Num(s.Median), ChartSeries.Num(s.Q1), ChartSeries.Num(s.Q3), ChartSeries.Num(s.Min), ChartSeries.Num(s.Max)];
             builder.OpenElement(30, "rect");
             builder.SetKey($"box{i}");
-            builder.AddAttribute(31, "class", "dx-boxplot-box dx-chart-drawin");
+            builder.AddAttribute(31, "class", "dx-boxplot-box dx-chart-drawin" + tip.State(box));
             builder.AddAttribute(32, "x", F(cx - (boxWidth / 2)));
             builder.AddAttribute(33, "y", F(Y(s.Q3)));
             builder.AddAttribute(34, "width", F(boxWidth));
             builder.AddAttribute(35, "height", F(Math.Max(1, Y(s.Q1) - Y(s.Q3))));
             builder.AddAttribute(36, "stroke", color);
             builder.AddAttribute(37, "style", $"animation-delay:{i * 30}ms");
-            builder.OpenElement(38, "title");
-            builder.AddContent(39,
-                S["BoxPlotPointLabel", "{0}: median {1}, Q1 {2}, Q3 {3}, range {4}–{5}", group.Label, Num(s.Median), Num(s.Q1), Num(s.Q3), Num(s.Min), Num(s.Max)]);
-            builder.CloseElement();
+            bool titled = tip.Point(builder, 137, this, box, BoxId(box), group, label, TooltipTemplate is not null);
+
+            box++;
+            if (titled)
+            {
+                builder.OpenElement(38, "title");
+                builder.AddContent(39, label);
+                builder.CloseElement();
+            }
+
             builder.CloseElement();
 
             builder.OpenElement(40, "line");
@@ -185,8 +213,14 @@ public sealed class DxBoxPlot : ComponentBase
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, BoxId(selection.TipIndex), TooltipTemplate);
         builder.CloseElement();
     }
+
+    private string BoxId(int box) => $"{chartId}-p{box}";
+
+    // Whether group i draws a box: not without data, or before the async compute pass has landed.
+    private bool Drawn(int i) => Groups[i].Values.Count > 0 && i < stats.Count;
 
     private static void Whisker(RenderTreeBuilder builder, double cx, double yFrom, double yTo, double capHalfWidth)
     {
@@ -250,6 +284,4 @@ public sealed class DxBoxPlot : ComponentBase
     }
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
-
-    private static string Num(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 }

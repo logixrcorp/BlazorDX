@@ -12,12 +12,12 @@ namespace BlazorDX.Components.Tests;
 /// add/remove/reorder; array-of-nested rows are the nested-object path repeated per
 /// element — including the "hardest case" combination, exercised end-to-end below.
 /// </summary>
-public sealed class NestedDxFormTests : TestContext
+public sealed class NestedDxFormTests : AsyncBunitContext
 {
     private static MeetingWithAttendeesFormModel Descriptor() => new();
 
     private IRenderedComponent<DxForm<MeetingWithAttendees>> RenderForm(MeetingWithAttendees model) =>
-        RenderComponent<DxForm<MeetingWithAttendees>>(p =>
+        Render<DxForm<MeetingWithAttendees>>(p =>
         {
             p.Add(f => f.Model, model);
             p.Add(f => f.Descriptor, Descriptor());
@@ -63,7 +63,7 @@ public sealed class NestedDxFormTests : TestContext
         MeetingWithAttendees model = new() { Title = "Sync" };
         IRenderedComponent<DxForm<MeetingWithAttendees>> form = RenderForm(model);
 
-        form.FindAll(".dx-fieldlist-add")[0].Click();   // Attendees' add button
+        form.FindAll(".dx-fieldlist-add.dx-btn")[0].Click();   // Attendees' add button
 
         Assert.Single(model.Attendees);
         Assert.IsType<Attendee>(model.Attendees[0]);

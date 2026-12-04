@@ -1,28 +1,37 @@
 @page "/privacy"
 
-@* Static-SSR content page. Plain-language privacy notice for the demo/showcase site.
-   NOTE: this is a good-faith description of the showcase site's minimal data handling,
+@* Static-SSR content page. Plain-language privacy notice for the public demo and docs site.
+   The third-party list comes from recording every route's network requests (2026-12-03), plus
+   the analytics script Cloudflare adds at its edge; record them again when a page adds an
+   external script, font, image or frame. ThirdPartyLoadTests keeps htmx on its 3 pages, the
+   Power BI SDK pinned, and /audit named here as the one page that writes to local storage.
+   NOTE: this is a good-faith description of the site's minimal data handling,
    not legal advice — have counsel review before relying on it. *@
 
-<PageTitle>Privacy — BlazorDX</PageTitle>
+<PageMeta Title="BlazorDX privacy notice"
+          Description="How the blazordx.com demo and documentation site handles personal data and cookies, and which outside services its pages load." />
 
 <section class="dx-section">
     <h1>Privacy</h1>
     <p class="dx-section-sub">
         This is the privacy notice for <strong>blazordx.com</strong>, the public demo and
-        documentation site for BlazorDX. Plain version: the site is a component showcase, and
-        it collects essentially no personal data.
+        documentation site for BlazorDX. The site has no accounts, and its server keeps nothing you
+        type into it. It does count visits, and some pages load files from other companies' servers. Both are
+        described below.
     </p>
 
     <h2>What we collect</h2>
     <ul>
-        <li><strong>No accounts, no sign-in, no forms that store your data.</strong> The demos
-            run in your browser; anything you type into a demo stays on the page.</li>
-        <li><strong>No analytics or advertising trackers.</strong> We do not use Google
-            Analytics, pixels, or similar tools, and we do not sell or share data.</li>
-        <li><strong>Standard server logs.</strong> Our hosting may briefly record technical
-            request data (IP address, user agent, timestamp) to operate and secure the site.
-            We do not use it to identify you.</li>
+        <li><strong>No accounts, and nothing you type is kept on the server.</strong> Most demos
+            run in your browser. The htmx form and the report viewer send what you enter to the
+            site's server, which sends back a result and stores nothing. The /audit checklist keeps
+            what you enter in your own browser, as the Cookies section below explains.</li>
+        <li><strong>Visit counts.</strong> Cloudflare, which serves the site, adds its Web Analytics
+            script to every page. The script reports page views and page load times to Cloudflare
+            and sets no cookies. We use no advertising trackers, and we do not sell or share data.</li>
+        <li><strong>Standard server logs.</strong> Cloudflare and our server may briefly record
+            technical request data (IP address, user agent, timestamp) to operate and secure the
+            site. We do not use it to identify you.</li>
     </ul>
 
     <h2>Cookies</h2>
@@ -32,17 +41,42 @@
         advertising or analytics cookies, so there is no consent banner to click. If that ever
         changes, we will ask for consent before setting non-essential cookies.
     </p>
+    <p>
+        The site also keeps 2 things in your browser's <strong>local storage</strong>. On /audit,
+        everything you enter, including your name, is saved there as you go, so you can stop and
+        come back. It is never sent to the server. Blazor, the framework the site runs on, saves a
+        hash of the site's code files there, to tell on a later visit whether your browser has
+        already downloaded them. Clearing this site's data in your browser deletes both.
+    </p>
 
     <h2>Third parties</h2>
     <p>
-        Some pages load open-source libraries from a public CDN (for example, htmx from unpkg).
-        Your browser contacts that CDN to fetch the script; we do not share personal data with it.
+        Your browser contacts the servers below on the pages listed. Each request gives that server
+        your IP address and browser details, as any web request does. We send none of them personal
+        data.
     </p>
+    <ul>
+        <li><strong>Cloudflare Web Analytics</strong> loads on every page, from
+            <code>static.cloudflareinsights.com</code>. Cloudflare adds the script as each page passes
+            through its network, so it is not in the site's source code.</li>
+        <li><strong>htmx</strong>, an open-source library, loads from <code>unpkg.com</code> on
+            /htmx, /htmx/doc and /reports.</li>
+        <li><strong>Google Fonts</strong> supplies the Fraunces and Source Serif 4 typefaces on
+            /insights and the pages under it, from <code>fonts.googleapis.com</code> and
+            <code>fonts.gstatic.com</code>.</li>
+        <li><strong>Microsoft Power BI</strong> runs on /powerbi. The page loads Microsoft's
+            <code>powerbi-client</code> library from <code>cdn.jsdelivr.net</code> and shows a
+            sample report in a frame from <code>app.powerbi.com</code>, which loads more files from
+            Microsoft's servers.</li>
+        <li><strong>GitHub</strong> serves 1 avatar image on /elements, from
+            <code>avatars.githubusercontent.com</code>.</li>
+    </ul>
 
     <h2>Your choices and rights</h2>
     <p>
-        Because we do not maintain personal profiles, there is nothing to log into, unsubscribe
-        from, or opt out of. If you believe we hold any information about you, you may ask us to
+        We keep no personal profiles, so there is no account to sign in to. A content blocker that
+        blocks <code>static.cloudflareinsights.com</code> stops the visit count, and every page still
+        works without it. If you believe we hold any information about you, you may ask us to
         access or delete it, or raise any privacy question, at
         <a href="mailto:privacy@blazordx.com">privacy@blazordx.com</a>. We will respond as
         required by applicable law.
@@ -50,6 +84,6 @@
 
     <h2>Changes</h2>
     <p class="dx-demo-meta">
-        We may update this notice as the site evolves. Last updated 2026-06-22.
+        We may update this notice. Last updated 2026-12-03.
     </p>
 </section>

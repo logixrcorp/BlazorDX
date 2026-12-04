@@ -214,6 +214,9 @@ guess is a schema violation the host rejects rather than a query that quietly ma
 guess that arrives anyway is answered with an error naming the real columns, so the model can
 correct itself instead of retrying blind.
 
+The tool returns and compares values. A column's `Format` changes what a person sees in the grid, and
+the tool still answers 182000 for a cell that shows 182,000.
+
 ### Honest partial answers
 
 `maxRows` caps what one call can return, and `take` is **clamped rather than rejected** — a model

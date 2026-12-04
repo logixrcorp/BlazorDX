@@ -5,9 +5,11 @@ namespace BlazorDX.E2E.Tests;
 
 /// <summary>
 /// WCAG 2.5.8 Target Size (Minimum): interactive reorder controls must present at
-/// least a 24x24 CSS-px hit area. axe-core cannot detect this — it needs real layout,
-/// not just the DOM — so it is verified here against the live browser box model. This
-/// is the automated guard for the target-size gap the accessibility audit flagged.
+/// least a 24x24 CSS-px hit area. axe's <c>target-size</c> rule now checks every swept
+/// route (AccessibilityE2ETests asks for WCAG 2.2 by tag), but only the DOM present at
+/// scan time: controls revealed by interaction, like the grid's column chooser, are
+/// verified here against the live browser box model. This is the automated guard for
+/// the target-size gap the accessibility audit flagged.
 /// </summary>
 [Collection("e2e")]
 public sealed class TargetSizeE2ETests(PlaywrightFixture fx)

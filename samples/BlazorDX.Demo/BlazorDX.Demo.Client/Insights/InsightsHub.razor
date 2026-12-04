@@ -1,14 +1,15 @@
 @page "/insights"
 @rendermode InteractiveWebAssembly
 
-<PageTitle>Insights</PageTitle>
+<PageMeta Title="BlazorDX Insights"
+          Description="The BlazorDX Insights hub. Nothing is published in it yet." NoIndex="@InsightsCatalog.IsEmpty" />
 
 <div class="dx-editorial">
     <header class="dx-editorial-hero">
         <span class="dx-editorial-kicker">Insights</span>
         <h1 class="dx-editorial-title">Articles, blog, and whitepapers</h1>
         <p class="dx-editorial-subtitle">
-            How BlazorDX is built, and why — from deep architecture pieces to short field notes.
+            Writing on how BlazorDX is built. Nothing is published yet.
         </p>
     </header>
 
@@ -16,17 +17,17 @@
         <a class="dx-insights-card" href="/insights/articles">
             <p class="dx-insights-card-category">Article</p>
             <p class="dx-insights-card-title">Articles</p>
-            <p class="dx-insights-card-summary">Long-form, deeply-researched pieces on a single feature's architecture.</p>
+            <p class="dx-insights-card-summary">Long-form pieces on a single feature's design.</p>
         </a>
         <a class="dx-insights-card" href="/insights/blog">
             <p class="dx-insights-card-category">Blog</p>
             <p class="dx-insights-card-title">Blog</p>
-            <p class="dx-insights-card-summary">Shorter, more frequent notes from the team.</p>
+            <p class="dx-insights-card-summary">Short notes, written in Markdown.</p>
         </a>
         <a class="dx-insights-card" href="/insights/whitepapers">
             <p class="dx-insights-card-category">Whitepaper</p>
             <p class="dx-insights-card-title">Whitepapers</p>
-            <p class="dx-insights-card-summary">Formal specifications and evaluations for procurement/security review.</p>
+            <p class="dx-insights-card-summary">Specifications and evaluations for procurement and security review.</p>
         </a>
     </div>
 

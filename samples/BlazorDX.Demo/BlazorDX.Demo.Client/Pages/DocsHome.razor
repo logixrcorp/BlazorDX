@@ -1,30 +1,25 @@
 @page "/docs"
-@rendermode InteractiveWebAssembly
 @using BlazorDX.Demo.Client
-@using BlazorDX.Demo.Client.Docs
 
-<PageTitle>BlazorDX — Documentation</PageTitle>
+<PageMeta Title="BlazorDX documentation"
+          Description="Parameter tables and live demo links for BlazorDX components, plus guides on theming, architecture and accessibility." />
 
-<div class="dx-docs">
-    <DocsSidebar Active="" />
-
-    <main class="dx-docs-main">
+<DocsShell Active="">
         <h1>BlazorDX documentation</h1>
         <p class="dx-lede">
-            A secure-by-default, headless, AOT-safe Blazor component system for .NET 10.
-            Pick a component from the sidebar for its API reference and a live demo, or
-            start here.
+            BlazorDX is a headless Blazor component library for .NET 10. Pick a component from the
+            sidebar for its parameters and its live demo where there is one, or start here.
         </p>
 
         <div class="dx-docs-llm">
             <div class="dx-docs-llm-text">
-                <strong>🤖 Building with an AI assistant?</strong>
-                <p>Download the single-file <strong>BlazorDX context guide</strong> (Markdown) — the rules,
-                   source-generator patterns, and component usage an LLM needs to generate correct
-                   BlazorDX code. Paste it into your assistant or drop it in your repo.</p>
+                <strong>Building with an AI assistant?</strong>
+                <p>Download the <strong>BlazorDX context guide</strong>, 1 Markdown file with the
+                   analyzer rules, the source-generator patterns and usage examples. Paste it into
+                   your assistant or keep it in your repo.</p>
             </div>
-            <a class="dx-btn-primary dx-docs-llm-btn" href="/blazordx-llms.md" download="blazordx-llms.md">
-                ⬇ Download blazordx-llms.md
+            <a class="dx-btn dx-btn-primary" href="/blazordx-llms.md" download="blazordx-llms.md">
+                Download blazordx-llms.md
             </a>
         </div>
 
@@ -32,51 +27,42 @@
         <CodeBlock Language="bash" Code="@Install" />
 
         <h2>Register services &amp; styles</h2>
-        <p class="dx-demo-meta">Register shared services in both the server and client projects — WASM pages prerender on the server too.</p>
+        <p class="dx-demo-meta"><code>AddBlazorDXCompute</code> registers the grid's compute service
+           (Rust in the browser, C# on the server) and the browser bridges. Call it in the server and
+           the client project, because WebAssembly pages also prerender on the server.</p>
         <CodeBlock Language="csharp" Code="@Register" />
 
         <h2>Your first component</h2>
-        <p class="dx-demo-meta">Mark a row type with <code>[GridRow]</code> and the generator emits a reflection-free accessor.</p>
+        <p class="dx-demo-meta">Mark a row type with <code>[GridRow]</code>. The source generator writes
+           <code>PersonGridAccessor</code>, which reads the cells without reflection.</p>
+        <CodeBlock Language="csharp" Code="@Row" />
         <CodeBlock Language="razor" Code="@Usage" />
 
         <h2>How these docs work</h2>
         <p class="dx-demo-meta">
-            Every component page shows a short description, an <strong>auto-generated
-            parameter reference</strong> (reflected from the component, so it never drifts
-            from the code), and a link to its interactive demo. Architecture and the
-            decision records live in <a href="https://github.com/blazordx/blazordx">the repo</a>
-            (ARCHITECTURE.md, docs/adr).
+            Every component page shows a short description and a parameter table, and most link to
+            a live demo. This docs site reads the parameters from the compiled component by
+            reflection; the library itself uses none. The architecture notes and decision records
+            are in <a href="https://github.com/logixrcorp/BlazorDX">the repo</a>
+            (docs/ARCHITECTURE.md, docs/adr).
         </p>
-
-        <div class="dx-docs-catgrid">
-            @foreach (string category in ComponentCatalog.Categories)
-            {
-                <div class="dx-docs-catcard">
-                    <h3>@category</h3>
-                    <ul>
-                        @foreach (DocEntry entry in ComponentCatalog.InCategory(category))
-                        {
-                            <li><a href="@($"/docs/{entry.Slug}")">@entry.Name</a></li>
-                        }
-                    </ul>
-                </div>
-            }
-        </div>
-    </main>
-</div>
+</DocsShell>
 
 @code {
-    private const string Install = """
-        dotnet add package BlazorDX.Components
-        dotnet add package BlazorDX.SourceGen
-        dotnet add package BlazorDX.Analyzers
+    // Public so the quick start on the home page shows the same code.
+    // tests/BlazorDX.Components.Tests/QuickStartTests.cs reads Register from this file,
+    // makes its builder.Services calls and renders its own copy of the Row and Usage grid.
+    public const string Install = """
+        dotnet add package BlazorDX.Components   # includes the source generator
+        dotnet add package BlazorDX.Analyzers    # optional build rules
         """;
 
-    private const string Register = """
-        // Program.cs (server AND client)
-        using BlazorDX.Interop;
+    public const string Register = """
+        // Program.cs, in the server and the client project
+        using BlazorDX.Components;
+        using BlazorDX.Compute;
 
-        builder.Services.AddBlazorDXInterop();   // browser → real bridges, else null
+        builder.Services.AddBlazorDXCompute();   // grid compute + browser bridges
         builder.Services.AddScoped<ToastService>();
 
         // App.razor <head>
@@ -84,15 +70,31 @@
         // <link rel="stylesheet" href="_content/BlazorDX.Components/dx-datagrid.css" />
         """;
 
-    private const string Usage = """
+    public const string Row = """
+        // Person.cs
+        using BlazorDX.Primitives.Grid;
+
+        [GridRow]
+        public sealed class Person
+        {
+            [GridColumn("Name", Order = 0)] public string Name { get; set; } = "";
+            [GridColumn("Age", Order = 1)] public int Age { get; set; }
+        }
+        """;
+
+    public const string Usage = """
+        @page "/people"
+        @rendermode InteractiveWebAssembly
         @using BlazorDX.Components
 
         <DxDataGrid TRow="Person" Items="people" Accessor="accessor"
-                    Selectable="true" Filterable="true" ShowExport="true" />
+                    Selectable="true" Filterable="true" ShowExport="true"
+                    KeyboardNavigation="true" />
 
         @code {
-            private readonly PersonGridAccessor accessor = new();   // source-generated
-            private IReadOnlyList<Person> people = Person.Load();
+            private readonly PersonGridAccessor accessor = new();   // generated
+            private readonly List<Person> people =
+                [new() { Name = "Ada", Age = 36 }, new() { Name = "Alan", Age = 41 }];
         }
         """;
 }

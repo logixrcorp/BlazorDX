@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + ARIA for the edge-anchored sheet (no-op browser bridges).</summary>
-public sealed class DxSheetTests : TestContext
+public sealed class DxSheetTests : AsyncBunitContext
 {
     public DxSheetTests()
     {
@@ -19,7 +19,7 @@ public sealed class DxSheetTests : TestContext
     [Fact]
     public void Renders_panel_with_dialog_role_and_side_class_when_open()
     {
-        IRenderedComponent<DxSheet> sheet = RenderComponent<DxSheet>(parameters => parameters
+        IRenderedComponent<DxSheet> sheet = Render<DxSheet>(parameters => parameters
             .Add(s => s.Open, true)
             .Add(s => s.Side, "left")
             .Add(s => s.AriaLabel, "Settings panel")
@@ -37,7 +37,7 @@ public sealed class DxSheetTests : TestContext
     [Fact]
     public void Renders_nothing_when_closed()
     {
-        IRenderedComponent<DxSheet> sheet = RenderComponent<DxSheet>(parameters => parameters
+        IRenderedComponent<DxSheet> sheet = Render<DxSheet>(parameters => parameters
             .Add(s => s.Open, false)
             .Add(s => s.ChildContent, (RenderFragment)(b => b.AddContent(0, "Body"))));
 
@@ -47,7 +47,7 @@ public sealed class DxSheetTests : TestContext
     [Fact]
     public void Defaults_to_right_side()
     {
-        IRenderedComponent<DxSheet> sheet = RenderComponent<DxSheet>(parameters => parameters
+        IRenderedComponent<DxSheet> sheet = Render<DxSheet>(parameters => parameters
             .Add(s => s.Open, true)
             .Add(s => s.ChildContent, (RenderFragment)(b => b.AddContent(0, "Body"))));
 

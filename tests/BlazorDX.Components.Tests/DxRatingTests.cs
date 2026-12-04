@@ -6,12 +6,12 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + interaction for the rating input.</summary>
-public sealed class DxRatingTests : TestContext
+public sealed class DxRatingTests : AsyncBunitContext
 {
     [Fact]
     public void Fills_stars_up_to_the_value()
     {
-        IRenderedComponent<DxRating> rating = RenderComponent<DxRating>(parameters => parameters
+        IRenderedComponent<DxRating> rating = Render<DxRating>(parameters => parameters
             .Add(r => r.Value, 3)
             .Add(r => r.Max, 5));
 
@@ -23,7 +23,7 @@ public sealed class DxRatingTests : TestContext
     public void Clicking_a_star_sets_the_value()
     {
         int bound = 1;
-        IRenderedComponent<DxRating> rating = RenderComponent<DxRating>(parameters => parameters
+        IRenderedComponent<DxRating> rating = Render<DxRating>(parameters => parameters
             .Add(r => r.Value, bound)
             .Add(r => r.ValueChanged, v => bound = v));
 
@@ -35,7 +35,7 @@ public sealed class DxRatingTests : TestContext
     public void Arrow_keys_increment_and_decrement()
     {
         int bound = 2;
-        IRenderedComponent<DxRating> rating = RenderComponent<DxRating>(parameters => parameters
+        IRenderedComponent<DxRating> rating = Render<DxRating>(parameters => parameters
             .Add(r => r.Value, bound)
             .Add(r => r.ValueChanged, v => bound = v));
 
@@ -46,7 +46,7 @@ public sealed class DxRatingTests : TestContext
     [Fact]
     public void ReadOnly_is_not_interactive()
     {
-        IRenderedComponent<DxRating> rating = RenderComponent<DxRating>(parameters => parameters
+        IRenderedComponent<DxRating> rating = Render<DxRating>(parameters => parameters
             .Add(r => r.Value, 2)
             .Add(r => r.ReadOnly, true));
 

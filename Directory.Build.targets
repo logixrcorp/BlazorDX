@@ -20,9 +20,12 @@
     Library projects ship as NuGet packages; the demo app and test projects do
     not. Scoped here (after the SDK sets OutputType) so the rule is expressed once.
     The shared README is packed into each package's root for the nuget.org page.
+    BlazorDX.SourceGen ships inside BlazorDX.Primitives: as a package of its own too, the
+    generator runs twice and the consumer's build fails on duplicate types (DX-41).
   -->
   <PropertyGroup Condition="'$(OutputType)' != 'Exe'
                             and '$(IsTestProject)' != 'true'
+                            and '$(MSBuildProjectName)' != 'BlazorDX.SourceGen'
                             and !$(MSBuildProjectName.StartsWith('BlazorDX.Demo'))">
     <IsPackable>true</IsPackable>
   </PropertyGroup>

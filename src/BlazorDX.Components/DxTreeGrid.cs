@@ -11,7 +11,9 @@ namespace BlazorDX.Components;
 /// <see cref="TreeGridPrimitive{TRow}"/>. The first column carries the expand/
 /// collapse twisty and indentation; the rest render like a normal grid. Markup
 /// uses <see cref="RenderTreeBuilder"/> with static sequence numbers and the
-/// inherited virtualization. Styling is CSS-variable-based (see dx-datagrid.css).
+/// inherited virtualization. The first column keeps to the start, where its indentation
+/// shows the depth; the others follow their <see cref="GridColumnAttribute.Align"/>.
+/// Styling is CSS-variable-based (see dx-datagrid.css).
 /// </summary>
 /// <typeparam name="TRow">The node type (a reference type).</typeparam>
 public sealed class DxTreeGrid<TRow> : TreeGridPrimitive<TRow>
@@ -50,6 +52,8 @@ public sealed class DxTreeGrid<TRow> : TreeGridPrimitive<TRow>
         builder.CloseElement();
     }
 
+    private string AlignClass(int column) => column == 0 ? string.Empty : Columns[column].AlignClass();
+
     private void BuildHeader(RenderTreeBuilder builder, string columnTemplate)
     {
         builder.OpenElement(6, "div");
@@ -60,7 +64,7 @@ public sealed class DxTreeGrid<TRow> : TreeGridPrimitive<TRow>
         for (int i = 0; i < Columns.Count; i++)
         {
             builder.OpenElement(10, "div");
-            builder.AddAttribute(11, "class", "dx-grid-th");
+            builder.AddAttribute(11, "class", "dx-grid-th" + AlignClass(i));
             builder.AddAttribute(12, "role", "columnheader");
 
             builder.OpenElement(13, "span");
@@ -121,7 +125,7 @@ public sealed class DxTreeGrid<TRow> : TreeGridPrimitive<TRow>
         for (int column = 0; column < Columns.Count; column++)
         {
             builder.OpenElement(30, "div");
-            builder.AddAttribute(31, "class", "dx-grid-cell");
+            builder.AddAttribute(31, "class", "dx-grid-cell" + AlignClass(column));
             builder.AddAttribute(32, "role", "gridcell");
 
             if (column == 0)

@@ -79,7 +79,19 @@ public sealed record FormFieldInfo(
     Type? NestedType = null,
     // Array-of-scalar only: the element's own scalar Kind. Null otherwise. Choices is
     // reused (not duplicated) for an array-of-enum's element choices.
-    FormFieldKind? ArrayElementKind = null);
+    FormFieldKind? ArrayElementKind = null)
+{
+    /// <summary>
+    /// Enum only: the visible text for each entry in <see cref="Choices"/>, by position, from
+    /// <c>[Display(Name = ...)]</c> on the enum's members. Null when every option shows its own value.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Choices"/> stays the value that is stored, that the AI tool schema lists and that
+    /// <c>ApplyArguments</c> accepts. This is not a constructor parameter because generated code calls the
+    /// constructor: a library built against an older version would fail at run time (DX-41).
+    /// </remarks>
+    public IReadOnlyList<string>? ChoiceLabels { get; init; }
+}
 
 /// <summary>A single validation failure: which field, and why.</summary>
 public sealed record FormValidationError(string Field, string Message);

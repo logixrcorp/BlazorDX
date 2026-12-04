@@ -10,7 +10,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + keyboard behavior for the styled menu (no-op browser bridges).</summary>
-public sealed class DxMenuTests : TestContext
+public sealed class DxMenuTests : AsyncBunitContext
 {
     private static readonly IReadOnlyList<MenuItem> Items =
     [
@@ -28,7 +28,7 @@ public sealed class DxMenuTests : TestContext
     [Fact]
     public void Renders_menu_items_with_roles_when_open()
     {
-        IRenderedComponent<DxMenu> menu = RenderComponent<DxMenu>(parameters => parameters
+        IRenderedComponent<DxMenu> menu = Render<DxMenu>(parameters => parameters
             .Add(m => m.Open, true)
             .Add(m => m.Items, Items)
             .Add(m => m.Trigger, (RenderFragment)(b => b.AddContent(0, "Open"))));
@@ -42,7 +42,7 @@ public sealed class DxMenuTests : TestContext
     [Fact]
     public void Disabled_item_is_marked_disabled()
     {
-        IRenderedComponent<DxMenu> menu = RenderComponent<DxMenu>(parameters => parameters
+        IRenderedComponent<DxMenu> menu = Render<DxMenu>(parameters => parameters
             .Add(m => m.Open, true)
             .Add(m => m.Items, Items)
             .Add(m => m.Trigger, (RenderFragment)(b => b.AddContent(0, "Open"))));
@@ -55,7 +55,7 @@ public sealed class DxMenuTests : TestContext
     [Fact]
     public void ArrowDown_moves_active_item_tabindex()
     {
-        IRenderedComponent<DxMenu> menu = RenderComponent<DxMenu>(parameters => parameters
+        IRenderedComponent<DxMenu> menu = Render<DxMenu>(parameters => parameters
             .Add(m => m.Open, true)
             .Add(m => m.Items, Items)
             .Add(m => m.Trigger, (RenderFragment)(b => b.AddContent(0, "Open"))));

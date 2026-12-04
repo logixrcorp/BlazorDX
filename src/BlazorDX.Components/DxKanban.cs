@@ -33,8 +33,8 @@ public sealed class KanbanColumn
 }
 
 /// <summary>
-/// A Kanban board: columns of cards that move by drag-and-drop (HTML5 native drag — no
-/// JS) across and within columns, or by keyboard (Alt+Up/Down to reorder within a
+/// A Kanban board: columns of cards that move by drag-and-drop (native HTML5 drag events,
+/// no custom JavaScript) across and within columns, or by keyboard (Alt+Up/Down to reorder within a
 /// column, Ctrl+Left/Right to move to an adjacent column), with focus following the
 /// moved card. Raises <see cref="OnChange"/> after any move. Styling via dx-display.css.
 /// </summary>

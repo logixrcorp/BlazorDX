@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using BlazorDX.Primitives.Diagnostics;
 
@@ -22,7 +21,7 @@ public partial class DataGridPrimitive<TRow>
     {
         StringBuilder csv = new();
         AppendCsvRow(csv, display => Columns[ColumnOrder[display]].Header);
-        foreach (int rowIndex in FilteredOrder())
+        foreach (int rowIndex in visibleOrder)
         {
             int captured = rowIndex;
             AppendCsvRow(csv, display => Accessor.GetCellText(Items[captured], ColumnOrder[display]));
@@ -33,7 +32,7 @@ public partial class DataGridPrimitive<TRow>
 
     /// <summary>Generates the CSV and triggers a client-side download.</summary>
     protected Task ExportCsvAsync() =>
-        Dom.DownloadTextAsync(ExportFileName, "text/csv;charset=utf-8", BuildCsv()).AsTask();
+        Dom.DownloadTextAsync(ExportFileName, CsvWriter.MimeType, BuildCsv()).AsTask();
 
     private void AppendCsvRow(StringBuilder csv, Func<int, string> cell)
     {
@@ -51,52 +50,14 @@ public partial class DataGridPrimitive<TRow>
             }
 
             first = false;
-            csv.Append(EscapeCsv(Field(cell(display))));
+            csv.Append(CsvWriter.Escape(Field(cell(display))));
         }
 
         csv.Append("\r\n");
     }
 
     // Applies formula-injection neutralization (when enabled) before any CSV/TSV quoting.
-    private string Field(string value) => SanitizeExportFormulas ? NeutralizeFormula(value) : value;
-
-    // CSV/Formula injection (CWE-1236): when a spreadsheet opens a CSV/TSV, a cell whose first
-    // character is one of these is evaluated as a formula or command. Prefixing a single quote
-    // forces the cell to text and defeats it, while leaving the visible value otherwise intact.
-    private static string NeutralizeFormula(string value)
-    {
-        if (value.Length == 0)
-        {
-            return value;
-        }
-
-        char first = value[0];
-        if (first is not ('=' or '+' or '-' or '@' or '\t' or '\r' or '\n'))
-        {
-            return value;
-        }
-
-        // A leading + or - on an otherwise-numeric value is a signed number, not a formula — don't
-        // mangle legitimate data. '=', '@', and the control characters are never valid leading data.
-        if (first is '+' or '-'
-            && double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out _))
-        {
-            return value;
-        }
-
-        return "'" + value;
-    }
-
-    private static string EscapeCsv(string value)
-    {
-        // Quote fields containing a delimiter, quote, or newline; double inner quotes.
-        if (value.IndexOfAny([',', '"', '\n', '\r']) < 0)
-        {
-            return value;
-        }
-
-        return $"\"{value.Replace("\"", "\"\"")}\"";
-    }
+    private string Field(string value) => SanitizeExportFormulas ? CsvWriter.NeutralizeFormula(value) : value;
 
     /// <summary>
     /// Builds tab-separated text (header + rows) for the clipboard. Copies the
@@ -107,7 +68,7 @@ public partial class DataGridPrimitive<TRow>
     {
         IEnumerable<int> rows = selectedRows.Count > 0
             ? rowOrder.Where(selectedRows.Contains)
-            : FilteredOrder();
+            : visibleOrder;
 
         StringBuilder tsv = new();
         AppendTsvRow(tsv, display => Columns[ColumnOrder[display]].Header);

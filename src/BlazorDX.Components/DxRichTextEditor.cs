@@ -74,6 +74,15 @@ public sealed class DxRichTextEditor : ComponentBase
     /// </summary>
     [Parameter] public EventCallback<ValueCommandArgs> OnValueCommand { get; set; }
 
+    /// <summary>
+    /// Optional source for which toggle commands (<c>bold</c>, <c>italic</c>, <c>underline</c>,
+    /// <c>strikeThrough</c>) are on at the current selection, which the toolbar renders as
+    /// <c>aria-pressed</c>. Asked after each selection change and each command. A model-driven
+    /// host (<see cref="OnCommand"/>) answers from its own model, so the state matches what its
+    /// toggle does; without one, the browser's <c>queryCommandState</c> answers.
+    /// </summary>
+    [Parameter] public Func<Task<IReadOnlyCollection<string>>>? FormatState { get; set; }
+
     [Inject] private IServiceProvider Services { get; set; } = default!;
 
     private DxStrings<DxRichTextEditor>? s;
@@ -83,6 +92,9 @@ public sealed class DxRichTextEditor : ComponentBase
     [Inject] private IRichTextInterop Interop { get; set; } = default!;
 
     private HtmlSanitizer ActiveSanitizer => Sanitizer ?? InertSanitizer;
+
+    // The toggle commands on at the current selection (see FormatState).
+    private IReadOnlyCollection<string> pressed = [];
 
     // Command and value are machine-facing and stay here; the glyph and label are user-facing and
     // resolve through the localizer in Tool() below. Splitting them keeps this table static (no
@@ -114,8 +126,9 @@ public sealed class DxRichTextEditor : ComponentBase
     /// <remarks>
     /// The letter glyphs are localized along with their labels: "B" for Bold is an English
     /// mnemonic, and a German toolbar wants "F" for <i>Fett</i>. The purely symbolic ones
-    /// (• ⇤ ↔ ⇥ ≡ 🔗 ⌫ and the x²/x₂ pair) carry no language and stay literal, the same rule
-    /// DX1003 applies when it ignores letter-free literals.
+    /// (• ⇤ ↔ ⇥ ≡ ⌫ and the x²/x₂ pair) carry no language and stay literal, the same rule
+    /// DX1003 applies when it ignores letter-free literals. x², x₂ and 1. still read as text, so
+    /// their label ends with the glyph: WCAG 2.5.3 wants visible text inside the accessible name.
     /// </remarks>
     private (string Glyph, string Label) Tool(string command) => command switch
     {
@@ -123,18 +136,18 @@ public sealed class DxRichTextEditor : ComponentBase
         "italic" => (S["ToolItalicGlyph", "I"], S["ToolItalic", "Italic"]),
         "underline" => (S["ToolUnderlineGlyph", "U"], S["ToolUnderline", "Underline"]),
         "strikeThrough" => (S["ToolStrikethroughGlyph", "S"], S["ToolStrikethrough", "Strikethrough"]),
-        "superscript" => ("x²", S["ToolSuperscript", "Superscript"]),
-        "subscript" => ("x₂", S["ToolSubscript", "Subscript"]),
+        "superscript" => ("x²", $"{S["ToolSuperscript", "Superscript"]} x²"),
+        "subscript" => ("x₂", $"{S["ToolSubscript", "Subscript"]} x₂"),
         "formatBlock" => (S["ToolHeadingGlyph", "H"], S["ToolHeading", "Heading"]),
         "insertUnorderedList" => ("•", S["ToolBulletList", "Bullet list"]),
-        "insertOrderedList" => ("1.", S["ToolNumberedList", "Numbered list"]),
+        "insertOrderedList" => ("1.", $"{S["ToolNumberedList", "Numbered list"]} 1."),
         "justifyLeft" => ("⇤", S["ToolAlignLeft", "Align left"]),
         "justifyCenter" => ("↔", S["ToolAlignCenter", "Align center"]),
         "justifyRight" => ("⇥", S["ToolAlignRight", "Align right"]),
         "justifyFull" => ("≡", S["ToolJustify", "Justify"]),
         "outdent" => ("⇤|", S["ToolDecreaseIndent", "Decrease indent"]),
         "indent" => ("|⇥", S["ToolIncreaseIndent", "Increase indent"]),
-        "createLink" => ("🔗", S["ToolInsertLink", "Insert link"]),
+        "createLink" => (string.Empty, S["ToolInsertLink", "Insert link"]),
         "removeFormat" => ("⌫", S["ToolClearFormatting", "Clear formatting"]),
 
         // Unreachable while Tools is the only caller, but a switch expression needs it and a
@@ -183,11 +196,20 @@ public sealed class DxRichTextEditor : ComponentBase
             builder.AddAttribute(8, "class", "dx-rte-tool");
             builder.AddAttribute(9, "title", label);
             builder.AddAttribute(10, "aria-label", label);
+            // Toggles state whether they are on (WCAG 4.1.2); one-shot commands get no
+            // aria-pressed (a null value omits the attribute).
+            builder.AddAttribute(11, "aria-pressed",
+                IsToggle(command) ? (pressed.Contains(command) ? "true" : "false") : null);
             // Keep the editor's selection — don't let the button steal focus.
-            builder.AddAttribute(11, "onmousedown", EventCallback.Factory.Create<MouseEventArgs>(this, () => { }));
-            builder.AddEventPreventDefaultAttribute(12, "onmousedown", true);
-            builder.AddAttribute(13, "onclick", EventCallback.Factory.Create(this, () => CommandAsync(command, value)));
-            builder.AddContent(14, glyph);
+            builder.AddAttribute(12, "onmousedown", EventCallback.Factory.Create<MouseEventArgs>(this, () => { }));
+            builder.AddEventPreventDefaultAttribute(13, "onmousedown", true);
+            builder.AddAttribute(14, "onclick", EventCallback.Factory.Create(this, () => CommandAsync(command, value)));
+            builder.AddContent(15, glyph);
+            if (command == "createLink")
+            {
+                Icon.Add(builder, 16, Icon.Link);
+            }
+
             builder.CloseElement();
         }
 
@@ -240,7 +262,25 @@ public sealed class DxRichTextEditor : ComponentBase
         // Ctrl/Cmd keyboard shortcuts route through the same command/history path as the
         // toolbar, with the bridge suppressing the browser's native (model-bypassing) defaults.
         await Interop.SubscribeShortcutsAsync(editorId, OnShortcut);
+        await Interop.SubscribeSelectionAsync(editorId, OnSelectionChange);
     }
+
+    // The bridge calls this on each selection change in the surface, with the browser's state.
+    private void OnSelectionChange(string formats) => _ = InvokeAsync(() => RefreshPressedAsync(formats));
+
+    // Re-reads which toggles are on: from the host when it supplies FormatState, otherwise from
+    // the browser (the report it just sent, or a fresh read).
+    private async Task RefreshPressedAsync(string? browserFormats = null)
+    {
+        pressed = FormatState is not null
+            ? await FormatState()
+            : (browserFormats ?? await Interop.GetFormatStateAsync())
+                .Split(',', StringSplitOptions.RemoveEmptyEntries);
+        StateHasChanged();
+    }
+
+    private static bool IsToggle(string command) =>
+        command is "bold" or "italic" or "underline" or "strikeThrough";
 
     // The bridge calls this (off the JS keydown) with a mapped command; marshal back onto the
     // renderer's context and run it through the normal command/history path.
@@ -360,6 +400,10 @@ public sealed class DxRichTextEditor : ComponentBase
         }
 
         await SyncFromDomAsync();
+
+        // execCommand can change the state without moving the selection (bold at a caret), so
+        // no selectionchange follows: read it here. A model host's re-seed moves the selection.
+        await RefreshPressedAsync();
     }
 
     private static bool IsModelCommand(string command) =>

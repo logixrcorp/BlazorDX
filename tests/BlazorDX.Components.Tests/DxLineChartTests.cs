@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + downsampling for the line chart (managed compute backend).</summary>
-public sealed class DxLineChartTests : TestContext
+public sealed class DxLineChartTests : AsyncBunitContext
 {
     public DxLineChartTests()
     {
@@ -23,7 +23,7 @@ public sealed class DxLineChartTests : TestContext
         IReadOnlyList<ChartPoint> data = Enumerable.Range(0, 1000)
             .Select(i => new ChartPoint(X: i, Y: Math.Sin(i / 40.0))).ToList();
 
-        IRenderedComponent<DxLineChart> chart = RenderComponent<DxLineChart>(parameters => parameters
+        IRenderedComponent<DxLineChart> chart = Render<DxLineChart>(parameters => parameters
             .Add(c => c.Points, data)
             .Add(c => c.Threshold, 100));
 
@@ -38,7 +38,7 @@ public sealed class DxLineChartTests : TestContext
         IReadOnlyList<ChartPoint> data = Enumerable.Range(0, 500)
             .Select(i => new ChartPoint(X: i, Y: i)).ToList();
 
-        IRenderedComponent<DxLineChart> chart = RenderComponent<DxLineChart>(parameters => parameters
+        IRenderedComponent<DxLineChart> chart = Render<DxLineChart>(parameters => parameters
             .Add(c => c.Points, data)
             .Add(c => c.Threshold, 80));
 

@@ -39,11 +39,11 @@
     ],
     "dest": "_site",
     "globalMetadata": {
-      "_appTitle": "BlazorDX API Reference",
+      "_appTitle": "BlazorDX",
       "_appName": "BlazorDX",
-      "_appFooter": "BlazorDX — MIT licensed. Generated API reference, always in sync with the source's XML doc comments.",
+      "_appFooter": "BlazorDX is MIT licensed. This reference is generated from the XML doc comments in the source. Guides and live demos are at <a href=\"https://blazordx.com/docs\">blazordx.com/docs</a>.",
       "_enableSearch": true
     },
-    "template": ["default", "modern"]
+    "template": ["default", "modern", "template"]
   }
 }

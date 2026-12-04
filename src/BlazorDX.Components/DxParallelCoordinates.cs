@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text;
+using BlazorDX.Primitives.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace BlazorDX.Components;
 
@@ -29,7 +31,22 @@ public sealed class DxParallelCoordinates : ComponentBase
 
     [Parameter] public EventCallback<ParallelCoordinateRow> OnRowSelected { get; set; }
 
-    private bool Interactive => OnRowSelected.HasDelegate;
+    /// <summary>The rows to highlight, by <see cref="ParallelCoordinateRow.Label"/>: the rest fade, these draw thicker (see <see cref="DxBarChart.Highlight"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <summary>The selected rows, by <see cref="ParallelCoordinateRow.Label"/> (see <see cref="DxBarChart.Selected"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <summary>The tooltip's content for a row's line, over its <see cref="ParallelCoordinateRow"/> (see <see cref="DxTreemap.TooltipTemplate"/>).</summary>
+    [Parameter] public RenderFragment<ParallelCoordinateRow>? TooltipTemplate { get; set; }
+
+    private readonly string chartId = $"dx-parallel-{Guid.NewGuid():N}";
+    private readonly ChartSelectionPrimitive selection = new();
+    private readonly ChartTip<ParallelCoordinateRow> tip;
+
+    public DxParallelCoordinates() => tip = new(selection, $"{chartId}-tip");
+
+    private bool Interactive => OnRowSelected.HasDelegate || TooltipTemplate is not null;
 
     [Inject] private IServiceProvider Services { get; set; } = default!;
 
@@ -48,7 +65,7 @@ public sealed class DxParallelCoordinates : ComponentBase
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "class", "dx-chart-svg");
         builder.AddAttribute(4, "viewBox", $"0 0 {Width} {Height}");
-        builder.AddAttribute(5, "role", "img");
+        builder.AddAttribute(5, "role", interactive ? "application" : "img");
         builder.AddAttribute(6, "aria-label", S["ParallelCoordinatesLabel", "Parallel coordinates chart of {0} rows over {1} axes", Rows.Count, n]);
 
         if (n < 2 || Rows.Count == 0)
@@ -111,7 +128,8 @@ public sealed class DxParallelCoordinates : ComponentBase
                 points.Append(F(X(a))).Append(',').Append(F(Y(a, value))).Append(' ');
             }
 
-            string css = "dx-parallel-line dx-chart-reveal";
+            string css = "dx-parallel-line dx-chart-reveal" + ChartSeries.Emphasis(Highlight, Selected, row.Label);
+            bool titled = true;
             builder.OpenElement(30, "polyline");
             builder.SetKey($"row{r}");
             builder.AddAttribute(31, "class", css);
@@ -123,17 +141,31 @@ public sealed class DxParallelCoordinates : ComponentBase
             {
                 ParallelCoordinateRow captured = row;
                 builder.AddAttribute(35, "tabindex", "0");
+                builder.AddAttribute(136, "role", "button");
                 builder.AddAttribute(36, "aria-label", row.Label);
+                ChartSeries.Pressed(builder, 236, Selected, row.Label);
                 builder.AddAttribute(37, "onclick", EventCallback.Factory.Create(this, () => OnRowSelected.InvokeAsync(captured)));
+                builder.AddAttribute(137, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(
+                    this, e => !tip.Escape(e) && e.Key is "Enter" or " " ? OnRowSelected.InvokeAsync(captured) : Task.CompletedTask));
+                builder.AddAttribute(1371, "data-dx-nav-keys", string.Empty);   // Space selects without scrolling the page
+                builder.AddAttribute(1372, "id", $"{chartId}-p{r}");
+                tip.Own(builder, 1373, this, r);
+                titled = tip.Mark(builder, 1377, r, row, row.Label, TooltipTemplate is not null);
             }
 
-            builder.OpenElement(38, "title");
-            builder.AddContent(39, row.Label);
-            builder.CloseElement();
+            if (titled)
+            {
+                builder.OpenElement(38, "title");
+                builder.AddContent(39, row.Label);
+                builder.CloseElement();
+            }
+
             builder.CloseElement();
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, $"{chartId}-p{selection.TipIndex}", TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight);
         builder.CloseElement();
     }
 

@@ -6,6 +6,19 @@ namespace BlazorDX.Analyzers.Tests;
 /// <summary>Proves the build-time governance rules actually fire.</summary>
 public sealed class GovernanceAnalyzerTests
 {
+    /// <summary>
+    /// A compiler skips an analyzer or generator built against a newer Roslyn than its own, and the consumer's build
+    /// then fails on the missing generated types. The first .NET 10 SDK (10.0.100) has Roslyn 5.0 (DX-41). The source
+    /// generator takes its Roslyn from the same line of Directory.Packages.props.
+    /// </summary>
+    [Fact]
+    public void The_packages_load_in_the_first_NET_10_SDK()
+    {
+        Version? roslyn = typeof(FileLengthAnalyzer).Assembly.GetReferencedAssemblies().Single(a => a.Name == "Microsoft.CodeAnalysis").Version;
+
+        Assert.True(roslyn <= new Version(5, 0, 0, 0), $"built against Roslyn {roslyn}");
+    }
+
     [Fact]
     public async Task DX1000_fires_for_a_file_over_the_cap()
     {

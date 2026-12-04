@@ -25,6 +25,24 @@ public sealed class ManagedGridComputeTests
         Assert.Equal([0, 2, 1], order);
     }
 
+    // The same expectations as grid.rs's nan_sorts_below_every_number.
+    [Theory]
+    [InlineData(false, new[] { 1, 4, 3, 2, 0 })]
+    [InlineData(true, new[] { 0, 2, 3, 1, 4 })]
+    public async Task Sort_puts_nan_below_every_number_and_keeps_equal_rows_in_order(bool descending, int[] expected)
+    {
+        double[] values = [1.0, double.NaN, 0.5, double.NegativeInfinity, double.NaN];
+        int[] order = await compute.SortAsync(values, descending);
+        Assert.Equal(expected, order);
+    }
+
+    [Fact]
+    public async Task Sort_keeps_a_long_run_of_equal_values_in_row_order()
+    {
+        int[] order = await compute.SortAsync(new double[1000], descending: true);
+        Assert.Equal(Enumerable.Range(0, 1000), order);
+    }
+
     [Fact]
     public async Task Filter_returns_indices_at_or_above_threshold()
     {
@@ -98,6 +116,17 @@ public sealed class ManagedGridComputeTests
         // -1 and 9 are out of range, NaN skipped; 0.5 sits on the bin boundary -> bin 1.
         int[] counts = await compute.HistogramAsync([-1.0, 0.5, double.NaN, 9.0], 2, 0.0, 1.0);
         Assert.Equal([0, 1], counts);
+    }
+
+    // (int)NaN is 0 here, as in Rust, and below 0 in the browser, where this threw.
+    [Theory]
+    [InlineData(double.NaN, 4.0)]
+    [InlineData(1.0, double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity, 4.0)]
+    public async Task Histogram_of_a_range_without_bounds_counts_in_the_first_bin(double min, double max)
+    {
+        int[] counts = await compute.HistogramAsync([1.0, 2.0, 4.0], 4, min, max);
+        Assert.Equal([3, 0, 0, 0], counts);
     }
 
     [Fact]

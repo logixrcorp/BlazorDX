@@ -105,6 +105,7 @@ public sealed class DxChat : ComponentBase
         builder.AddAttribute(17, "class", "dx-chat-msg dx-chat-assistant");
         builder.OpenElement(18, "div");
         builder.AddAttribute(19, "class", "dx-chat-bubble dx-chat-typing");
+        builder.AddAttribute(13, "role", "img");
         builder.AddAttribute(20, "aria-label", S["AssistantTyping", "Assistant is typing"]);
         for (int i = 0; i < 3; i++)
         {

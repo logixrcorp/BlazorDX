@@ -20,7 +20,7 @@ public sealed class ManagedGridCompute : IGridCompute
         Array.Sort(order, (left, right) =>
         {
             int comparison = values[left].CompareTo(values[right]);
-            return descending ? -comparison : comparison;
+            return comparison == 0 ? left.CompareTo(right) : descending ? -comparison : comparison;
         });
 
         return ValueTask.FromResult(order);
@@ -84,12 +84,9 @@ public sealed class ManagedGridCompute : IGridCompute
                 continue;
             }
 
-            int bin = (int)((value - min) / span * bins);
-            if (bin > last)
-            {
-                bin = last;   // value == max
-            }
-
+            // value == max is past the last bin. A NaN or infinite range gives (int)NaN: 0 on the server and in Rust,
+            // but below 0 in the browser.
+            int bin = Math.Clamp((int)((value - min) / span * bins), 0, last);
             counts[bin]++;
         }
 

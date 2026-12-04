@@ -1,123 +1,87 @@
 @page "/mail"
-@layout MailLayout
 @rendermode InteractiveWebAssembly
 @using System.Text.RegularExpressions
 @using BlazorDX.Components
 @using BlazorDX.Security
 @inject MailStore Store
 
-<PageTitle>Mailbox — @FolderLabel</PageTitle>
+<PageMeta Title="@($"{FolderLabel}, Mailbox demo")" Description="@($"{FolderLabel} in Mailbox, a sample email client built with BlazorDX, with a folder list, a searchable message list and a reading pane.")" />
 
-<div class="mail-app">
-    <aside class="mail-folders" aria-label="Folders">
-        <button type="button" class="mail-compose" @onclick="OpenCompose">✎ Compose</button>
+<p class="app-nav"><strong>Mailbox</strong> Email client</p>
+<div class="app-panes app-mail">
+    <aside class="app-folders" aria-label="Folders">
+        <DxButton OnClick="OpenCompose" Text="Compose" />
         @foreach (MailFolderInfo f in Store.Folders)
         {
             int unread = Store.UnreadCount(f.Kind);
-            <button type="button"
-                    class="mail-folder @(f.Kind == folder ? "mail-folder-on" : "")"
-                    @onclick="() => SelectFolder(f.Kind)">
-                <span class="mail-folder-ico">@f.Icon</span>
-                <span class="mail-folder-name">@f.Label</span>
-                @if (unread > 0)
-                {
-                    <span class="mail-folder-badge">@unread</span>
-                }
+            <button type="button" aria-current="@(f.Kind == folder ? "true" : null)" @onclick="() => SelectFolder(f.Kind)">
+                @f.Label @if (unread > 0) { <span>@($" {unread} unread")</span> }
             </button>
         }
     </aside>
 
-    <section class="mail-list" aria-label="Messages">
-        <div class="mail-search">
-            <input type="search" placeholder="Search mail" aria-label="Search mail"
-                   @bind="search" @bind:event="oninput" />
-        </div>
+    <section aria-label="Messages">
+        <h1>@FolderLabel</h1>
+        <input type="search" class="dx-demo-input" placeholder="Search mail" aria-label="Search mail"
+               @bind="search" @bind:event="oninput" />
         @if (Messages.Count == 0)
         {
-            <p class="mail-empty">No messages.</p>
+            <p class="dx-demo-meta">No messages.</p>
         }
-        else
-        {
+        <ul class="app-messages">
             @foreach (MailMessage m in Messages)
             {
-                <button type="button"
-                        class="mail-item @(m.Id == selected?.Id ? "mail-item-on" : "") @(m.Unread ? "mail-item-unread" : "")"
-                        @onclick="() => Open(m)">
-                    <span class="mail-avatar" aria-hidden="true">@m.Initials</span>
-                    <span class="mail-item-main">
-                        <span class="mail-item-top">
-                            <span class="mail-item-from">@(folder == MailFolderKind.Sent ? $"To: {m.To}" : m.From)</span>
-                            <span class="mail-item-time">@m.TimeLabel</span>
-                        </span>
-                        <span class="mail-item-subject">@m.Subject</span>
-                        <span class="mail-item-preview">@m.Preview</span>
-                    </span>
-                    <span class="mail-star @(m.Starred ? "mail-star-on" : "")"
-                          role="button" aria-label="Toggle star"
-                          @onclick="() => Store.ToggleStar(m)" @onclick:stopPropagation="true">★</span>
-                </button>
+                <li @key="m">
+                    <button type="button" aria-current="@(m == selected ? "true" : null)" @onclick="() => Open(m)">
+                        <span class="@(m.Unread ? "app-unread" : null)">@(folder == MailFolderKind.Sent ? $"To: {m.To}" : m.From)</span>
+                        <span>@m.TimeLabel</span>
+                        <strong>@m.Subject</strong>
+                        <span>@m.Preview</span>
+                    </button>
+                    <button type="button" aria-label="Star @m.Subject" aria-pressed="@(m.Starred ? "true" : "false")" @onclick="() => Store.ToggleStar(m)">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4-5.7-3.1-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg>
+                    </button>
+                </li>
             }
-        }
+        </ul>
     </section>
 
-    <section class="mail-read" aria-label="Reading pane">
+    <section aria-label="Reading pane">
         @if (selected is null)
         {
-            <div class="mail-read-empty">
-                <span class="mail-read-empty-ico">✉</span>
-                <p>Select a message to read it.</p>
-            </div>
+            <p class="dx-demo-meta">Select a message to read it.</p>
         }
         else
         {
-            <div class="mail-read-head">
-                <h1>@selected.Subject</h1>
-                <div class="mail-read-actions">
-                    <button type="button" class="mail-btn" @onclick="() => Store.ToggleStar(selected)">
-                        @(selected.Starred ? "★ Starred" : "☆ Star")
-                    </button>
-                    <button type="button" class="mail-btn" @onclick="Archive">🗄 Archive</button>
-                    <button type="button" class="mail-btn" @onclick="Delete">🗑 Delete</button>
-                    <button type="button" class="mail-btn mail-btn-primary" @onclick="Reply">↩ Reply</button>
-                </div>
-            </div>
-            <div class="mail-read-meta">
-                <span class="mail-avatar mail-avatar-lg" aria-hidden="true">@selected.Initials</span>
-                <div>
-                    <div class="mail-read-from">@selected.From <span class="mail-read-email">&lt;@selected.FromEmail&gt;</span></div>
-                    <div class="mail-read-to">to @selected.To · @selected.Received.ToString("dddd, MMM d, yyyy HH:mm")</div>
-                </div>
-                @if (selected.Labels.Count > 0)
+            <h2>@selected.Subject</h2>
+            <p class="dx-demo-meta">
+                @selected.From &lt;@selected.FromEmail&gt; to @selected.To<br />
+                @selected.Received.ToString("dddd, MMM d, yyyy HH:mm")
+                @foreach (string label in selected.Labels)
                 {
-                    <div class="mail-labels">
-                        @foreach (string label in selected.Labels)
-                        {
-                            <span class="mail-label">@label</span>
-                        }
-                    </div>
+                    @(" ")<DxBadge Text="@label" />
                 }
+            </p>
+            <div class="dx-actions">
+                <DxButton OnClick="Reply" Text="Reply" />
+                <DxButton OnClick="() => Store.ToggleStar(selected)" Variant="secondary" Text="@(selected.Starred ? "Remove star" : "Star")" />
+                <DxButton OnClick="Archive" Variant="secondary" Text="Archive" />
+                <DxButton OnClick="Delete" Variant="secondary" Text="Delete" />
             </div>
-            <article class="mail-body">@sanitizer.Sanitize(selected.BodyHtml)</article>
+            <article>@sanitizer.Sanitize(selected.BodyHtml)</article>
         }
     </section>
 </div>
 
 <DxSheet @bind-Open="composeOpen" Side="right" AriaLabel="Compose message">
-    <div class="mail-compose-form">
+    <div class="app-form">
         <h2>New message</h2>
-        <label class="mail-field">
-            <span>To</span>
-            <input type="text" @bind="draftTo" placeholder="name@example.com" />
-        </label>
-        <label class="mail-field">
-            <span>Subject</span>
-            <input type="text" @bind="draftSubject" placeholder="Subject" />
-        </label>
-        <span class="mail-field-label">Message</span>
+        <label>To <input type="text" class="dx-demo-input" @bind="draftTo" placeholder="name@example.com" /></label>
+        <label>Subject <input type="text" class="dx-demo-input" @bind="draftSubject" placeholder="Subject" /></label>
         <DxRichTextEditor @bind-Value="draftBody" Sanitizer="sanitizer" AriaLabel="Message body" />
-        <div class="mail-compose-actions">
-            <button type="button" class="mail-btn" @onclick="() => composeOpen = false">Cancel</button>
-            <button type="button" class="mail-btn mail-btn-primary" @onclick="SendDraft">Send</button>
+        <div class="dx-actions">
+            <DxButton OnClick="SendDraft" Text="Send" />
+            <DxButton OnClick="() => composeOpen = false" Variant="secondary" Text="Cancel" />
         </div>
     </div>
 </DxSheet>

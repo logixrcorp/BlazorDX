@@ -1,0 +1,69 @@
+@page "/small-multiples"
+@rendermode InteractiveWebAssembly
+@using System.Globalization
+@using BlazorDX.Components
+
+<PageMeta Title="Blazor small multiples charts demo"
+          Description="DxSmallMultiples draws one chart per facet on a shared value scale, in a grid whose reading and Tab order follow the layout." />
+
+<h1>BlazorDX small multiples</h1>
+
+<p class="dx-demo-meta">
+    A <code>DxSmallMultiples</code> draws one chart per facet on one shared scale, so the same value is
+    the same height in every chart and West's climb past the others reads at a glance. The grid fills
+    a row before starting the next, and reading order and Tab order follow it (right to left under
+    <code>?dir=rtl</code>). Select a bar (click it, or Tab to a chart, move with the arrow keys and
+    press Enter) to read it below. Every number here is made up.
+</p>
+
+<h2>Sales by region and quarter</h2>
+<DxSmallMultiples TRow="Sale" Rows="sales" Facet="s => s.Region" Point="s => new ChartPoint(Category: s.Quarter, Y: s.Amount)">
+    <DxBarChart Points="context.Points" Min="context.Min" Max="context.Max" Width="240" Height="160"
+                OnPointSelected="e => Select(context.Facet, e)" />
+</DxSmallMultiples>
+<p class="dx-demo-meta">Selected: <strong>@selected</strong></p>
+
+<h2 style="margin-top:32px">Visitors by site and month</h2>
+<p class="dx-demo-meta">
+    Line charts take the same shared scale: the shop's traffic sits high in its chart and the help
+    centre's low in its own, where each fitted to its own data would draw them alike.
+</p>
+<DxSmallMultiples TRow="Visit" Rows="visits" Facet="v => v.Site" Point="v => new ChartPoint(X: v.Month, Y: v.Visitors)">
+    <DxLineChart Points="context.Points" Min="context.Min" Max="context.Max" Width="240" Height="120" />
+</DxSmallMultiples>
+
+@code {
+    private sealed record Sale(string Region, string Quarter, double Amount);
+
+    private sealed record Visit(string Site, int Month, double Visitors);
+
+    private static readonly (string Region, double[] Amounts)[] Regions =
+    [
+        ("North", [320, 280, 240, 210]),
+        ("South", [410, 450, 470, 520]),
+        ("East", [380, 390, 360, 400]),
+        ("West", [300, 480, 690, 880]),
+    ];
+
+    private readonly List<Sale> sales =
+    [
+        .. from r in Regions
+           from q in Enumerable.Range(0, 4)
+           select new Sale(r.Region, "Q" + (q + 1).ToString(CultureInfo.InvariantCulture), r.Amounts[q]),
+    ];
+
+    private readonly List<Visit> visits =
+    [
+        .. from m in Enumerable.Range(1, 12)
+           select new Visit("Shop", m, 1200 + (m * 60) + ((m * 37) % 5 * 40)),
+        .. from m in Enumerable.Range(1, 12)
+           select new Visit("Blog", m, 700 + ((m * 53) % 7 * 50)),
+        .. from m in Enumerable.Range(1, 12)
+           select new Visit("Help centre", m, 300 + ((m * 29) % 4 * 30)),
+    ];
+
+    private string selected = "nothing yet";
+
+    private void Select(string facet, ChartPointEventArgs e) =>
+        selected = $"{facet}, {e.Point.Category}: {e.Point.Y.ToString("N0", CultureInfo.CurrentCulture)}";
+}

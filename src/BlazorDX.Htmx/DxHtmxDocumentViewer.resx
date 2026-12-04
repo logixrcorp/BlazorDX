@@ -43,7 +43,7 @@
     <value>Pagination</value>
   </data>
   <data name="PdfFallbackPrompt" xml:space="preserve">
-    <value>Can't see the PDF above? </value>
+    <value>Some browsers cannot show a PDF inline. </value>
   </data>
   <data name="PreviousPage" xml:space="preserve">
     <value>← Previous</value>

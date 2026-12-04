@@ -18,7 +18,7 @@ public sealed class DxEditorialFooter : ComponentBase
 
     private static readonly IReadOnlyList<FooterCard> DefaultCards =
     [
-        new("Explore", "Component catalog", "100+ components, headless primitives, zero runtime reflection.", "/docs"),
+        new("Explore", "Component catalog", "Components on headless primitives, with no reflection in the library's own code.", "/docs"),
         new("Read", "More from Insights", "Articles, blog posts, and whitepapers on how BlazorDX is built.", "/insights"),
         new("Contribute", "BlazorDX on GitHub", "MIT-licensed. File an issue, open a PR, or just poke around.", "https://github.com/logixrcorp/BlazorDX", External: true),
     ];

@@ -61,7 +61,7 @@
     <value>Open {0} in a new tab</value>
   </data>
   <data name="PdfFallbackPrompt" xml:space="preserve">
-    <value>Can't see the PDF above? </value>
+    <value>Some browsers cannot show a PDF inline. </value>
   </data>
   <data name="PrintButton" xml:space="preserve">
     <value>⎙ Print</value>

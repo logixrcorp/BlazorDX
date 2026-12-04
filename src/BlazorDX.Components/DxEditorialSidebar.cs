@@ -17,7 +17,7 @@ public sealed class DxEditorialSidebar : ComponentBase
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>An honest limitation/caveat, set off from the main spec body — for claims that need one.</summary>
+    /// <summary>A limitation or caveat, set off from the main spec body, for claims that need one.</summary>
     [Parameter] public RenderFragment? Caveat { get; set; }
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)

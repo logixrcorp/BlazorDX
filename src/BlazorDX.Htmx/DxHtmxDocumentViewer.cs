@@ -173,7 +173,7 @@ public sealed class DxHtmxDocumentViewer : ComponentBase
         // interactive toolbar (this tier is read-only and script-free).
         builder.OpenElement(105, "p");
         builder.AddAttribute(106, "class", "dx-htmxdoc-pdf-fallback");
-        builder.AddContent(107, S["PdfFallbackPrompt", "Can't see the PDF above? "]);
+        builder.AddContent(107, S["PdfFallbackPrompt", "Some browsers cannot show a PDF inline. "]);
         builder.OpenElement(108, "a");
         builder.AddAttribute(109, "class", "dx-htmxdoc-download");
         builder.AddAttribute(110, "href", source);
@@ -195,7 +195,8 @@ public sealed class DxHtmxDocumentViewer : ComponentBase
             return;
         }
 
-        Workbook workbook = XlsxReader.Read(Bytes);
+        // Read-only: a formula cell shows the value saved in the file (its formula only if none was saved).
+        Workbook workbook = XlsxReader.ReadValues(Bytes);
         IReadOnlyList<Worksheet> sheets = workbook.Sheets;
         if (sheets.Count == 0)
         {
@@ -279,12 +280,18 @@ public sealed class DxHtmxDocumentViewer : ComponentBase
         builder.AddAttribute(147, "role", "grid");
         builder.AddAttribute(148, "aria-readonly", "true");
         builder.AddAttribute(149, "aria-rowcount", sheet.Rows.Count.ToString(CultureInfo.InvariantCulture));
-        builder.AddAttribute(150, "aria-colcount", sheet.ColumnCount.ToString(CultureInfo.InvariantCulture));
+        builder.AddAttribute(150, "aria-colcount", (sheet.ColumnCount + 1).ToString(CultureInfo.InvariantCulture));
 
         // Header row: one <th scope="col"> per column (WCAG 1.3.1).
         builder.OpenElement(151, "thead");
         builder.OpenElement(152, "tr");
         builder.SetKey("head");
+
+        // The corner, over the row labels. A td: an empty th would be a column header with no name.
+        builder.OpenElement(1521, "td");
+        builder.AddAttribute(1522, "class", "dx-htmxdoc-rowlabel");
+        builder.CloseElement();
+
         for (int c = 0; c < sheet.ColumnCount; c++)
         {
             builder.OpenElement(153, "th");

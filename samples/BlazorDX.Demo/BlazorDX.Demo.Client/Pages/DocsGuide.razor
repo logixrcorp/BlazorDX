@@ -1,13 +1,10 @@
 @page "/docs/guide/{Slug}"
-@rendermode InteractiveWebAssembly
 @using BlazorDX.Demo.Client
+@inject NavigationManager Nav
 
-<PageTitle>@title — BlazorDX docs</PageTitle>
+<PageMeta Title="@(guide?.Title ?? "Guide not found")" Description="@(guide?.Description ?? "There is no BlazorDX guide with this name.")" NoIndex="@(guide is null)" />
 
-<div class="dx-docs">
-    <DocsSidebar Active="@($"guide-{Slug}")" />
-
-    <main class="dx-docs-main">
+<DocsShell Active="@($"guide-{Slug}")">
         <nav class="dx-docs-crumbs"><a href="/docs">Docs</a> / <span>Guides</span></nav>
 
         @switch (Slug)
@@ -15,14 +12,13 @@
             case "theming":
                 <h1>Theming</h1>
                 <p class="dx-lede">
-                    BlazorDX is <strong>headless</strong>: behavior and ARIA live in the Tier-1
-                    primitives with no CSS opinions, and the Tier-2 <code>Dx*</code> components style
-                    them entirely through CSS variables. You restyle by overriding tokens — never by
-                    fighting specificity or <code>!important</code>.
+                    BlazorDX is <strong>headless</strong>. The Tier-1 primitives own behavior and ARIA
+                    and ship no CSS. The Tier-2 <code>Dx*</code> components style them with stylesheets
+                    that read CSS variables, so you restyle them by overriding the variables.
                 </p>
 
                 <h2>The tokens</h2>
-                <p class="dx-demo-meta">Defined on <code>:root</code> in <code>dx-theme.css</code>; every component reads them with sensible fallbacks.</p>
+                <p class="dx-demo-meta">Defined on <code>:root</code> in <code>dx-theme.css</code>, with dark values under <code>[data-dx-theme="dark"]</code>.</p>
                 <CodeBlock Language="css" Code="@Tokens" />
 
                 <h2>Override globally</h2>
@@ -37,70 +33,102 @@
             case "architecture":
                 <h1>Architecture</h1>
                 <p class="dx-lede">
-                    Four ideas the whole system rests on. The decision records (<code>docs/adr</code>)
-                    have the full rationale.
+                    The 4 ideas the library is built on. The decision records (<code>docs/adr</code>)
+                    give the reasons.
                 </p>
                 <h2>Two-tier headless</h2>
                 <p>A <strong>primitive</strong> (e.g. <code>DataGridPrimitive</code>) owns state, keyboard
                    navigation, focus, and WAI-ARIA and ships no CSS. A styled <code>Dx*</code> wrapper
                    supplies markup via <code>RenderTreeBuilder</code> with hardcoded sequence numbers and
                    CSS-variable theming. Restyle the wrapper, or drop to the primitive and render your own.</p>
-                <h2>Zero runtime reflection</h2>
-                <p>Grid/column binding is <strong>source-generated</strong> into a typed accessor; interop is
-                   <code>[JSImport]</code>/<code>[JSExport]</code> only. The whole catalog publishes
-                   <strong>trim-clean</strong> under warnings-as-errors.</p>
+                <h2>No reflection in the library</h2>
+                <p>Grid and column binding is <strong>source-generated</strong> into a typed accessor, and
+                   browser calls use <code>[JSImport]</code>. The library projects set
+                   <code>IsTrimmable</code> and <code>IsAotCompatible</code> and treat warnings as errors,
+                   so a trim or AOT analyzer warning fails their build. Blazor itself still sets component
+                   parameters by reflection, and this docs site reads parameter lists that way. In an app,
+                   the Blazor WebAssembly SDK hides trim warnings at publish unless the app sets
+                   <code>SuppressTrimAnalysisWarnings</code> to <code>false</code>.</p>
                 <CodeBlock Language="csharp" Code="@GridRow" />
-                <h2>C# · Rust · TypeScript</h2>
-                <p>Heavy compute (sort, filter, aggregate, histogram, LTTB downsample) runs in a Rust→wasm
-                   kernel with a managed C# fallback for SSR; TypeScript handles only what the wasm sandbox
-                   can't (viewport metrics, focus, positioning, clipboard).</p>
-                <h2>Governed by tooling</h2>
-                <p>A hard <strong>1000-line file cap</strong> (DX1000), a <code>MarkupString</code> ban
-                   (DX1001), and a singleton-UI-state ban (DX1002) are Roslyn analyzers that fail the
-                   build — not style guidelines.</p>
+                <h2>C#, Rust and TypeScript</h2>
+                <p>In the browser, single-column numeric sorts, totals, histograms and LTTB chart
+                   downsampling run in Rust compiled to WebAssembly. Text sorts, multi-column sorts and
+                   filters run in C#. During server prerendering a managed C# version of each Rust routine
+                   runs instead. TypeScript modules call the browser APIs that .NET cannot reach directly,
+                   such as focus, positioning and the clipboard.</p>
+                <h2>Rules the build enforces</h2>
+                <ul>
+                    <li><strong>DX1000</strong> fails the build when a <code>.cs</code> file passes 1000
+                        lines. An MSBuild check applies the same cap to <code>.css</code> files. It also
+                        lists <code>.rs</code> and <code>.ts</code>, but the Rust and TypeScript folders have
+                        no project file, so it does not reach them yet.</li>
+                    <li><strong>DX1001</strong> fails the build on <code>new MarkupString(x)</code> or
+                        <code>(MarkupString)x</code> in a <code>.cs</code> file when <code>x</code> is not
+                        constant. It does not check <code>.razor</code> markup or a target-typed
+                        <code>new(x)</code>. The HTML sanitizer and the Markdown renderer are the 2 audited
+                        exceptions.</li>
+                    <li><strong>DX1002</strong> flags <code>AddSingleton&lt;T&gt;()</code> when the name of
+                        <code>T</code> ends in State or Store. It goes by the name only and reads only the
+                        first type argument, so <code>AddSingleton&lt;IFoo, FooState&gt;()</code> and
+                        <code>AddSingleton(typeof(FooState))</code> pass. It is a warning, and this
+                        repository builds warnings as errors.</li>
+                </ul>
                 break;
 
             case "accessibility":
                 <h1>Accessibility</h1>
                 <p class="dx-lede">
-                    Accessibility is built into the primitives, not bolted on: roving tabindex, focus
-                    trapping, <code>aria-activedescendant</code> composite-widget patterns, and full
-                    keyboard operation across overlays, the grid, selects, the tree, and the date picker.
+                    Focus, keyboard and ARIA handling live in the primitives, so every styled component
+                    built on them inherits it. That covers roving tabindex, focus trapping and the
+                    <code>aria-activedescendant</code> pattern in overlays, the grid, selects, the tree
+                    and the date picker.
                 </p>
                 <h2>What's covered</h2>
                 <ul>
-                    <li>Keyboard operation for every interactive component (no mouse-only paths).</li>
+                    <li>Keyboard operation in the primitives. E2E tests check that Tab and Shift+Tab leave
+                        tabs, listboxes, selects, menus, the date picker and the scheduler (WCAG 2.1.2).</li>
                     <li>Correct roles and <code>aria-*</code> state (e.g. the grid's active cell via
                         <code>aria-activedescendant</code> on the <code>role="grid"</code> container).</li>
-                    <li>Native inputs (checkbox, switch, slider, time, color, file) inherit the platform's
-                        accessibility for free.</li>
+                    <li>Checkbox, switch, slider, time, color and file inputs wrap native inputs, so they
+                        keep the browser's own semantics.</li>
                 </ul>
-                <h2>Verification, honestly</h2>
-                <p>The component pages are <strong>axe-clean</strong> for structural/ARIA rules on the audited
-                   pages. Colour-contrast is verified by design (the tokens meet AA), but a definitive,
-                   automated contrast attestation needs a real-viewport browser/CI run — a headless
-                   zero-size viewport defeats automated contrast tooling. A formal third-party audit is on
-                   the roadmap; this page will be updated with its result rather than a claim.</p>
-                break;
-
-            default:
-                <h1>Guide not found</h1>
-                <p class="dx-demo-meta">No guide "<code>@Slug</code>". <a href="/docs">Back to overview</a>.</p>
+                <h2>What is checked</h2>
+                <p>CI runs axe-core with the WCAG 2.2 A and AA rules on the demo pages in Chromium,
+                   Firefox and WebKit, and any serious or critical finding fails the build. Automated
+                   checks find only part of what WCAG asks. No one has audited BlazorDX with a screen
+                   reader yet (every item in <code>docs/accessibility-screen-reader-checklist.md</code> is
+                   open), and there is no VPAT. This page will link the audit when there is one.</p>
                 break;
         }
-    </main>
-</div>
+</DocsShell>
 
 @code {
     [Parameter] public string Slug { get; set; } = string.Empty;
 
-    private string title => Slug switch
+    private Guide? guide => Guides.FirstOrDefault(g => g.Slug == Slug);
+
+    /// <summary>One docs guide: its slug, its name in the sidebar, and its page title and description.</summary>
+    public sealed record Guide(string Slug, string Name, string Title, string Description);
+
+    /// <summary>The guides. This page, the docs sidebar and /sitemap.xml read them here; the text is in the switch above.</summary>
+    public static readonly IReadOnlyList<Guide> Guides =
+    [
+        new("theming", "Theming", "BlazorDX theming guide",
+            "How to restyle BlazorDX components by overriding CSS-variable tokens, globally or for one subtree with DxThemeProvider, including dark mode."),
+        new("architecture", "Architecture", "BlazorDX architecture guide",
+            "How BlazorDX is built, with headless primitives under styled components, source-generated binding, a Rust compute kernel and build-time analyzers."),
+        new("accessibility", "Accessibility", "BlazorDX accessibility guide",
+            "How BlazorDX components handle keyboard operation, focus and ARIA roles, and what the automated axe checks do and do not cover."),
+    ];
+
+    // An unknown slug answers 404 with the not-found page.
+    protected override void OnParametersSet()
     {
-        "theming" => "Theming",
-        "architecture" => "Architecture",
-        "accessibility" => "Accessibility",
-        _ => "Guide",
-    };
+        if (guide is null)
+        {
+            Nav.NotFound();
+        }
+    }
 
     private const string Tokens = """
         :root {
@@ -109,17 +137,19 @@
           --dx-surface: #ffffff;
           --dx-surface-alt: #f8fafc;
           --dx-border: #e2e8f0;
+          /* --dx-control-border, an input's edge, is half --dx-border
+             and half --dx-text until you set it */
           --dx-text: #0f172a;
           --dx-text-muted: #475569;
           --dx-radius: 8px;
-          --dx-shadow: 0 1px 2px rgba(2, 6, 23, .06);
+          --dx-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
         }
         """;
 
     private const string Override = """
-        /* your app.css — restyle everything by changing tokens */
+        /* your app.css: override the tokens */
         :root {
-          --dx-accent: #7c3aed;   /* violet brand */
+          --dx-accent: #8f3a1c;   /* your brand colour */
           --dx-radius: 12px;      /* rounder corners */
         }
         """;

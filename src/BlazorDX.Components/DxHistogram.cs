@@ -1,5 +1,6 @@
 using System.Globalization;
 using BlazorDX.Compute;
+using BlazorDX.Primitives.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 
@@ -27,6 +28,23 @@ public sealed class DxHistogram : ComponentBase
     [Parameter] public int Height { get; set; } = 240;
 
     [Parameter] public string? Class { get; set; }
+
+    /// <summary>
+    /// The tooltip's content for a bin, over a <see cref="ChartPoint"/> whose <see cref="ChartPoint.X"/>
+    /// is the bin's start, <see cref="ChartPoint.Y"/> its count and <see cref="ChartPoint.Category"/> its
+    /// range (see <see cref="DxBarChart.TooltipTemplate"/>). The histogram is a tab stop whose
+    /// arrow keys move between bins; unset, the tooltip shows the bin's range and count.
+    /// </summary>
+    [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
+
+    private readonly string chartId = $"dx-histogram-{Guid.NewGuid():N}";
+    private readonly ChartSelectionPrimitive selection = new();
+    private readonly ChartTip<ChartPoint> tip;
+
+    public DxHistogram() => tip = new(selection, $"{chartId}-tip");
 
     [Inject] private IGridCompute Compute { get; set; } = default!;
 
@@ -63,8 +81,12 @@ public sealed class DxHistogram : ComponentBase
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "class", "dx-chart-svg");
         builder.AddAttribute(4, "viewBox", $"0 0 {Width} {Height}");
-        builder.AddAttribute(5, "role", "img");
+        builder.AddAttribute(5, "role", InTooltip is null ? "application" : "img");
         builder.AddAttribute(6, "aria-label", S["HistogramLabel", "Histogram with {0} bins", counts.Length]);
+        if (InTooltip is null)
+        {
+            tip.Keys(builder, 7, this, counts.Length, BinId);
+        }
 
         if (counts.Length > 0)
         {
@@ -76,9 +98,11 @@ public sealed class DxHistogram : ComponentBase
         builder.OpenElement(20, "div");
         builder.AddAttribute(21, "class", "dx-chart-caption");
         builder.AddContent(22,
-            S["HistogramCaption", "{0:N0} values · {1} bins · range {2}–{3} · {4}", Values.Count, counts.Length, Num(min), Num(max), Compute.Backend]);
+            S["HistogramCaption", "{0:N0} values · {1} bins · range {2}–{3} · {4}", Values.Count, counts.Length, ChartSeries.Num(min), ChartSeries.Num(max), Compute.Backend]);
         builder.CloseElement();
 
+        // Last, so its sequence number follows the caption's (see DxLineChart).
+        tip.Render(builder, 980, this, BinId(selection.TipIndex), TooltipTemplate);
         builder.CloseElement();
     }
 
@@ -95,31 +119,38 @@ public sealed class DxHistogram : ComponentBase
             double x = (i * slot) + 1.5;
             double y = axis - h;
 
+            string label = $"{BinLabel(i)}: {counts[i]}";
             builder.OpenElement(10, "rect");
             builder.SetKey(i);
-            builder.AddAttribute(11, "class", "dx-bar-rect dx-chart-drawin");
+            builder.AddAttribute(11, "class", "dx-bar-rect dx-chart-drawin" + tip.State(i));
             builder.AddAttribute(12, "x", F(x));
             builder.AddAttribute(13, "y", F(y));
             builder.AddAttribute(14, "width", F(barWidth));
             builder.AddAttribute(15, "height", F(Math.Max(0, h)));
             builder.AddAttribute(16, "fill", "var(--dx-accent, #2563eb)");
             builder.AddAttribute(116, "style", $"animation-delay:{i * 12}ms");
-            builder.OpenElement(17, "title");
-            builder.AddContent(18, $"{BinLabel(i)}: {counts[i]}");
-            builder.CloseElement();
+            bool titled = tip.Point(builder, 117, this, i, BinId(i), new(X: min + (i * (max - min) / counts.Length), Y: counts[i], Category: BinLabel(i)), label, TooltipTemplate is not null);
+
+            if (titled)
+            {
+                builder.OpenElement(17, "title");
+                builder.AddContent(18, label);
+                builder.CloseElement();
+            }
+
             builder.CloseElement();
         }
     }
+
+    private string BinId(int i) => $"{chartId}-p{i}";
 
     private string BinLabel(int i)
     {
         double width = (max - min) / counts.Length;
         double lo = min + (i * width);
         double hi = lo + width;
-        return $"{Num(lo)}–{Num(hi)}";
+        return $"{ChartSeries.Num(lo)}–{ChartSeries.Num(hi)}";
     }
 
     private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
-
-    private static string Num(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 }

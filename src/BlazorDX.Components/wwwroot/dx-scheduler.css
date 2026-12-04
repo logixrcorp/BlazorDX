@@ -12,6 +12,7 @@
 
 .dx-sched-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
@@ -58,7 +59,7 @@
 .dx-sched-view:first-child { border-inline-start: 0; }
 .dx-sched-view:hover { background: var(--dx-surface-alt, #f1f5f9); }
 .dx-sched-view-on {
-  color: #ffffff;
+  color: var(--dx-accent-contrast, #ffffff);
   background: var(--dx-accent, #2563eb);
 }
 .dx-sched-view:focus-visible {

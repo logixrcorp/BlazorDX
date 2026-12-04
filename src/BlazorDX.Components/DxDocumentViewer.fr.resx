@@ -61,7 +61,7 @@
     <value>Ouvrir {0} dans un nouvel onglet</value>
   </data>
   <data name="PdfFallbackPrompt" xml:space="preserve">
-    <value>Le PDF ne s’affiche pas ? </value>
+    <value>Certains navigateurs ne peuvent pas afficher un PDF dans la page. </value>
   </data>
   <data name="PrintButton" xml:space="preserve">
     <value>⎙ Imprimer</value>

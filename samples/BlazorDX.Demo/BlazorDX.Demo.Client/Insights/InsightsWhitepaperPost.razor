@@ -4,14 +4,14 @@
 @inject HttpClient Http
 @inject NavigationManager Nav
 
-<PageTitle>@(entry?.Title ?? "Not found") — Whitepapers</PageTitle>
+<PageMeta Title="@(entry?.Title ?? "Whitepaper not found")" Description="@(entry?.Summary ?? "There is no BlazorDX whitepaper at this address.")" NoIndex="@(entry is null)" />
 
 @if (notFound)
 {
     <div class="dx-editorial">
         <header class="dx-editorial-hero">
             <h1 class="dx-editorial-title">Whitepaper not found</h1>
-            <p class="dx-editorial-subtitle"><a href="/insights/whitepapers">← Back to Whitepapers</a></p>
+            <p class="dx-editorial-subtitle"><a href="/insights/whitepapers">Back to Whitepapers</a></p>
         </header>
     </div>
 }
@@ -44,6 +44,7 @@ else if (entry is not null)
         if (entry is null)
         {
             notFound = true;
+            Nav.NotFound();
             return;
         }
 

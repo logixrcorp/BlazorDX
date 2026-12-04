@@ -1,24 +1,25 @@
 # BlazorDX API Reference
 
-A secure-by-default, headless, AOT-safe Blazor component system for .NET 10 — generated
-directly from the source's XML doc comments, so it never drifts from the shipped code.
+The API reference for BlazorDX, headless Blazor components for .NET 10 styled through CSS
+variables. DocFX builds it from the XML doc comments in the source, so a copy describes the commit
+it was built from. The GitHub Pages copy is rebuilt when the GitHub repository's main branch
+changes.
 
-> **Beta.** BlazorDX is pre-1.0 and built with substantial AI assistance. See the
-> [main documentation site](https://blazordx.com/docs) for install instructions, a live demo of
-> every component, and the [component parameter reference](https://blazordx.com/docs) with
-> interactive examples. This site is the *full* API surface — every public type and member
-> across every package, not just component parameters.
+> **Beta.** BlazorDX is pre-1.0 and built with substantial AI assistance. The
+> [docs site](https://blazordx.com/docs) has the install steps, and for each component in its
+> catalog a parameter table and, for most, a link to a live demo. This reference lists every public
+> type and member of the 10 packages below, including the libraries that hold no components.
 
 ## Packages
 
 | Package | What it covers |
 | --- | --- |
-| `BlazorDX.Components` | The component library itself — DataGrid, forms, charts, dialogs, and the rest of the 100+ component catalog. |
+| `BlazorDX.Components` | The styled components: DataGrid, forms, charts, dialogs and the rest of the 100+ in the catalog. |
 | `BlazorDX.Primitives` | Headless Tier-1 behavior/accessibility primitives the styled Tier-2 components in `BlazorDX.Components` build on. |
-| `BlazorDX.Compute` | The managed-C# compute fallback and the `IGridDataSource`/`IGridCompute` contracts the Rust/wasm grid kernel implements. |
-| `BlazorDX.Documents` | In-browser Excel/Word/PDF viewers and editors. |
+| `BlazorDX.Compute` | The `IGridCompute` contract and its 2 implementations, Rust/WebAssembly and managed C#. |
+| `BlazorDX.Documents` | Excel and Word viewers and editors. |
 | `BlazorDX.Documents.Parsing` | The `.xlsx`/`.docx` reader, writer, and formula engine `BlazorDX.Documents` is built on. |
-| `BlazorDX.Htmx` | The static-SSR + HTMX tier: forms and progressive enhancement with zero WASM payload. |
+| `BlazorDX.Htmx` | The static-SSR + HTMX tier: forms and progressive enhancement with no WebAssembly download. |
 | `BlazorDX.Integrations.Reporting` | Server-side SSRS report-viewer integration. |
 | `BlazorDX.Integrations.PowerBI` | Server-side Power BI embedding integration. |
 | `BlazorDX.Interop` | The C# `[JSImport]` browser-bridge surface (DOM, overlay, hotkeys, file drag-and-drop, and the rest). |

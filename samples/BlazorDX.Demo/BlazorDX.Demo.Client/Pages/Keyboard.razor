@@ -2,7 +2,8 @@
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 
-<PageTitle>On-screen keyboard</PageTitle>
+<PageMeta Title="Blazor on-screen keyboard demo"
+          Description="DxVirtualKeyboard is a clickable QWERTY keyboard for touch, kiosk and accessibility text entry, bound to a string." />
 
 <h1>BlazorDX On-screen Keyboard</h1>
 
@@ -19,7 +20,9 @@
 
 <p class="dx-demo-meta">Submitted: <strong>@submitted</strong></p>
 
-<DxVirtualKeyboard @bind-Value="text" OnEnter="() => submitted = text" />
+<div class="dx-demo-chart">
+    <DxVirtualKeyboard @bind-Value="text" OnEnter="() => submitted = text" />
+</div>
 
 @code {
     private string text = string.Empty;

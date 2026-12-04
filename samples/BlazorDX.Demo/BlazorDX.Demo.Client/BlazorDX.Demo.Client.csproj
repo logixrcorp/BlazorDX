@@ -13,6 +13,9 @@
     <!-- AOT is opt-in: it needs the `wasm-tools` workload and a multi-minute compile.
          Turn it on for the release/CI proof with `-p:EnableAot=true`. -->
     <RunAOTCompilation Condition="'$(EnableAot)' == 'true'">true</RunAOTCompilation>
+    <!-- CA5394 (insecure randomness): a seeded System.Random makes the demo's sample data the same
+         on every load. Nothing here is a secret. -->
+    <NoWarn>$(NoWarn);CA5394</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

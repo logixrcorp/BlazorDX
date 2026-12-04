@@ -31,12 +31,13 @@ public sealed class PresenceBoundary : ComponentBase
 
     protected override void OnParametersSet()
     {
-        if (Visible && !present)
+        if (Visible)
         {
+            // Also cancels a leave in progress: shown again during its exit, the child stays.
             present = true;
             stateClass = EnterClass;
         }
-        else if (!Visible && present)
+        else if (present)
         {
             _ = BeginLeaveAsync();
         }
@@ -56,8 +57,13 @@ public sealed class PresenceBoundary : ComponentBase
             await Task.Delay(ExitDurationMs);
         }
 
-        present = false;
-        StateHasChanged();
+        // ponytail: a leave cancelled and begun again within one exit releases the child early, at the first leave's
+        // timer (a shorter exit animation, never a wrong state); count leaves if that ever shows.
+        if (!Visible)
+        {
+            present = false;
+            StateHasChanged();
+        }
     }
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)

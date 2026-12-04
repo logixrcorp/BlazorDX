@@ -13,6 +13,10 @@ public readonly record struct BreadcrumbItem(string Text, string? Href = null);
 /// <c>&lt;ol&gt;</c>; the final item is marked <c>aria-current="page"</c> and is
 /// never a link. Styling is token-driven (see dx-structure.css).
 /// </summary>
+/// <remarks>
+/// With <see cref="OnItemSelected"/> wired, an item without <see cref="BreadcrumbItem.Href"/> (but the
+/// last) is a button that raises it: an in-page trail, such as <see cref="DxDrillDown{TRow}"/>'s.
+/// </remarks>
 public sealed class DxBreadcrumbs : ComponentBase
 {
     [Parameter] public IReadOnlyList<BreadcrumbItem> Items { get; set; } = [];
@@ -23,6 +27,15 @@ public sealed class DxBreadcrumbs : ComponentBase
     [Parameter] public string? AriaLabel { get; set; }
 
     [Parameter] public string? Class { get; set; }
+
+    /// <summary>
+    /// Raised with the index of a chosen item that has no <see cref="BreadcrumbItem.Href"/>. When the
+    /// chosen item becomes the last, focus moves to it, so it does not fall to the page with its button.
+    /// </summary>
+    [Parameter] public EventCallback<int> OnItemSelected { get; set; }
+
+    private ElementReference current;
+    private int chosen = -1;
 
     [Inject] private IServiceProvider Services { get; set; } = default!;
 
@@ -48,7 +61,8 @@ public sealed class DxBreadcrumbs : ComponentBase
             builder.SetKey(index);
             builder.AddAttribute(6, "class", "dx-breadcrumb-item");
 
-            if (isLast || string.IsNullOrEmpty(item.Href))
+            bool button = string.IsNullOrEmpty(item.Href) && OnItemSelected.HasDelegate;
+            if (isLast || (string.IsNullOrEmpty(item.Href) && !button))
             {
                 builder.OpenElement(7, "span");
                 builder.AddAttribute(8, "class", "dx-breadcrumb-current");
@@ -57,7 +71,23 @@ public sealed class DxBreadcrumbs : ComponentBase
                     builder.AddAttribute(9, "aria-current", "page");
                 }
 
+                if (isLast && OnItemSelected.HasDelegate)
+                {
+                    builder.AddAttribute(19, "tabindex", "-1");
+                    builder.AddElementReferenceCapture(20, element => current = element);
+                }
+
                 builder.AddContent(10, item.Text);
+                builder.CloseElement();
+            }
+            else if (button)
+            {
+                int captured = index;
+                builder.OpenElement(21, "button");
+                builder.AddAttribute(22, "type", "button");
+                builder.AddAttribute(23, "class", "dx-breadcrumb-link dx-breadcrumb-button");
+                builder.AddAttribute(24, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
+                builder.AddContent(25, item.Text);
                 builder.CloseElement();
             }
             else
@@ -83,5 +113,21 @@ public sealed class DxBreadcrumbs : ComponentBase
 
         builder.CloseElement();
         builder.CloseElement();
+    }
+
+    private Task SelectAsync(int index)
+    {
+        chosen = index;
+        return OnItemSelected.InvokeAsync(index);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        int picked = chosen;
+        chosen = -1;
+        if (picked >= 0 && picked == Items.Count - 1)
+        {
+            await current.FocusAsync();
+        }
     }
 }

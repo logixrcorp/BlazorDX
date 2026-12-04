@@ -96,12 +96,17 @@ export function attach(
   const update = () => place(anchor, floating, side, align, offset);
   update();
 
-  // Reposition while scrolling (capture: catch scrolls in any container) and on resize.
+  // Reposition while scrolling (capture: catch scrolls in any container), on resize, and when the
+  // floating element's own size changes (content that renders after it opened, e.g. a chart inside
+  // a chart's tooltip, which would otherwise grow over its anchor).
   window.addEventListener("scroll", update, true);
   window.addEventListener("resize", update);
+  const resized = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
+  resized?.observe(floating);
   trackers.set(floatingId, () => {
     window.removeEventListener("scroll", update, true);
     window.removeEventListener("resize", update);
+    resized?.disconnect();
   });
 }
 

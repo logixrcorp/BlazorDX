@@ -178,7 +178,6 @@ public sealed partial class DxWordEditor : ComponentBase
             builder.OpenElement(6, "button");
             builder.AddAttribute(7, "type", "button");
             builder.AddAttribute(8, "class", "dx-word-toolbar-btn");
-            builder.AddAttribute(9, "aria-label", S["DownloadDocumentAsDocx", "Download the document as a .docx file"]);
             builder.AddAttribute(10, "title", S["DownloadDocumentAsDocx", "Download the document as a .docx file"]);
             builder.AddAttribute(11, "onclick", EventCallback.Factory.Create(this, DownloadAsync));
             builder.AddContent(12, S["DownloadDocx", "Download .docx"]);
@@ -187,7 +186,6 @@ public sealed partial class DxWordEditor : ComponentBase
             builder.OpenElement(13, "button");
             builder.AddAttribute(14, "type", "button");
             builder.AddAttribute(15, "class", "dx-word-toolbar-btn");
-            builder.AddAttribute(16, "aria-label", S["FindReplace", "Find and replace"]);
             builder.AddAttribute(17, "title", S["FindReplace", "Find and replace"]);
             builder.AddAttribute(18, "aria-expanded", showFind ? "true" : "false");
             builder.AddAttribute(19, "onclick", EventCallback.Factory.Create(this, ToggleFind));
@@ -242,6 +240,9 @@ public sealed partial class DxWordEditor : ComponentBase
                 EventCallback.Factory.Create<ColorCommandArgs>(this, HandleModelColorAsync));
             builder.AddComponentParameter(31, nameof(DxRichTextEditor.OnValueCommand),
                 EventCallback.Factory.Create<ValueCommandArgs>(this, HandleModelValueAsync));
+            // The toolbar toggles' aria-pressed comes from the model, the state the toggles edit.
+            builder.AddComponentParameter(32, nameof(DxRichTextEditor.FormatState),
+                (Func<Task<IReadOnlyCollection<string>>>)ModelFormatStateAsync);
         }
 
         builder.AddComponentReferenceCapture(30, rte => _rte = (DxRichTextEditor)rte);
@@ -275,7 +276,6 @@ public sealed partial class DxWordEditor : ComponentBase
         builder.OpenElement(seq, "button");
         builder.AddAttribute(seq + 1, "type", "button");
         builder.AddAttribute(seq + 2, "class", "dx-word-toolbar-btn");
-        builder.AddAttribute(seq + 3, "aria-label", label);
         builder.AddAttribute(seq + 4, "title", label);
         builder.AddAttribute(seq + 5, "disabled", disabled);
         builder.AddAttribute(seq + 6, "onclick", EventCallback.Factory.Create(this, handler));

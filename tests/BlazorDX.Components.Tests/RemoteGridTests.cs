@@ -13,7 +13,7 @@ namespace BlazorDX.Components.Tests;
 /// <see cref="IGridDataSource{TRow}"/>, reports the source's total, and pushes sort and
 /// filter into the request. Unloaded rows render a skeleton.
 /// </summary>
-public sealed class RemoteGridTests : TestContext
+public sealed class RemoteGridTests : AsyncBunitContext
 {
     public RemoteGridTests()
     {
@@ -68,7 +68,7 @@ public sealed class RemoteGridTests : TestContext
     }
 
     private IRenderedComponent<DxDataGrid<WidgetRow>> Render(IGridDataSource<WidgetRow> source, bool filterable = false) =>
-        RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Filterable, filterable)
             .Add(g => g.DataSource, source));
@@ -133,7 +133,7 @@ public sealed class RemoteGridTests : TestContext
     public void Selection_and_edit_are_disabled_in_remote_mode()
     {
         // Even with Selectable/Editable set, remote mode renders no selection column.
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Selectable, true)
             .Add(g => g.DataSource, new FakeSource(50)));

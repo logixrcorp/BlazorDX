@@ -61,7 +61,7 @@
     <value>{0} in neuem Tab öffnen</value>
   </data>
   <data name="PdfFallbackPrompt" xml:space="preserve">
-    <value>PDF wird oben nicht angezeigt? </value>
+    <value>Manche Browser können ein PDF nicht direkt anzeigen. </value>
   </data>
   <data name="PrintButton" xml:space="preserve">
     <value>⎙ Drucken</value>

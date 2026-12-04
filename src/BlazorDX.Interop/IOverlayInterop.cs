@@ -15,7 +15,9 @@ public interface IOverlayInterop : IAsyncDisposable
     /// Activates the overlay's behaviors. <paramref name="onDismiss"/> is invoked
     /// when the user presses Escape or clicks outside (subject to the flags). Clicks
     /// inside <paramref name="ignoreElementId"/> (e.g. the trigger/anchor) do not
-    /// count as outside; pass an empty string when there is none.
+    /// count as outside; pass an empty string when there is none. <paramref name="returnFocus"/> false
+    /// skips the focus return <see cref="CloseAsync"/> describes, for a panel that never takes focus
+    /// (a chart's tooltip).
     /// </summary>
     ValueTask OpenAsync(
         string elementId,
@@ -24,8 +26,14 @@ public interface IOverlayInterop : IAsyncDisposable
         bool lockScroll,
         bool closeOnEscape,
         bool closeOnOutsideClick,
-        Action onDismiss);
+        Action onDismiss,
+        bool returnFocus = true);
 
-    /// <summary>Tears down the overlay's behaviors (focus trap, scroll lock, listeners).</summary>
+    /// <summary>
+    /// Tears down the overlay's behaviors (focus trap, scroll lock, listeners). If focus is in the
+    /// panel, or was lost with it, it goes back to what had focus when the overlay opened (or to the
+    /// <c>ignoreElementId</c> element, or with none to the element the opening press or key came from,
+    /// if the module was loaded by then), unless a click outside closed it.
+    /// </summary>
     ValueTask CloseAsync(string elementId);
 }

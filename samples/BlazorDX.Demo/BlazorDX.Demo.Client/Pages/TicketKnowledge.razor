@@ -1,31 +1,22 @@
 @page "/app/kb"
-@layout TicketDeskLayout
 @rendermode InteractiveWebAssembly
 @inject TicketStore Store
 
-<PageTitle>Service Desk — Knowledge</PageTitle>
+<PageMeta Title="TicketDesk knowledge base"
+          Description="Workarounds, how-tos and known errors in the TicketDesk sample knowledge base." />
 
-<div class="td-head">
-    <div>
-        <h1>Knowledge base</h1>
-        <p>Workarounds, how-tos, and known errors — the deflection layer in front of the queues.</p>
-    </div>
-</div>
+<TicketDeskNav />
+<h1>Knowledge base</h1>
+<p class="dx-demo-meta">Workarounds, how-to articles and known errors.</p>
 
-<div style="max-width:760px; display:flex; flex-direction:column; gap:8px">
-    @foreach (KnowledgeArticle a in Store.Articles)
-    {
-        <details class="td-kb">
-            <summary>
-                <span class="td-row-id">@a.Number</span>
-                <strong>@a.Title</strong>
-                <span class="td-badge td-pri-low">@a.Category</span>
-            </summary>
-            <p style="margin:10px 0 4px; line-height:1.6; color:#334155">@a.Body</p>
-            @if (a.RelatedCi is not null)
-            {
-                <p class="dx-demo-meta" style="margin:0">Related CI: <strong>@a.RelatedCi</strong></p>
-            }
-        </details>
-    }
-</div>
+@foreach (KnowledgeArticle a in Store.Articles)
+{
+    <details class="app-kb">
+        <summary><code>@a.Number</code> <strong>@a.Title</strong> <span class="dx-demo-meta">@a.Category</span></summary>
+        <p>@a.Body</p>
+        @if (a.RelatedCi is not null)
+        {
+            <p class="dx-demo-meta">Related CI: @a.RelatedCi</p>
+        }
+    </details>
+}

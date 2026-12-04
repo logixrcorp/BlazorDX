@@ -1,0 +1,70 @@
+/* rtl-clean — logical properties only. See docs/localization.md. */
+/* DxMultiSelect — chips and a filter input in one field. The panel and its options reuse DxSelect's
+   dx-select-panel / dx-select-option styles from dx-overlay.css. Token-driven (see dx-theme.css). */
+
+.dx-ms { display: inline-block; min-inline-size: 16rem; max-inline-size: 100%; }
+
+.dx-ms-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 40px;
+  padding: 4px 8px;
+  background: var(--dx-surface, #ffffff);
+  color: var(--dx-text, #0f172a);
+  border: 1px solid var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
+  border-radius: 8px;
+}
+.dx-ms-field:focus-within {
+  outline: 2px solid var(--dx-accent, #2563eb);
+  outline-offset: 1px;
+}
+
+.dx-ms-input {
+  flex: 1 1 4rem;
+  min-inline-size: 4rem;
+  min-block-size: 28px;
+  padding: 0 4px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+/* The field's focus-within ring above is the input's visible focus. */
+.dx-ms-input:focus { outline: none; }
+.dx-ms-input::placeholder { color: var(--dx-text-muted, #475569); opacity: 1; }
+
+.dx-ms-more { padding-inline: 4px; font-size: 13px; color: var(--dx-text-muted, #475569); }
+
+.dx-ms-clear {
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--dx-text, #0f172a);
+  background: transparent;
+  border: 1px solid var(--dx-border, #cbd5e1);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.dx-ms-clear:hover { background: var(--dx-surface-alt, #f1f5f9); }
+.dx-ms-clear:focus-visible,
+.dx-ms .dx-chip-remove:focus-visible {
+  outline: 2px solid var(--dx-accent, #2563eb);
+  outline-offset: 1px;
+}
+
+/* Active option: a ring as well as the accent fill, so it survives forced-colors mode. */
+.dx-ms-panel .dx-select-option-active { outline: 2px solid currentColor; outline-offset: -4px; }
+.dx-ms-all { font-weight: 600; }
+
+.dx-ms-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

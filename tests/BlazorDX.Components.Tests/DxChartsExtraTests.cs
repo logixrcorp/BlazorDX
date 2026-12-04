@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Scatter and stacked/grouped bar charts.</summary>
-public sealed class DxChartsExtraTests : TestContext
+public sealed class DxChartsExtraTests : AsyncBunitContext
 {
     // DxScatterChart injects IChartZoomInterop for its opt-in zoom/pan gestures — the same
     // dependency DxLineChart/DxAreaChart already take. The real app registers it via the
@@ -23,7 +23,7 @@ public sealed class DxChartsExtraTests : TestContext
     public void Scatter_renders_a_dot_per_point()
     {
         IReadOnlyList<ChartPoint> points = [new(0, 0), new(5, 10), new(10, 2)];
-        IRenderedComponent<DxScatterChart> chart = RenderComponent<DxScatterChart>(parameters => parameters
+        IRenderedComponent<DxScatterChart> chart = Render<DxScatterChart>(parameters => parameters
             .Add(c => c.Points, points));
 
         Assert.Equal(3, chart.FindAll("circle.dx-scatter-dot").Count);
@@ -33,7 +33,7 @@ public sealed class DxChartsExtraTests : TestContext
     public void Scatter_places_min_x_left_and_max_x_right()
     {
         IReadOnlyList<ChartPoint> points = [new(0, 5), new(100, 5)];
-        IRenderedComponent<DxScatterChart> chart = RenderComponent<DxScatterChart>(parameters => parameters
+        IRenderedComponent<DxScatterChart> chart = Render<DxScatterChart>(parameters => parameters
             .Add(c => c.Points, points)
             .Add(c => c.Width, 200));
 
@@ -54,7 +54,7 @@ public sealed class DxChartsExtraTests : TestContext
     [Fact]
     public void Stacked_bar_renders_a_rect_per_series_per_category_with_legend()
     {
-        IRenderedComponent<DxStackedBarChart> chart = RenderComponent<DxStackedBarChart>(parameters => parameters
+        IRenderedComponent<DxStackedBarChart> chart = Render<DxStackedBarChart>(parameters => parameters
             .Add(c => c.Categories, new[] { "Q1", "Q2" })
             .Add(c => c.Points, Points()));
 
@@ -66,7 +66,7 @@ public sealed class DxChartsExtraTests : TestContext
     [Fact]
     public void Tallest_stack_uses_the_full_height()
     {
-        IRenderedComponent<DxStackedBarChart> chart = RenderComponent<DxStackedBarChart>(parameters => parameters
+        IRenderedComponent<DxStackedBarChart> chart = Render<DxStackedBarChart>(parameters => parameters
             .Add(c => c.Categories, new[] { "Q1", "Q2" })
             .Add(c => c.Points, Points())
             .Add(c => c.Height, 200));
@@ -81,7 +81,7 @@ public sealed class DxChartsExtraTests : TestContext
     [Fact]
     public void Grouped_mode_reports_grouped_in_its_label()
     {
-        IRenderedComponent<DxStackedBarChart> chart = RenderComponent<DxStackedBarChart>(parameters => parameters
+        IRenderedComponent<DxStackedBarChart> chart = Render<DxStackedBarChart>(parameters => parameters
             .Add(c => c.Categories, new[] { "Q1" })
             .Add(c => c.Points, Points())
             .Add(c => c.Stacked, false));

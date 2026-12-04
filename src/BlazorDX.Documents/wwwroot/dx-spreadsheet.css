@@ -108,12 +108,13 @@
 }
 .dx-sheet-formulabar-input {
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 28px;
   padding: 4px 10px;
   font: inherit;
   color: var(--dx-text, #1e293b);
   background: var(--dx-surface, #ffffff);
-  border: 1px solid var(--dx-border, #cbd5e1);
+  border: 1px solid var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
   border-radius: 6px;
 }
 .dx-sheet-formulabar-input:focus-visible {
@@ -231,7 +232,7 @@
 .dx-sheet-cell-active {
   outline: 2px solid var(--dx-accent, #2563eb);
   outline-offset: -2px;
-  background: var(--dx-accent-soft, #eff6ff);
+  background: var(--dx-accent-soft, color-mix(in srgb, var(--dx-accent, #2563eb) 8%, var(--dx-surface, #ffffff)));
 }
 
 .dx-sheet-editcell:focus-visible {

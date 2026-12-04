@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\samples\BlazorDX.MockReportServer\BlazorDX.MockReportServer.csproj" />
+    <!-- Aliased: the demo's top-level Program would collide with the mock's. -->
+    <ProjectReference Include="..\..\samples\BlazorDX.Demo\BlazorDX.Demo\BlazorDX.Demo.csproj" Aliases="demo" />
   </ItemGroup>
 
   <ItemGroup>

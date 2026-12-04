@@ -5,34 +5,39 @@
 @using BlazorDX.Primitives.Grid
 @inject IGridCompute Compute
 
-<PageTitle>DataGrid</PageTitle>
+<PageMeta Title="Blazor DataGrid demo"
+          Description="DxDataGrid with 100,000 rows virtualized to the viewport. Sort, filter, group, edit cells in place, resize and reorder columns, and save the layout." />
 
 <h1>BlazorDX DataGrid</h1>
 
 <p class="dx-demo-meta">
-    <strong>@People.Count.ToString("N0")</strong> rows, virtualized to the viewport.
-    Compute backend: <strong>@Compute.Backend</strong>.
-    Click a column header to sort — numeric columns run through the Rust/wasm kernel.
+    <strong>@People.Count.ToString("N0")</strong> rows, virtualized to the viewport. Click a column
+    header to sort. A sort on one numeric column and the footer's mean and sum run in the compute
+    backend; text and multi-column sorts run in C#.
 </p>
+@* Its own line: the server prerenders "Managed C#" and the browser then says "Rust (WebAssembly)".
+   Inside the paragraph above, that longer text made the paragraph the page's largest text again
+   after hydration, which moved desktop LCP from first paint to after the runtime started. *@
+<p class="dx-demo-meta">Compute backend: <strong>@Compute.Backend</strong>.</p>
 
-<div style="display:flex; gap:8px; margin-bottom:10px; align-items:center">
-    <button class="dx-demo-button" @onclick="() => groupBy = 2">Group by City</button>
-    <button class="dx-demo-button" style="background:#64748b" @onclick="() => groupBy = -1">No grouping</button>
+<div class="dx-actions">
+    <button class="dx-btn dx-btn-primary" @onclick="() => groupBy = 2">Group by City</button>
+    <button class="dx-btn dx-btn-secondary" @onclick="() => groupBy = -1">No grouping</button>
     <span class="dx-demo-meta" style="margin:0">Selected: <strong>@selectedCount</strong></span>
     <span class="dx-demo-meta" style="margin:0">Last edit: <strong>@lastEdit</strong></span>
 </div>
 <p class="dx-demo-meta">Double-click a Name, City, Score, or Visits cell to edit it in place (Enter commits, Esc cancels). Drag a column's right edge to resize it. Click into the grid and use the arrow keys, Home/End, and Ctrl+Home/End to move the active cell (it scrolls into view across all 100k rows).</p>
 
-<div style="display:flex; gap:8px; margin-bottom:10px; align-items:center; flex-wrap:wrap">
-    <button class="dx-demo-button" @onclick="SaveLayout">Save layout</button>
-    <button class="dx-demo-button" style="background:#64748b" @onclick="RestoreLayout" disabled="@(savedLayout is null)">Restore layout</button>
-    <button class="dx-demo-button" style="background:#94a3b8" @onclick="ClearLayout" disabled="@(savedLayout is null)">Clear saved</button>
+<div class="dx-actions">
+    <button class="dx-btn dx-btn-primary" @onclick="SaveLayout">Save layout</button>
+    <button class="dx-btn dx-btn-secondary" @onclick="RestoreLayout" disabled="@(savedLayout is null)">Restore layout</button>
+    <button class="dx-btn dx-btn-secondary" @onclick="ClearLayout" disabled="@(savedLayout is null)">Clear saved</button>
     <span class="dx-demo-meta" style="margin:0">@layoutStatus</span>
 </div>
-<p class="dx-demo-meta">Reorder, resize, hide, sort, or filter columns above, then <strong>Save layout</strong> — the JSON snapshot below is what a host would persist to localStorage or a user profile. <strong>Restore</strong> re-applies it; stale entries that no longer fit the columns are ignored.</p>
+<p class="dx-demo-meta">Reorder, resize, hide, sort or filter columns above, then press <strong>Save layout</strong>. The JSON snapshot below is what a host would store in localStorage or a user profile. <strong>Restore</strong> re-applies it and ignores entries that no longer fit the columns.</p>
 @if (savedLayout is not null)
 {
-    <pre class="dx-demo-meta" style="white-space:pre-wrap; word-break:break-all; background:var(--dx-surface-2, #f1f5f9); padding:8px 10px; border-radius:6px; max-width:100%"><code>@savedLayout</code></pre>
+    <pre class="dx-demo-meta" style="white-space:pre-wrap; word-break:break-all; background:var(--dx-surface-alt); padding:8px 10px; border-radius:6px; max-width:100%"><code>@savedLayout</code></pre>
 }
 
 <DxDataGrid @ref="grid"
@@ -87,13 +92,24 @@
     private string? savedLayout;
     private string layoutStatus = "No layout saved yet.";
 
+    // The first render comes before the grid's totals load the kernels, and it names Rust. If they do not load, the
+    // totals run in C#, and nothing else renders this page again to say so.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Compute.AggregateAsync([0]);
+            StateHasChanged();
+        }
+    }
+
     // Fired by the grid on every reorder / resize / hide / sort / filter. A real host would
     // debounce this straight into localStorage; here we just nudge the user to Save.
     private void OnLayoutChanged(GridState state)
     {
         if (savedLayout is not null && state.ToJson() != savedLayout)
         {
-            layoutStatus = "Layout changed — Save to persist.";
+            layoutStatus = "Layout changed. Save to keep it.";
         }
     }
 

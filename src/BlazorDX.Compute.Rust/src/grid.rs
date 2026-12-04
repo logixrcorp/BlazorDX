@@ -2,18 +2,19 @@
 //! from the `extern "C"` surface in `lib.rs`, means it can be unit-tested on the
 //! host target and reasoned about without unsafe code.
 
-use core::cmp::Ordering;
-
 /// Returns a permutation of row indices that orders `values` ascending (or
-/// descending). NaN is treated as equal so the sort is always total and never
-/// panics. Indices are `u32` because grids never hold more than 4 billion rows
-/// and narrower indices halve the marshaling cost across the wasm boundary.
+/// descending), keeping equal values in row order. NaN (a blank cell) is lower
+/// than every number, as in .NET's `double.CompareTo`: calling it equal is not a
+/// total order, which misplaces numbers and can make `sort_by` panic. Indices are
+/// `u32` because grids never hold more than 4 billion rows and narrower indices
+/// halve the marshaling cost across the wasm boundary.
 pub fn sort_indices(values: &[f64], descending: bool) -> Vec<u32> {
     let mut order: Vec<u32> = (0..values.len() as u32).collect();
     order.sort_by(|&left, &right| {
-        let comparison = values[left as usize]
-            .partial_cmp(&values[right as usize])
-            .unwrap_or(Ordering::Equal);
+        let (a, b) = (values[left as usize], values[right as usize]);
+        let comparison = a
+            .partial_cmp(&b)
+            .unwrap_or_else(|| b.is_nan().cmp(&a.is_nan()));
         if descending {
             comparison.reverse()
         } else {
@@ -87,10 +88,31 @@ mod tests {
     }
 
     #[test]
-    fn nan_does_not_panic() {
-        let values = [1.0, f64::NAN, 0.5];
-        let order = sort_indices(&values, false);
-        assert_eq!(order.len(), 3);
+    fn nan_sorts_below_every_number() {
+        let values = [1.0, f64::NAN, 0.5, f64::NEG_INFINITY, f64::NAN];
+        assert_eq!(sort_indices(&values, false), vec![1, 4, 3, 2, 0]);
+        assert_eq!(sort_indices(&values, true), vec![0, 2, 3, 1, 4]);
+    }
+
+    // `sort_by` only notices an inconsistent order, and panics, in a longer column.
+    #[test]
+    fn a_long_column_with_nans_sorts_its_numbers() {
+        let values: Vec<f64> = (0..1000)
+            .map(|i| {
+                if i * 7919 % 10 < 3 {
+                    f64::NAN
+                } else {
+                    f64::from(i * 7919 % 997)
+                }
+            })
+            .collect();
+        let sorted: Vec<f64> = sort_indices(&values, false)
+            .iter()
+            .map(|&i| values[i as usize])
+            .skip_while(|value| value.is_nan())
+            .collect();
+        assert!(sorted.windows(2).all(|pair| pair[0] <= pair[1]));
+        assert_eq!(sorted.len(), 700);
     }
 
     #[test]

@@ -4,6 +4,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- CA5394 (insecure randomness): a seeded System.Random makes the fuzz tests' inputs
+         reproducible. Nothing here is a secret. -->
+    <NoWarn>$(NoWarn);CA5394</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

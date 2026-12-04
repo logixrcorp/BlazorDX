@@ -24,7 +24,6 @@ public sealed class DxTabs : TabsPrimitive
         builder.AddAttribute(3, "class", "dx-tablist");
         builder.AddAttribute(4, "role", "tablist");
         builder.AddAttribute(5, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnTablistKeyDownAsync));
-        builder.AddEventPreventDefaultAttribute(6, "onkeydown", true);
 
         for (int index = 0; index < Items.Count; index++)
         {
@@ -52,6 +51,7 @@ public sealed class DxTabs : TabsPrimitive
             builder.AddAttribute(12, "aria-selected", selected ? "true" : "false");
             builder.AddAttribute(13, "aria-controls", PanelId(index));
             builder.AddAttribute(14, "tabindex", selected ? "0" : "-1");
+            builder.AddAttribute(101, "data-dx-nav-keys", string.Empty);   // arrows, Home and End move the tab, not the page
             builder.AddAttribute(15, "disabled", tab.Disabled);
             if (!tab.Disabled)
             {

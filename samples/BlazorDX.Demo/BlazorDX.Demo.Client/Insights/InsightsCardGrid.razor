@@ -1,5 +1,5 @@
-@* Shared card-grid renderer for the three Insights index pages — a grid of entries, or an
-   honest empty state (no fake placeholder content). *@
+@* Shared card-grid renderer for the Insights index pages: a grid of entries, or an empty state
+   (no placeholder content). *@
 
 @if (!Entries.Any())
 {
@@ -22,5 +22,5 @@ else
 @code {
     [Parameter, EditorRequired] public IEnumerable<InsightEntry> Entries { get; set; } = [];
 
-    [Parameter] public string EmptyMessage { get; set; } = "No entries yet — check back soon.";
+    [Parameter] public string EmptyMessage { get; set; } = "Nothing is published here yet.";
 }

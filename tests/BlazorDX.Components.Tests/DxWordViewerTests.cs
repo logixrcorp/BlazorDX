@@ -11,7 +11,7 @@ namespace BlazorDX.Components.Tests;
 /// <c>&lt;strong&gt;</c>/<c>&lt;em&gt;</c>, and a table with <c>&lt;th scope&gt;</c> —
 /// in document order. No MarkupString: text is HTML-encoded by AddContent.
 /// </summary>
-public sealed class DxWordViewerTests : TestContext
+public sealed class DxWordViewerTests : AsyncBunitContext
 {
     private static WordDocument SampleDocument() =>
         new(
@@ -36,7 +36,7 @@ public sealed class DxWordViewerTests : TestContext
         ]);
 
     private IRenderedComponent<DxWordViewer> Render(WordDocument document) =>
-        RenderComponent<DxWordViewer>(p => p.Add(v => v.Document, document));
+        Render<DxWordViewer>(p => p.Add(v => v.Document, document));
 
     [Fact]
     public void Renders_headings_as_real_heading_elements()
@@ -96,7 +96,7 @@ public sealed class DxWordViewerTests : TestContext
     public void Document_region_is_focusable_and_labelled()
     {
         IRenderedComponent<DxWordViewer> viewer =
-            RenderComponent<DxWordViewer>(p => p
+            Render<DxWordViewer>(p => p
                 .Add(v => v.Document, SampleDocument())
                 .Add(v => v.Label, "Quarterly report"));
 

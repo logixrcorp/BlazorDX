@@ -7,7 +7,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>On-screen keyboard: key entry, shift casing, backspace/space, and Enter.</summary>
-public sealed class DxVirtualKeyboardTests : TestContext
+public sealed class DxVirtualKeyboardTests : AsyncBunitContext
 {
     private static IElement Key(IRenderedComponent<DxVirtualKeyboard> kb, string face) =>
         kb.FindAll("button.dx-vkey").First(b => b.TextContent == face);
@@ -15,7 +15,7 @@ public sealed class DxVirtualKeyboardTests : TestContext
     [Fact]
     public void Renders_a_full_qwerty_with_control_keys()
     {
-        IRenderedComponent<DxVirtualKeyboard> kb = RenderComponent<DxVirtualKeyboard>();
+        IRenderedComponent<DxVirtualKeyboard> kb = Render<DxVirtualKeyboard>();
 
         // 10 + 10 + 9 + 7 character keys, plus Shift/Space/Backspace/Enter.
         Assert.Equal(36 + 4, kb.FindAll("button.dx-vkey").Count);
@@ -27,7 +27,7 @@ public sealed class DxVirtualKeyboardTests : TestContext
     public void Clicking_a_letter_appends_it_to_the_value()
     {
         string value = "";
-        IRenderedComponent<DxVirtualKeyboard> kb = RenderComponent<DxVirtualKeyboard>(p => p
+        IRenderedComponent<DxVirtualKeyboard> kb = Render<DxVirtualKeyboard>(p => p
             .Add(c => c.Value, "")
             .Add(c => c.ValueChanged, EventCallback.Factory.Create<string>(this, v => value = v)));
 
@@ -40,7 +40,7 @@ public sealed class DxVirtualKeyboardTests : TestContext
     public void Shift_toggles_letter_case_and_number_symbols()
     {
         string value = "ab";
-        IRenderedComponent<DxVirtualKeyboard> kb = RenderComponent<DxVirtualKeyboard>(p => p
+        IRenderedComponent<DxVirtualKeyboard> kb = Render<DxVirtualKeyboard>(p => p
             .Add(c => c.Value, "ab")
             .Add(c => c.ValueChanged, EventCallback.Factory.Create<string>(this, v => value = v)));
 
@@ -58,7 +58,7 @@ public sealed class DxVirtualKeyboardTests : TestContext
     public void Backspace_removes_the_last_character()
     {
         string value = "cat";
-        IRenderedComponent<DxVirtualKeyboard> kb = RenderComponent<DxVirtualKeyboard>(p => p
+        IRenderedComponent<DxVirtualKeyboard> kb = Render<DxVirtualKeyboard>(p => p
             .Add(c => c.Value, "cat")
             .Add(c => c.ValueChanged, EventCallback.Factory.Create<string>(this, v => value = v)));
 
@@ -72,7 +72,7 @@ public sealed class DxVirtualKeyboardTests : TestContext
     {
         string value = "hi";
         bool entered = false;
-        IRenderedComponent<DxVirtualKeyboard> kb = RenderComponent<DxVirtualKeyboard>(p => p
+        IRenderedComponent<DxVirtualKeyboard> kb = Render<DxVirtualKeyboard>(p => p
             .Add(c => c.Value, "hi")
             .Add(c => c.ValueChanged, EventCallback.Factory.Create<string>(this, v => value = v))
             .Add(c => c.OnEnter, EventCallback.Factory.Create(this, () => entered = true)));

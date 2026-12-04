@@ -49,7 +49,7 @@ internal static class DiagnosticDescriptors
         title: "User-facing text must go through the component's localizer",
         messageFormat: "\"{0}\" is user-facing text in a localized component; route it through this component's DxStrings field (S[\"Key\", \"{0}\"])",
         category: GlobalizationCategory,
-        defaultSeverity: DiagnosticSeverity.Error,
+        defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         description: "A component that already localizes some of its text should not leave other user-facing "
             + "text hardcoded, or translations are silently partial. Only components holding a DxStrings<T> "

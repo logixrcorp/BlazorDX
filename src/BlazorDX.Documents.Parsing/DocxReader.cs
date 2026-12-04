@@ -19,27 +19,33 @@ namespace BlazorDX.Documents;
 /// constructs:
 /// </para>
 /// <list type="bullet">
-///   <item><description><c>&lt;w:p&gt;</c> paragraphs, with <c>&lt;w:r&gt;&lt;w:t&gt;</c>
-///   runs capturing <c>&lt;w:b&gt;</c>/<c>&lt;w:i&gt;</c> emphasis.</description></item>
+///   <item><description><c>&lt;w:p&gt;</c> paragraphs with their alignment, line spacing and
+///   left indent, and <c>&lt;w:r&gt;&lt;w:t&gt;</c> runs with their bold, italic, underline,
+///   strike, color, highlight or shading, font, size and superscript or subscript.</description></item>
 ///   <item><description>Headings from <c>&lt;w:pStyle w:val="Heading1..6"&gt;</c> (or
 ///   <c>Title</c> → level 1). Non-standard style ids are resolved through
 ///   <c>word/styles.xml</c> via the style's <c>&lt;w:name&gt;</c> or
 ///   <c>&lt;w:outlineLvl&gt;</c>.</description></item>
 ///   <item><description>Lists from <c>&lt;w:numPr&gt;</c>: a paragraph carrying a numbering
-///   reference becomes a list item. Numbered vs. bulleted is a best-effort guess (see
-///   below).</description></item>
+///   reference becomes a list item at its <c>&lt;w:ilvl&gt;</c> nesting level. Numbered vs.
+///   bulleted is a best-effort guess (see below).</description></item>
 ///   <item><description>Tables <c>&lt;w:tbl&gt;</c>/<c>&lt;w:tr&gt;</c>/<c>&lt;w:tc&gt;</c>;
-///   the first row is treated as the header row.</description></item>
+///   the first row is treated as the header row, a cell's <c>&lt;w:gridSpan&gt;</c> spans its
+///   columns, and its shading is kept.</description></item>
+///   <item><description>Images: a paragraph holding a <c>&lt;w:drawing&gt;</c> becomes an image
+///   block with the picture's bytes, size and alt text (<c>docPr</c>'s <c>descr</c>).</description></item>
+///   <item><description>Hyperlinks: the runs inside <c>&lt;w:hyperlink r:id&gt;</c> carry the
+///   external URL its relationship names.</description></item>
 /// </list>
 /// <para>
-/// <b>Deferred / not interpreted (best-effort, degrade gracefully):</b> images and
-/// drawings; footnotes/endnotes, comments, and fields; hyperlinks render as their
-/// plain text; list <em>nesting</em> is flattened to a single level; the
-/// numbered-vs-bulleted decision reads <c>w:numId</c> heuristically (a <c>numId</c>
-/// of <c>0</c>/absent is treated as bulleted) rather than resolving
-/// <c>word/numbering.xml</c>; run-level color/size/underline beyond bold/italic is
-/// dropped; merged table cells are read as individual cells. Anything unrecognized
-/// degrades to a plain paragraph.
+/// <b>Not interpreted (best-effort, degrade gracefully):</b> footnotes/endnotes, comments,
+/// and fields; a hyperlink to a bookmark in the document (<c>w:anchor</c>) renders as its
+/// plain text; the numbered-vs-bulleted decision reads <c>w:numId</c> heuristically (a
+/// <c>numId</c> of <c>0</c>/absent is treated as bulleted) rather than resolving
+/// <c>word/numbering.xml</c>; vertically merged cells (<c>w:vMerge</c>) are read as
+/// individual cells; inside a table cell, headings and lists degrade to text and images are
+/// skipped.
+/// Anything unrecognized degrades to a plain paragraph.
 /// </para>
 /// </remarks>
 public static partial class DocxReader

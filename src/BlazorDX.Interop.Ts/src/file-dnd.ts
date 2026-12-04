@@ -10,7 +10,8 @@
 // Everything is addressed by element id so no ElementReference crosses the
 // [JSImport] boundary (matching overlay.ts / image-editor.ts). The .NET side
 // owns the lifecycle: registering a target attaches listeners; unregistering
-// tears them down. Drag-and-drop is purely an enhancement — the keyboard "move"
+// tears them down. One element may be both a drag source and a drop target (a
+// folder row), so each role's wiring is kept and replaced separately. Drag-and-drop is purely an enhancement — the keyboard "move"
 // buttons and the InputFile upload path work without this module.
 
 type Cleanup = () => void;
@@ -19,7 +20,26 @@ type Cleanup = () => void;
 // OS-file drops, which arrive as DataTransfer.files.
 const MOVE_TYPE = "application/x-blazordx-fm-item";
 
-const registered = new Map<string, Cleanup>();
+// Wiring is held per element, not per id: rows are re-indexed as the listing
+// changes, so an id can move to another element between renders. Unregistering
+// a stale id then finds no element and leaves the row that now has a new id alone.
+type Role = "drag" | "drop";
+const wiring = new WeakMap<HTMLElement, Map<Role, Cleanup>>();
+
+function release(element: HTMLElement, role: Role): void {
+  const roles = wiring.get(element);
+  roles?.get(role)?.();
+  roles?.delete(role);
+}
+
+function hold(element: HTMLElement, role: Role, cleanup: Cleanup): void {
+  let roles = wiring.get(element);
+  if (roles === undefined) {
+    roles = new Map();
+    wiring.set(element, roles);
+  }
+  roles.set(role, cleanup);
+}
 
 // .NET callback shapes. onMove receives the dragged item id and the drop target
 // id; onFiles receives a JSON array of {name,size,contentType} describing the
@@ -29,13 +49,13 @@ type MoveCallback = (sourceId: string, targetId: string) => void;
 type FilesCallback = (filesJson: string) => void;
 
 // Marks an element draggable and stamps its id into the DataTransfer on
-// dragstart. Idempotent: re-registering the same id replaces the prior wiring.
+// dragstart. Idempotent: re-registering replaces the prior drag wiring only.
 export function registerDraggable(elementId: string): void {
   const element = document.getElementById(elementId);
   if (element === null) {
     return;
   }
-  unregister(elementId);
+  release(element, "drag");
 
   element.setAttribute("draggable", "true");
   const onDragStart = (event: DragEvent) => {
@@ -46,7 +66,7 @@ export function registerDraggable(elementId: string): void {
     event.dataTransfer.effectAllowed = "move";
   };
   element.addEventListener("dragstart", onDragStart);
-  registered.set(elementId, () => {
+  hold(element, "drag", () => {
     element.removeEventListener("dragstart", onDragStart);
     element.removeAttribute("draggable");
   });
@@ -55,6 +75,7 @@ export function registerDraggable(elementId: string): void {
 // Wires a drop target. Accepts both internal item moves and OS file drops; the
 // relevant .NET callback fires depending on what was dropped. dragover is
 // cancelled so the browser permits the drop and shows the copy/move cursor.
+// Idempotent: re-registering replaces the prior drop wiring only.
 export function registerDropTarget(
   elementId: string,
   onMove: MoveCallback,
@@ -64,7 +85,7 @@ export function registerDropTarget(
   if (element === null) {
     return;
   }
-  unregister(elementId);
+  release(element, "drop");
 
   const onDragOver = (event: DragEvent) => {
     event.preventDefault();
@@ -104,7 +125,7 @@ export function registerDropTarget(
   element.addEventListener("dragover", onDragOver);
   element.addEventListener("dragleave", onDragLeave);
   element.addEventListener("drop", onDrop);
-  registered.set(elementId, () => {
+  hold(element, "drop", () => {
     element.removeEventListener("dragover", onDragOver);
     element.removeEventListener("dragleave", onDragLeave);
     element.removeEventListener("drop", onDrop);
@@ -134,11 +155,12 @@ export function focusElement(elementId: string): void {
   document.getElementById(elementId)?.focus();
 }
 
-// Tears down whatever was registered for the id (draggable or drop target).
+// Tears down both roles on the element the id names now. An id no longer in the
+// DOM has nothing live to tear down: its element's listeners went with it.
 export function unregister(elementId: string): void {
-  const cleanup = registered.get(elementId);
-  if (cleanup !== undefined) {
-    cleanup();
-    registered.delete(elementId);
+  const element = document.getElementById(elementId);
+  if (element !== null) {
+    release(element, "drag");
+    release(element, "drop");
   }
 }

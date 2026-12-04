@@ -11,7 +11,7 @@ namespace BlazorDX.Components;
 /// A radar (spider) chart: one polygon per series over a shared set of <see cref="Axes"/>.
 /// Reuses the shared <see cref="ChartPoint"/> model: each point's <see cref="ChartPoint.Category"/>
 /// matches one of <see cref="Axes"/> and its <see cref="ChartPoint.Series"/> groups it into a
-/// named series. Pure SVG, no JS or DI; styling via dx-chart.css.
+/// named series. Drawn as SVG; styling via dx-chart.css.
 /// </summary>
 /// <remarks>
 /// Selection is a progressive enhancement (see <see cref="DxBarChart"/>'s remarks). A small vertex
@@ -53,7 +53,24 @@ public sealed class DxRadarChart : ComponentBase
 
     [Parameter] public EventCallback<ChartLegendToggledEventArgs> OnLegendToggled { get; set; }
 
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate;
+    /// <summary>
+    /// The series to highlight, by name: every other series' outline and vertices fade, and these
+    /// are drawn thicker. A vertex also matches by its axis, which fades no series: the vertices off it
+    /// fade and its label is underlined (see <see cref="DxBarChart.Highlight"/>).
+    /// </summary>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <summary>The selected vertices, by axis or series name (see <see cref="DxBarChart.Selected"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    private readonly ChartTip<ChartPoint> tip;
+
+    public DxRadarChart() => tip = new(selection, $"{chartId}-tip");
+
+    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     protected override void OnParametersSet() => selection.ClampTo(VisibleSeriesNames().Count * Axes.Count);
 
@@ -90,7 +107,8 @@ public sealed class DxRadarChart : ComponentBase
             }
 
             builder.AddAttribute(8, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddEventPreventDefaultAttribute(9, "onkeydown", true);
+            builder.AddAttribute(9, "data-dx-nav-keys", string.Empty);
+            tip.Focus(builder, 10, this);
         }
 
         if (n >= 3)
@@ -108,8 +126,12 @@ public sealed class DxRadarChart : ComponentBase
                 (double sx, double sy) = Point(cx, cy, radius, i, n);
                 Line(builder, 40, cx, cy, sx, sy, "var(--dx-border, #cbd5e1)");
                 (double lx, double ly) = Point(cx, cy, radius + 16, i, n);
-                Text(builder, 60, lx, ly, Axes[i]);
+                Text(builder, 60, lx, ly, Axes[i], ChartSeries.Holds(Highlight, Axes[i]) ? "dx-chart-hl" : null);
             }
+
+            // A highlighted axis holds a vertex of every series, so it fades no series: the vertices off it
+            // fade instead, and its label is bold and underlined (a radar without vertices shows only that).
+            bool byAxis = Axes.Any(a => ChartSeries.Holds(Highlight, a));
 
             // Series polygons + interactive vertex dots.
             for (int s = 0; s < names.Count; s++)
@@ -117,7 +139,8 @@ public sealed class DxRadarChart : ComponentBase
                 string color = ColorOf(s, names[s]);
                 builder.OpenElement(80, "g");
                 builder.SetKey(names[s]);
-                builder.AddAttribute(180, "class", "dx-chart-drawin");
+                IReadOnlySet<string>? seriesHighlight = byAxis && !ChartSeries.Holds(Highlight, names[s]) ? null : Highlight;
+                builder.AddAttribute(180, "class", "dx-chart-drawin" + ChartSeries.Emphasis(seriesHighlight, null, names[s]));
                 builder.AddAttribute(181, "style", Inv($"animation-delay:{s * 60}ms"));
                 Polygon(builder, 82, SeriesPoints(cx, cy, radius, max, names[s], n), color, color, 2, 0.18);
                 if (interactive)
@@ -132,6 +155,8 @@ public sealed class DxRadarChart : ComponentBase
         builder.CloseElement();
 
         BuildLegend(builder, all);
+        tip.Render(builder, 980, this, PointId(selection.TipIndex), TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight);
     }
 
     private void BuildVertices(RenderTreeBuilder builder, double cx, double cy, double radius, double max, string series, int seriesIndex, int n)
@@ -142,7 +167,7 @@ public sealed class DxRadarChart : ComponentBase
             (double x, double y) = Point(cx, cy, radius * value / max, i, n);
             int index = (seriesIndex * n) + i;
 
-            string css = "dx-radar-vertex dx-chart-drawin";
+            string css = "dx-radar-vertex dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, Axes[i], series);
             if (selection.IsActive(index))
             {
                 css += " dx-chart-mark-active";
@@ -153,7 +178,7 @@ public sealed class DxRadarChart : ComponentBase
                 css += " dx-chart-mark-hovered";
             }
 
-            string label = $"{series}, {Axes[i]}: {value:0.##}";
+            string label = $"{series}, {Axes[i]}: {ChartSeries.Num(value)}";
             int captured = index;
 
             builder.OpenElement(90, "circle");
@@ -164,13 +189,19 @@ public sealed class DxRadarChart : ComponentBase
             builder.AddAttribute(94, "r", "4");
             builder.AddAttribute(194, "style", Inv($"animation-delay:{(seriesIndex * n + i) * 20}ms"));
             builder.AddAttribute(95, "id", PointId(index));
+            builder.AddAttribute(196, "role", "button");
             builder.AddAttribute(96, "aria-label", label);
+            ChartSeries.Pressed(builder, 296, Selected, Axes[i], series);
             builder.AddAttribute(97, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
             builder.AddAttribute(98, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
             builder.AddAttribute(99, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
-            builder.OpenElement(100, "title");
-            builder.AddContent(101, label);
-            builder.CloseElement();
+            if (tip.Mark(builder, 199, index, new(Category: Axes[i], Y: value, Series: series), label, TooltipTemplate is not null))
+            {
+                builder.OpenElement(100, "title");
+                builder.AddContent(101, label);
+                builder.CloseElement();
+            }
+
             builder.CloseElement();
         }
     }
@@ -288,9 +319,10 @@ public sealed class DxRadarChart : ComponentBase
         builder.CloseElement();
     }
 
-    private static void Text(RenderTreeBuilder builder, int seq, double x, double y, string content)
+    private static void Text(RenderTreeBuilder builder, int seq, double x, double y, string content, string? css)
     {
         builder.OpenElement(seq, "text");
+        builder.AddAttribute(seq + 8, "class", css);
         builder.AddAttribute(seq + 1, "x", Inv($"{x:0.#}"));
         builder.AddAttribute(seq + 2, "y", Inv($"{y:0.#}"));
         builder.AddAttribute(seq + 3, "text-anchor", "middle");
@@ -341,7 +373,7 @@ public sealed class DxRadarChart : ComponentBase
     private async Task OnKeyDownAsync(KeyboardEventArgs args)
     {
         int count = VisibleSeriesNames().Count * Axes.Count;
-        if (selection.MoveActive(args.Key, count))
+        if (tip.Escape(args) || selection.MoveActive(args.Key, count))
         {
             StateHasChanged();
             return;

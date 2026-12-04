@@ -82,4 +82,17 @@ public interface IRichTextInterop
     /// handled shortcuts, so the browser's own contentEditable commands never bypass the model.
     /// </summary>
     ValueTask SubscribeShortcutsAsync(string elementId, Action<string> onShortcut);
+
+    /// <summary>
+    /// The toggle commands (<c>bold</c>, <c>italic</c>, <c>underline</c>, <c>strikeThrough</c>)
+    /// the browser reports on at the current selection, comma-separated (<c>"bold,italic"</c>),
+    /// read with <c>queryCommandState</c>, the read side of <see cref="ExecAsync"/>.
+    /// </summary>
+    ValueTask<string> GetFormatStateAsync();
+
+    /// <summary>
+    /// Calls <paramref name="onSelectionChange"/> with <see cref="GetFormatStateAsync"/>'s
+    /// answer each time the selection changes inside the editor element.
+    /// </summary>
+    ValueTask SubscribeSelectionAsync(string elementId, Action<string> onSelectionChange);
 }

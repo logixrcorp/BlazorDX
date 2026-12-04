@@ -26,7 +26,7 @@
 .dx-qb-comb:first-child { border-radius: 6px 0 0 6px; }
 .dx-qb-comb:last-child { border-radius: 0 6px 6px 0; border-inline-start: 0; }
 .dx-qb-comb-active {
-  color: #ffffff;
+  color: var(--dx-accent-contrast, #ffffff);
   background: var(--dx-accent, #2563eb);
   border-color: var(--dx-accent, #2563eb);
 }
@@ -50,7 +50,7 @@
   font: inherit;
   color: var(--dx-text, #0f172a);
   background: var(--dx-surface, #ffffff);
-  border: 1px solid var(--dx-border, #cbd5e1);
+  border: 1px solid var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
   border-radius: 6px;
   outline: none;
 }

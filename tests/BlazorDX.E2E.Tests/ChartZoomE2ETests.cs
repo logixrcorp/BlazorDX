@@ -21,7 +21,7 @@ public sealed class ChartZoomE2ETests(PlaywrightFixture fx)
         IPage page = await fx.NewPageAsync();
         await page.GotoInteractiveAsync($"{fx.BaseUrl}/charts", ".dx-chart-zoomable");
 
-        // Measure first: settling the box is also what proves hydration finished (see ChartBoxAsync).
+        // Measure first: ChartBoxAsync also waits for the chart to be interactive.
         (double x, double y, double width, double height) = await ChartBoxAsync(page);
 
         ILocator chart = page.Locator(".dx-chart-zoomable").First;
@@ -93,8 +93,35 @@ public sealed class ChartZoomE2ETests(PlaywrightFixture fx)
         Assert.NotEqual(beforePan, afterPan);
 
         // The pan overlay must not linger after pointerup, or it would block clicks on the rest
-        // of the page.
-        Assert.Equal(0, await page.Locator(".dx-chart-pan-overlay").CountAsync());
+        // of the page. Its removal is the render after pointerup, so wait for it rather than
+        // counting once: a slow WebKit counted it before that render landed (DX-3).
+        await Assertions.Expect(page.Locator(".dx-chart-pan-overlay")).ToHaveCountAsync(0);
+    }
+
+    [SkippableFact]
+    public async Task Tab_leaves_the_zoomable_chart_for_its_legend_and_the_arrows_still_do_not_scroll()
+    {
+        Skip.IfNot(fx.Ready, fx.SkipReason);
+        IPage page = await fx.NewPageAsync();
+        await page.GotoInteractiveAsync($"{fx.BaseUrl}/charts-multi", ".dx-chart-zoomable");
+        await ChartBoxAsync(page);
+
+        // Read at the window, after every listener on the way has had its say.
+        await page.EvaluateAsync(
+            "() => { window.__dxPrevented = {}; addEventListener('keydown', e => { window.__dxPrevented[e.key] = e.defaultPrevented; }); }");
+        ILocator chart = page.Locator(".dx-chart-zoomable[data-dx-interactive]").First;
+        await chart.FocusAsync();
+        await page.Keyboard.PressAsync("ArrowDown");
+
+        // A static preventDefault on keydown swallowed Tab too, so focus never left the chart and its
+        // legend was out of reach (WCAG 2.1.2). DX-6 put the legend after the chart.
+        await page.Keyboard.PressAsync("Tab");
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Sensor A" })).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Shift+Tab");
+        await Assertions.Expect(chart).ToBeFocusedAsync();
+
+        Assert.True(await page.EvaluateAsync<bool>("() => window.__dxPrevented['ArrowDown'] === true"));
+        Assert.True(await page.EvaluateAsync<bool>("() => window.__dxPrevented['Tab'] === false"));
     }
 
     /// <summary>
@@ -103,12 +130,12 @@ public sealed class ChartZoomE2ETests(PlaywrightFixture fx)
     /// <remarks>
     /// <c>/charts</c> is <c>@rendermode InteractiveWebAssembly</c>, so the server-prerendered DOM
     /// is discarded and rebuilt when the WASM runtime finishes its first render.
-    /// <c>GotoInteractiveAsync</c> waits for <c>window.DotNet</c> and the ready selector, but
-    /// <c>window.DotNet</c> exists <i>before</i> that first render completes — so the element the
-    /// ready selector matched can be the prerendered one, and a locator captured against it is
+    /// <c>GotoInteractiveAsync</c> used to return on the prerendered element (it waits for the first
+    /// interactive render since DX-5), and a locator captured against it was
     /// detached moments later. Playwright then throws "Element is not attached to the DOM" from
     /// <c>ScrollIntoViewIfNeededAsync</c> rather than re-resolving, which is what made these two
-    /// tests fail intermittently on WebKit (the slowest of the three to boot WASM).
+    /// tests fail intermittently on WebKit (the slowest of the three to boot WASM). The chart also
+    /// marks itself live one render after that first one, so this still waits for the marker.
     /// <para>
     /// Doing the scroll and the measurement inside a single <c>WaitForFunctionAsync</c> removes
     /// the window entirely: returning <c>null</c> keeps it polling until the element both exists
@@ -120,7 +147,8 @@ public sealed class ChartZoomE2ETests(PlaywrightFixture fx)
         IJSHandle handle = await page.WaitForFunctionAsync(
             """
             () => {
-                const el = document.querySelector('.dx-chart-zoomable');
+                // Interactive, not merely prerendered: a wheel or drag before hydration does nothing.
+                const el = document.querySelector('.dx-chart-zoomable[data-dx-interactive]');
                 if (!el) return null;
                 // 'nearest' scrolls only when the element is actually out of view, matching what
                 // ScrollIntoViewIfNeededAsync did. Centring it every time moves the page for no

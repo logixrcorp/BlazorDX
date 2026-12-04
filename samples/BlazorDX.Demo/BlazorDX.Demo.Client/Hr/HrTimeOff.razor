@@ -1,66 +1,59 @@
 @page "/hr/timeoff"
-@layout HrLayout
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 @using BlazorDX.Primitives.Inputs
 @inject HrStore Store
 
-<PageTitle>PeopleHub — Time off</PageTitle>
+<PageMeta Title="PeopleHub time off demo"
+          Description="Approved leave marked on a BlazorDX calendar, with pending requests to approve or deny." />
 
-<div class="hr-page">
-    <div class="hr-head">
+<HrNav />
+<h1>Time off</h1>
+<p class="dx-demo-meta">Approved leave is dotted on the BlazorDX calendar; approve or deny pending requests below.</p>
+
+<div class="app-cols">
+    <section>
+        <h2>Team calendar</h2>
+        <DxCalendar @bind-Value="picked" MarkedDates="leaveDates" OnDateSelected="OnPick" />
         <div>
-            <h1>Time off</h1>
-            <p>Approved leave is dotted on the BlazorDX calendar; approve or deny pending requests below.</p>
-        </div>
-    </div>
-
-    <div class="hr-timeoff">
-        <section class="hr-card">
-            <h2>Team calendar</h2>
-            <DxCalendar @bind-Value="picked" MarkedDates="leaveDates" OnDateSelected="OnPick" />
-            <div class="hr-onday">
-                <strong>@(picked?.ToString("MMMM d, yyyy") ?? "Pick a day")</strong>
-                @if (picked is not null)
+            <strong>@(picked?.ToString("MMMM d, yyyy") ?? "Pick a day")</strong>
+            @if (picked is not null)
+            {
+                @if (onDay.Count == 0)
                 {
-                    @if (onDay.Count == 0)
-                    {
-                        <span class="hr-muted"> — nobody on leave.</span>
-                    }
-                    else
-                    {
-                        <ul class="hr-onday-list">
-                            @foreach (LeaveRequest l in onDay)
-                            {
-                                <li>@l.EmployeeName <span class="hr-muted">· @l.Type</span></li>
-                            }
-                        </ul>
-                    }
+                    <span>Nobody is on leave.</span>
                 }
-            </div>
-        </section>
-
-        <section class="hr-card hr-card-grow">
-            <h2>Requests</h2>
-            <ul class="hr-leave">
-                @foreach (LeaveRequest l in requests)
+                else
                 {
-                    <li class="hr-leave-row">
-                        <span class="hr-leave-who">@l.EmployeeName</span>
-                        <span class="hr-leave-when">@l.Type · @l.Start.ToString("MMM d")–@l.End.ToString("MMM d") · @l.Days d</span>
-                        <DxBadge Variant="@HrUi.LeaveVariant(l.Status)" Text="@l.Status.ToString()" />
-                        @if (l.Status == LeaveStatus.Pending)
+                    <ul>
+                        @foreach (LeaveRequest l in onDay)
                         {
-                            <span class="hr-leave-actions">
-                                <button type="button" class="hr-btn hr-btn-primary" @onclick="() => Decide(l, LeaveStatus.Approved)">Approve</button>
-                                <button type="button" class="hr-btn" @onclick="() => Decide(l, LeaveStatus.Denied)">Deny</button>
-                            </span>
+                            <li>@l.EmployeeName, @l.Type</li>
                         }
-                    </li>
+                    </ul>
                 }
-            </ul>
-        </section>
-    </div>
+            }
+        </div>
+    </section>
+
+    <section>
+        <h2>Requests</h2>
+        <ul class="app-rows">
+            @foreach (LeaveRequest l in requests)
+            {
+                <li>
+                    <strong>@l.EmployeeName</strong>
+                    <span>@l.Type, @l.Start.ToString("MMM d") to @l.End.ToString("MMM d")</span>
+                    <DxBadge Variant="@(l.Status is LeaveStatus.Pending ? "warning" : "default")" Text="@l.Status.ToString()" />
+                    @if (l.Status == LeaveStatus.Pending)
+                    {
+                        <DxButton OnClick="() => Decide(l, LeaveStatus.Approved)" Text="Approve" />
+                        <DxButton OnClick="() => Decide(l, LeaveStatus.Denied)" Variant="secondary" Text="Deny" />
+                    }
+                </li>
+            }
+        </ul>
+    </section>
 </div>
 
 @code {

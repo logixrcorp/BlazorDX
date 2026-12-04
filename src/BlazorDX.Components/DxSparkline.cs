@@ -15,7 +15,7 @@ public sealed class DxSparkline : ComponentBase
     private const double Pad = 2;
 
     /// <summary>
-    /// The trend points, in order. Only <see cref="ChartPoint.Y"/> is read — a sparkline lays its
+    /// The trend points, in order. Only <see cref="ChartPoint.Y"/> is read. A sparkline lays its
     /// points out evenly by index, so <see cref="ChartPoint.X"/> is ignored.
     /// </summary>
     [Parameter, EditorRequired] public IReadOnlyList<ChartPoint> Points { get; set; } = [];

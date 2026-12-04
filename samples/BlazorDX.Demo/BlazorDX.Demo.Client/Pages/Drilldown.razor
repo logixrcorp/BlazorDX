@@ -1,0 +1,73 @@
+@page "/drilldown"
+@rendermode InteractiveWebAssembly
+@using System.Globalization
+@using BlazorDX.Components
+
+<PageMeta Title="Blazor chart drill-down demo"
+          Description="DxDrillDown steps a bar chart from years to quarters to months and back by a breadcrumb trail, and writes the drill path to a filter scope." />
+
+<h1>BlazorDX chart drill-down</h1>
+
+<p class="dx-demo-meta">
+    A <code>DxDrillDown</code> steps a bar chart from years to quarters to months. Select a bar (click
+    it, or Tab to the chart, move with the arrow keys and press Enter) to drill into it; the trail
+    above the chart climbs back. Each step is announced. The drill path is written to a
+    <code>DxFilterScope</code>, so the region pie shows the same period, and the filter bar lists it:
+    removing a chip there climbs the drill too.
+</p>
+
+<DxFilterScope State="filters">
+    <DxFilterBar />
+
+    <div style="display:flex; flex-wrap:wrap; gap:32px; align-items:flex-start">
+        <section style="flex:0 1 480px; min-inline-size:0">
+            <h2 id="sales-by-period">Sales by period</h2>
+            <DxDrillDown TRow="Sale" Rows="sales" Levels="levels" Value="s => s.Amount" RootLabel="All years">
+                <div class="dx-demo-chart" style="--w:480px" role="region" tabindex="0" aria-labelledby="sales-by-period">
+                    <DxBarChart Points="context.Points" OnPointSelected="context.OnPointSelected" Width="480" Height="240" />
+                </div>
+            </DxDrillDown>
+        </section>
+        <section>
+            <h2>Sales by region</h2>
+            <DxPieChart Points="RegionSlices" Size="220" />
+        </section>
+    </div>
+</DxFilterScope>
+
+@code {
+    private sealed record Sale(int Year, int Month, string Region, double Amount);
+
+    private static readonly string[] Regions = ["North", "South", "East", "West"];
+
+    private static readonly DrillLevel<Sale>[] levels =
+    [
+        new("Year", s => s.Year.ToString(CultureInfo.InvariantCulture)),
+        new("Quarter", s => "Q" + ((s.Month + 2) / 3).ToString(CultureInfo.InvariantCulture)),
+        new("Month", s => DateTimeFormatInfo.InvariantInfo.GetAbbreviatedMonthName(s.Month)),
+    ];
+
+    private static readonly Dictionary<string, Func<Sale, string>> keys = levels.ToDictionary(l => l.Name, l => l.Key);
+
+    // Two made-up years of monthly sales per region, in date order (the drill keeps first-seen order).
+    // In 2025 West grows and North shrinks, so the pie changes as the drill moves.
+    private readonly List<Sale> sales =
+    [
+        .. from year in new[] { 2024, 2025 }
+           from month in Enumerable.Range(1, 12)
+           from r in Enumerable.Range(0, 4)
+           select new Sale(year, month, Regions[r],
+               (300 + ((((month * 37) + (r * 53) + (year * 11)) % 90) * 10)) * (4 + ((year - 2024) * (r - 1))) / 4.0),
+    ];
+
+    private readonly FilterState filters = new();
+
+    private IReadOnlyList<ChartPoint> RegionSlices
+    {
+        get
+        {
+            IReadOnlyList<Sale> rows = filters.Apply(sales, keys);
+            return [.. Regions.Select(r => new ChartPoint(Category: r, Y: rows.Where(s => s.Region == r).Sum(s => s.Amount)))];
+        }
+    }
+}

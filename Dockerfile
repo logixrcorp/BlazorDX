@@ -11,7 +11,7 @@
 # functional. To ship the AOT build, publish with -p:EnableAot=true (expect a long compile).
 
 # ---- Build stage ------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS build
 
 # Node.js 22 (esbuild bundling) + Rust (wasm32 compute kernel). build-essential (gcc + a
 # linker) is needed to build/link Rust *build scripts* on the host triple — GitHub Actions'
@@ -21,12 +21,20 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 # ^22.22.2 || ^24.15.0 || >=26.0.0 as of jsdom 30 — Node 20 only produced non-fatal
 # EBADENGINE warnings, not a hard failure, but that's an unenforced coincidence, not a
 # supported combination.
+# Both are downloaded by version and checked against their projects' published SHA-256, not piped
+# from an install script, so one commit always builds with the same Node and rustup
+# (PLAT-53). Bump the version and checksum together.
+# python3 is for the wasm-tools publish's emcc; NodeSource's nodejs package used to pull it in.
+# ponytail: x64 only; an arm64 build needs its own two downloads here.
+ADD --checksum=sha256:1084aa36196bba4c3a5e69a1ee388a6e4ff729dad09445fbcd434b28fe3c24af \
+    https://nodejs.org/dist/v22.23.3/node-v22.23.3-linux-x64.tar.gz /tmp/node.tar.gz
+ADD --checksum=sha256:dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71 --chmod=755 \
+    https://static.rust-lang.org/rustup/archive/1.29.1/x86_64-unknown-linux-gnu/rustup-init /tmp/rustup-init
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl ca-certificates build-essential \
- && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
- && apt-get install -y --no-install-recommends nodejs \
- && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal \
- && rm -rf /var/lib/apt/lists/*
+ && apt-get install -y --no-install-recommends ca-certificates build-essential python3 \
+ && tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components=1 --no-same-owner \
+ && /tmp/rustup-init -y --profile minimal \
+ && rm -rf /var/lib/apt/lists/* /tmp/node.tar.gz /tmp/rustup-init
 ENV PATH="/root/.cargo/bin:${PATH}"
 RUN rustup target add wasm32-unknown-unknown
 
@@ -70,7 +78,7 @@ RUN if [ ! -f /app/publish/wwwroot/_content/BlazorDX.Interop/dx/grid-interop.js 
     fi
 
 # ---- Runtime stage ----------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:aac50ceef10391e78a899e3d2ccd00bbafa2dcb56ccf4586cbccf00edb84fc21 AS runtime
 
 # curl is only for the container HEALTHCHECK. The .NET 10 base image already ships a
 # non-root `app` user, so we reuse it rather than creating one.

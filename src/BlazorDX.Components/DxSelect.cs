@@ -30,7 +30,7 @@ public sealed class DxSelect<TValue> : SelectPrimitive<TValue>
         builder.AddAttribute(7, "aria-expanded", IsOpen ? "true" : "false");
         builder.AddAttribute(8, "onclick", EventCallback.Factory.Create(this, Toggle));
         builder.AddAttribute(9, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnTriggerKeyDownAsync));
-        builder.AddEventPreventDefaultAttribute(10, "onkeydown", true);
+        builder.AddAttribute(10, "data-dx-nav-keys", string.Empty);   // Enter/Space open once, not open then click-toggle shut
 
         builder.OpenElement(11, "span");
         builder.AddAttribute(12, "class", HasSelection ? "dx-select-value" : "dx-select-value dx-select-placeholder");
@@ -63,7 +63,6 @@ public sealed class DxSelect<TValue> : SelectPrimitive<TValue>
         builder.AddAttribute(2, "class", "dx-select-panel");
         builder.AddAttribute(3, "role", "listbox");
         builder.AddAttribute(4, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnPanelKeyDownAsync));
-        builder.AddEventPreventDefaultAttribute(5, "onkeydown", true);
 
         for (int index = 0; index < Items.Count; index++)
         {
@@ -93,6 +92,7 @@ public sealed class DxSelect<TValue> : SelectPrimitive<TValue>
             builder.AddAttribute(8, "class", css);
             builder.AddAttribute(9, "aria-selected", selected ? "true" : "false");
             builder.AddAttribute(10, "tabindex", IsActive(index) ? "0" : "-1");
+            builder.AddAttribute(101, "data-dx-nav-keys", string.Empty);
             if (!option.Disabled)
             {
                 builder.AddAttribute(11, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));

@@ -12,7 +12,7 @@ namespace BlazorDX.Components.Tests;
 /// DxImageEditor chrome, gating, and the edit-state JSON sent to the canvas bridge
 /// (the bridge itself is a recording fake — actual painting is browser-verified).
 /// </summary>
-public sealed class DxImageEditorTests : TestContext
+public sealed class DxImageEditorTests : AsyncBunitContext
 {
     private sealed class RecordingImageEditor : IImageEditorInterop
     {
@@ -49,7 +49,7 @@ public sealed class DxImageEditorTests : TestContext
         Services.AddScoped<IImageEditorInterop>(_ => fake);
     }
 
-    private IRenderedComponent<DxImageEditor> RenderEditor() => RenderComponent<DxImageEditor>();
+    private IRenderedComponent<DxImageEditor> RenderEditor() => Render<DxImageEditor>();
 
     private void Load(IRenderedComponent<DxImageEditor> editor)
     {
@@ -125,7 +125,7 @@ public sealed class DxImageEditorTests : TestContext
     [Fact]
     public void Download_passes_the_configured_file_name()
     {
-        IRenderedComponent<DxImageEditor> editor = RenderComponent<DxImageEditor>(p => p.Add(c => c.DownloadName, "out.png"));
+        IRenderedComponent<DxImageEditor> editor = Render<DxImageEditor>(p => p.Add(c => c.DownloadName, "out.png"));
         Load(editor);
 
         editor.Find("button[aria-label='Download image']").Click();

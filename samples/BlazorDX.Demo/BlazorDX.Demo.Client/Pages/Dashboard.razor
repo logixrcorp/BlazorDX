@@ -1,0 +1,123 @@
+@page "/dashboard"
+@rendermode InteractiveWebAssembly
+@using BlazorDX.Components
+@using BlazorDX.Primitives.Overlays
+
+<PageMeta Title="Blazor linked filtering dashboard"
+          Description="A bar chart, a pie chart and a grid share one DxFilterScope. Select a mark to filter or highlight the others, and remove filters from the filter bar." />
+
+<h1>BlazorDX linked filtering</h1>
+
+<p class="dx-demo-meta">
+    A bar chart, a pie and a grid share one <code>FilterState</code> through a
+    <code>DxFilterScope</code>. Select a bar or a slice (click it, or Tab to the chart, move with the
+    arrow keys and press Enter) to filter the other two; select it again to clear it. Each visual is
+    filtered by every field but its own, so the region chart keeps all four regions, outlines the
+    selected one and fades the rest. Switch to Highlight and the charts keep every order: a
+    selection fades the marks it does not reach (each region sells three of the four products) and
+    outlines the ones it does, while the grid, which cannot fade a row, still narrows. Tick orders in
+    the grid to filter or highlight both charts by them. The filter bar lists what is active: remove
+    one filter with its ×, or every filter with Clear all.
+</p>
+
+<DxFilterScope State="filters">
+    <div class="dx-demo-meta" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center">
+        <span aria-hidden="true">Selection</span>
+        <DxRadioGroup TValue="bool" Items="modes" Value="filters.Highlighting" AriaLabel="Selection"
+                      ValueChanged="@((bool highlight) => filters.Highlighting = highlight)" />
+    </div>
+    <DxFilterBar />
+
+    <div style="display:flex; flex-wrap:wrap; gap:32px; align-items:flex-start">
+        <section style="flex:0 1 420px; min-inline-size:0">
+            <h2>Revenue by region</h2>
+            <DxBarChart Points="RegionBars" Width="420" Height="240"
+                        Highlight='filters.Highlight(Rows("Region"), keys, "Region")' Selected='filters.Values("Region")'
+                        OnPointSelected='e => filters.Toggle("Region", e)' />
+        </section>
+        <section>
+            <h2>Revenue by product</h2>
+            <DxPieChart Points="ProductSlices" Size="220"
+                        Highlight='filters.Highlight(Rows("Product"), keys, "Product")' Selected='filters.Values("Product")'
+                        OnPointSelected='e => filters.Toggle("Product", e)' />
+        </section>
+    </div>
+
+    <h2 style="margin-top:32px">Orders</h2>
+    <p class="dx-demo-meta">Showing @GridRows.Count of @orders.Count orders.</p>
+    <DxDataGrid @key="gridKey" TRow="OrderRow" Items="GridRows" Accessor="accessor" Selectable="true"
+                SelectionChanged="OnTicked" RowHeight="32" ViewportHeight="320" />
+</DxFilterScope>
+
+@code {
+    private static readonly string[] Regions = ["North", "South", "East", "West"];
+    private static readonly string[] Products = ["Widgets", "Gadgets", "Gizmos", "Sprockets"];
+
+    private static readonly Dictionary<string, Func<OrderRow, string>> keys = new()
+    {
+        ["Region"] = o => o.Region,
+        ["Product"] = o => o.Product,
+        ["Order"] = o => o.Order,
+    };
+
+    private static readonly IReadOnlyList<ListOption<bool>> modes = [new(false, "Filter"), new(true, "Highlight")];
+
+    // 40 made-up orders, the same on every load; each region sells three of the four products, so a
+    // highlight from one chart fades a mark in the other.
+    private readonly List<OrderRow> orders = [.. Enumerable.Range(0, 40).Select(i => new OrderRow
+    {
+        Order = $"SO-{1001 + i}",
+        Region = Regions[i % 4],
+        Product = Products[((i % 4) + (i / 4 % 3)) % 4],
+        Amount = 100 + (i * 53 % 17 * 25) + (i % 4 * 60),
+    })];
+
+    private readonly OrderRowGridAccessor accessor = new();
+    private readonly FilterState filters = new();
+    private string rowsKey = string.Empty;
+    private int gridKey;
+    private HashSet<string> ticked = [];
+
+    protected override void OnInitialized() => filters.Changed += () =>
+    {
+        // DxDataGrid keeps its sort and ticked rows by row index and has no parameter for its
+        // ticks, so it starts over (@key) when the region or product filter changes its rows (and
+        // the orders it had ticked stop filtering), and when the Order filter changes outside it
+        // (its chip, Clear all), so it never keeps, and later re-sends, orders the bar has dropped.
+        string key = string.Join(";", filters.Fields.Where(f => f != "Order").Select(f => $"{f}={string.Join(",", filters.Values(f))}"));
+        bool rowsChanged = key != rowsKey;
+        if (rowsChanged || !filters.Values("Order").SetEquals(ticked))
+        {
+            rowsKey = key;
+            ticked = [];
+            gridKey++;
+            if (rowsChanged)
+            {
+                filters.Clear("Order");
+            }
+        }
+    };
+
+    private void OnTicked(IReadOnlyList<OrderRow> rows)
+    {
+        ticked = [.. rows.Select(o => o.Order)];
+        filters.Set("Order", ticked);
+    }
+
+    private IReadOnlyList<OrderRow> GridRows => filters.Apply(orders, keys, except: "Order");
+
+    private IReadOnlyList<ChartPoint> RegionBars => Totals(Regions, "Region", o => o.Region);
+
+    private IReadOnlyList<ChartPoint> ProductSlices => Totals(Products, "Product", o => o.Product);
+
+    // A chart's rows: every order in highlight mode, else the orders every other field allows.
+    private IReadOnlyList<OrderRow> Rows(string field) => filters.Highlighting ? orders : filters.Apply(orders, keys, except: field);
+
+    // Every value of the visual's own field stays, summed over its rows; its Highlight fades the
+    // values the selection leaves out and outlines the rest (the filter bar says which in words).
+    private IReadOnlyList<ChartPoint> Totals(string[] values, string field, Func<OrderRow, string> key)
+    {
+        IReadOnlyList<OrderRow> rows = Rows(field);
+        return [.. values.Select(v => new ChartPoint(Category: v, Y: rows.Where(o => key(o) == v).Sum(o => o.Amount)))];
+    }
+}

@@ -36,4 +36,43 @@
   <data name="Total" xml:space="preserve">
     <value>Total</value>
   </data>
+  <data name="ExpandAll" xml:space="preserve">
+    <value>Tout développer</value>
+  </data>
+  <data name="CollapseAll" xml:space="preserve">
+    <value>Tout réduire</value>
+  </data>
+  <data name="AllExpanded" xml:space="preserve">
+    <value>Toutes les lignes développées</value>
+  </data>
+  <data name="AllCollapsed" xml:space="preserve">
+    <value>Toutes les lignes réduites</value>
+  </data>
+  <data name="ExpandRow" xml:space="preserve">
+    <value>Développer {0}</value>
+  </data>
+  <data name="CollapseRow" xml:space="preserve">
+    <value>Réduire {0}</value>
+  </data>
+  <data name="ColumnTotal" xml:space="preserve">
+    <value>Total {0}</value>
+  </data>
+  <data name="ColumnExpanded" xml:space="preserve">
+    <value>Colonne {0} développée</value>
+  </data>
+  <data name="ColumnCollapsed" xml:space="preserve">
+    <value>Colonne {0} réduite</value>
+  </data>
+  <data name="ExpandAllColumns" xml:space="preserve">
+    <value>Développer toutes les colonnes</value>
+  </data>
+  <data name="CollapseAllColumns" xml:space="preserve">
+    <value>Réduire toutes les colonnes</value>
+  </data>
+  <data name="AllColumnsExpanded" xml:space="preserve">
+    <value>Toutes les colonnes développées</value>
+  </data>
+  <data name="AllColumnsCollapsed" xml:space="preserve">
+    <value>Toutes les colonnes réduites</value>
+  </data>
 </root>

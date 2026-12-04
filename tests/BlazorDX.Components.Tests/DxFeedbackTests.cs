@@ -7,7 +7,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Toast service/host, alert, progress, spinner.</summary>
-public sealed class DxFeedbackTests : TestContext
+public sealed class DxFeedbackTests : AsyncBunitContext
 {
     public DxFeedbackTests()
     {
@@ -36,7 +36,7 @@ public sealed class DxFeedbackTests : TestContext
         Services.AddSingleton(service); // test-only; real app registers scoped
         service.Show("on screen", "info", durationMs: 100000);
 
-        IRenderedComponent<DxToastHost> host = RenderComponent<DxToastHost>();
+        IRenderedComponent<DxToastHost> host = Render<DxToastHost>();
         Assert.Contains("on screen", host.Markup);
 
         host.Find(".dx-toast-close").Click();
@@ -46,7 +46,7 @@ public sealed class DxFeedbackTests : TestContext
     [Fact]
     public void Alert_uses_alert_role_for_error_and_renders_title()
     {
-        IRenderedComponent<DxAlert> alert = RenderComponent<DxAlert>(parameters => parameters
+        IRenderedComponent<DxAlert> alert = Render<DxAlert>(parameters => parameters
             .Add(a => a.Severity, "error")
             .Add(a => a.Title, "Boom")
             .Add(a => a.ChildContent, (RenderFragment)(b => b.AddContent(0, "It broke"))));
@@ -59,19 +59,29 @@ public sealed class DxFeedbackTests : TestContext
     [Fact]
     public void Progress_reports_value_and_indeterminate()
     {
-        IRenderedComponent<DxProgress> determinate = RenderComponent<DxProgress>(p => p.Add(x => x.Value, 65));
+        IRenderedComponent<DxProgress> determinate = Render<DxProgress>(p => p.Add(x => x.Value, 65));
         Assert.Equal("65", determinate.Find("[role=progressbar]").GetAttribute("aria-valuenow"));
         Assert.Contains("width:65%", determinate.Find(".dx-progress-fill").GetAttribute("style"));
 
-        IRenderedComponent<DxProgress> indeterminate = RenderComponent<DxProgress>();
+        IRenderedComponent<DxProgress> indeterminate = Render<DxProgress>();
         Assert.False(indeterminate.Find("[role=progressbar]").HasAttribute("aria-valuenow"));
         Assert.Contains("dx-progress-indeterminate", indeterminate.Find(".dx-progress-fill").GetAttribute("class"));
     }
 
     [Fact]
+    public void Progress_value_is_an_invariant_number_in_a_comma_decimal_culture()
+    {
+        using CultureScope _ = CultureScope.For("fr-FR");
+
+        IRenderedComponent<DxProgress> progress = Render<DxProgress>(p => p.Add(x => x.Value, 42.5));
+
+        Assert.Equal("42.5", progress.Find("[role=progressbar]").GetAttribute("aria-valuenow"));
+    }
+
+    [Fact]
     public void Spinner_has_status_role()
     {
-        IRenderedComponent<DxSpinner> spinner = RenderComponent<DxSpinner>(p => p.Add(s => s.Label, "Working"));
+        IRenderedComponent<DxSpinner> spinner = Render<DxSpinner>(p => p.Add(s => s.Label, "Working"));
         var el = spinner.Find(".dx-spinner");
         Assert.Equal("status", el.GetAttribute("role"));
         Assert.Equal("Working", el.GetAttribute("aria-label"));

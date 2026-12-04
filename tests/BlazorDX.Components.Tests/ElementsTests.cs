@@ -6,12 +6,12 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Badge, Chip, Avatar, Card, and Slider — the display/element leaf components.</summary>
-public sealed class ElementsTests : TestContext
+public sealed class ElementsTests : AsyncBunitContext
 {
     [Fact]
     public void Badge_renders_text_and_variant_class()
     {
-        IRenderedComponent<DxBadge> badge = RenderComponent<DxBadge>(p => p
+        IRenderedComponent<DxBadge> badge = Render<DxBadge>(p => p
             .Add(b => b.Text, "Active")
             .Add(b => b.Variant, "success"));
 
@@ -22,7 +22,7 @@ public sealed class ElementsTests : TestContext
     [Fact]
     public void Badge_dot_renders_no_text()
     {
-        IRenderedComponent<DxBadge> badge = RenderComponent<DxBadge>(p => p
+        IRenderedComponent<DxBadge> badge = Render<DxBadge>(p => p
             .Add(b => b.Dot, true)
             .Add(b => b.Variant, "danger"));
 
@@ -33,10 +33,10 @@ public sealed class ElementsTests : TestContext
     [Fact]
     public void Chip_shows_a_remove_button_only_when_dismissible_and_raises_on_dismiss()
     {
-        Assert.Empty(RenderComponent<DxChip>(p => p.Add(c => c.Text, "Tag")).FindAll(".dx-chip-remove"));
+        Assert.Empty(Render<DxChip>(p => p.Add(c => c.Text, "Tag")).FindAll(".dx-chip-remove"));
 
         int dismissed = 0;
-        IRenderedComponent<DxChip> chip = RenderComponent<DxChip>(p => p
+        IRenderedComponent<DxChip> chip = Render<DxChip>(p => p
             .Add(c => c.Text, "Rust")
             .Add(c => c.Dismissible, true)
             .Add(c => c.OnDismiss, EventCallback.Factory.Create(this, () => dismissed++)));
@@ -49,7 +49,7 @@ public sealed class ElementsTests : TestContext
     [Fact]
     public void Avatar_renders_an_image_when_given_a_url()
     {
-        IRenderedComponent<DxAvatar> avatar = RenderComponent<DxAvatar>(p => p
+        IRenderedComponent<DxAvatar> avatar = Render<DxAvatar>(p => p
             .Add(a => a.ImageUrl, "/me.png")
             .Add(a => a.AltText, "Me"));
 
@@ -62,7 +62,7 @@ public sealed class ElementsTests : TestContext
     [Fact]
     public void Avatar_falls_back_to_initials()
     {
-        IRenderedComponent<DxAvatar> avatar = RenderComponent<DxAvatar>(p => p
+        IRenderedComponent<DxAvatar> avatar = Render<DxAvatar>(p => p
             .Add(a => a.Initials, "AL")
             .Add(a => a.AltText, "Ada Lovelace"));
 
@@ -74,13 +74,13 @@ public sealed class ElementsTests : TestContext
     [Fact]
     public void Card_renders_header_and_footer_only_when_supplied()
     {
-        IRenderedComponent<DxCard> bare = RenderComponent<DxCard>(p => p
+        IRenderedComponent<DxCard> bare = Render<DxCard>(p => p
             .Add(c => c.ChildContent, "Body"));
         Assert.Empty(bare.FindAll(".dx-card-header"));
         Assert.Empty(bare.FindAll(".dx-card-footer"));
         Assert.Equal("Body", bare.Find(".dx-card-body").TextContent);
 
-        IRenderedComponent<DxCard> full = RenderComponent<DxCard>(p => p
+        IRenderedComponent<DxCard> full = Render<DxCard>(p => p
             .Add(c => c.Header, "Title")
             .Add(c => c.ChildContent, "Body")
             .Add(c => c.Footer, "Footer"));
@@ -91,7 +91,7 @@ public sealed class ElementsTests : TestContext
     [Fact]
     public void Slider_renders_a_range_input_with_bounds_and_value()
     {
-        IRenderedComponent<DxSlider> slider = RenderComponent<DxSlider>(p => p
+        IRenderedComponent<DxSlider> slider = Render<DxSlider>(p => p
             .Add(s => s.Value, 7.0)
             .Add(s => s.Min, 0.0)
             .Add(s => s.Max, 11.0)
@@ -112,7 +112,7 @@ public sealed class ElementsTests : TestContext
     public void Slider_raises_value_changed_on_input()
     {
         double captured = -1;
-        IRenderedComponent<DxSlider> slider = RenderComponent<DxSlider>(p => p
+        IRenderedComponent<DxSlider> slider = Render<DxSlider>(p => p
             .Add(s => s.Value, 7.0)
             .Add(s => s.Max, 11.0)
             .Add(s => s.ValueChanged, EventCallback.Factory.Create<double>(this, v => captured = v)));

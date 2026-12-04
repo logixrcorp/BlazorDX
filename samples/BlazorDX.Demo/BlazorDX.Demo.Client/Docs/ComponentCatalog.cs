@@ -8,9 +8,9 @@ namespace BlazorDX.Demo.Client.Docs;
 /// <param name="Name">Display name (may include a generic suffix).</param>
 /// <param name="Category">Grouping for the sidebar.</param>
 /// <param name="Summary">One-line description.</param>
-/// <param name="DemoRoute">Route of the interactive demo.</param>
+/// <param name="DemoRoute">Route of the interactive demo, or null when no page shows the component.</param>
 /// <param name="TypeName">Type name within BlazorDX.Components (with `1 for generics).</param>
-public sealed record DocEntry(string Slug, string Name, string Category, string Summary, string DemoRoute, string TypeName);
+public sealed record DocEntry(string Slug, string Name, string Category, string Summary, string? DemoRoute, string TypeName);
 
 /// <summary>
 /// The single source of truth for the documentation site. The API reference for each
@@ -31,22 +31,23 @@ public static class ComponentCatalog
     [
         new("dialog", "DxDialog", "Overlays & popups", "Modal dialog: focus trap, scroll lock, Esc / click-outside dismiss, exit animation.", "/dialog", "DxDialog"),
         new("sheet", "DxSheet", "Overlays & popups", "Edge-anchored offcanvas panel (a DialogPrimitive that slides in).", "/overlays", "DxSheet"),
-        new("popover", "DxPopover", "Overlays & popups", "Anchored popover with collision flip + viewport shift.", "/popover", "DxPopover"),
+        new("popover", "DxPopover", "Overlays & popups", "Anchored popover; flips and shifts to stay in the viewport.", "/popover", "DxPopover"),
         new("tooltip", "DxTooltip", "Overlays & popups", "Hover/focus tooltip, anchored and flipping.", "/menu", "DxTooltip"),
-        new("menu", "DxMenu", "Overlays & popups", "Click menu with roving-tabindex keyboard nav and ARIA menu roles.", "/menu", "DxMenu"),
+        new("menu", "DxMenu", "Overlays & popups", "Click menu: roving-tabindex keyboard navigation and ARIA menu roles.", "/menu", "DxMenu"),
         new("contextmenu", "DxContextMenu", "Overlays & popups", "Right-click menu positioned at the cursor.", "/overlays", "DxContextMenu"),
-        new("commandpalette", "DxCommandPalette", "Overlays & popups", "⌘K palette: dialog + typeahead filter + run-on-Enter.", "/command", "DxCommandPalette"),
+        new("commandpalette", "DxCommandPalette", "Overlays & popups", "Command palette: a dialog with a typeahead filter that runs the chosen command on Enter.", "/command", "DxCommandPalette"),
         new("hotkeys", "DxHotkeys", "Overlays & popups", "Registers global keyboard shortcuts (matched in JS so the browser default can be suppressed synchronously); renders nothing.", "/hotkeys", "DxHotkeys"),
-        new("keyboardshortcuts", "DxKeyboardShortcuts", "Overlays & popups", "Cheat-sheet overlay listing your DxHotkeys shortcuts (press ?).", "/hotkeys", "DxKeyboardShortcuts"),
+        new("keyboardshortcuts", "DxKeyboardShortcuts", "Overlays & popups", "Cheat sheet of your DxHotkeys shortcuts (press ?).", "/hotkeys", "DxKeyboardShortcuts"),
 
         new("form", "DxForm<TModel>", "Selection & input", "Source-generated form: renders + validates a [DxFormModel], and the same descriptor projects to an AI tool (FormTool).", "/forms", "DxForm`1"),
         new("formsection", "DxFormSection", "Selection & input", "Labelled, collapsible field group (containerization within forms).", "/forms", "DxFormSection"),
         new("formgrid", "DxFormGrid", "Selection & input", "Responsive multi-column field layout.", "/forms", "DxFormGrid"),
-        new("formfield", "DxFormField", "Selection & input", "Renders one form field by name for manual layout.", "/forms", "DxFormField"),
-        new("select", "DxSelect<T>", "Selection & input", "Single-select dropdown composing positioning, dismiss, roving, and selection.", "/select", "DxSelect`1"),
-        new("listbox", "DxListbox<T>", "Selection & input", "Inline single/multi list, two-way bound to a value set.", "/pickers", "DxListbox`1"),
+        new("formfield", "DxFormField", "Selection & input", "One form field by name, for manual layout.", "/forms", "DxFormField"),
+        new("select", "DxSelect<T>", "Selection & input", "Single-select dropdown: positioning, dismiss, roving tabindex and selection.", "/select", "DxSelect`1"),
+        new("listbox", "DxListbox<T>", "Selection & input", "Inline single or multi-select list; two-way bound to a value set.", "/pickers", "DxListbox`1"),
         new("combobox", "DxComboBox<T>", "Selection & input", "Typeahead filter + dropdown (aria-activedescendant pattern).", "/pickers", "DxComboBox`1"),
-        new("transferlist", "DxTransferList", "Selection & input", "Dual-listbox move-between, composed from two DxListbox.", "/transfer", "DxTransferList"),
+        new("multiselect", "DxMultiSelect<T>", "Selection & input", "Multi-select dropdown: chips with +N overflow, type-to-filter, Select all and Clear, @bind-Values.", "/select", "DxMultiSelect`1"),
+        new("transferlist", "DxTransferList", "Selection & input", "Moves items between 2 lists; composed from 2 DxListbox components.", "/transfer", "DxTransferList"),
         new("checkbox", "DxCheckbox", "Selection & input", "Native-backed boolean checkbox.", "/controls", "DxCheckbox"),
         new("switch", "DxSwitch", "Selection & input", "Native-backed toggle switch.", "/controls", "DxSwitch"),
         new("radiogroup", "DxRadioGroup<T>", "Selection & input", "Roving-tabindex radio group.", "/controls", "DxRadioGroup`1"),
@@ -57,21 +58,21 @@ public static class ComponentCatalog
         new("rating", "DxRating", "Selection & input", "Star rating exposed as an ARIA slider.", "/rating", "DxRating"),
         new("datepicker", "DxDatePicker", "Selection & input", "Calendar popover with 2-D keyboard navigation.", "/layout", "DxDatePicker"),
         new("timepicker", "DxTimePicker", "Selection & input", "Time input backed by the native time picker.", "/pickers", "DxTimePicker"),
-        new("daterangepicker", "DxDateRangePicker", "Selection & input", "Start/end range composing two DatePickers.", "/pickers", "DxDateRangePicker"),
-        new("colorpicker", "DxColorPicker", "Selection & input", "Native color input with hex readout and preset swatches.", "/controls", "DxColorPicker"),
+        new("daterangepicker", "DxDateRangePicker", "Selection & input", "Start/end range composing 2 DatePickers.", "/pickers", "DxDateRangePicker"),
+        new("colorpicker", "DxColorPicker", "Selection & input", "Native color input; hex readout and preset swatches.", "/controls", "DxColorPicker"),
         new("maskedtextbox", "DxMaskedTextBox", "Selection & input", "Text input that formats against a mask.", "/controls", "DxMaskedTextBox"),
-        new("rangeslider", "DxRangeSlider", "Selection & input", "Dual-thumb range slider, clamped so thumbs never cross.", "/controls", "DxRangeSlider"),
-        new("fileupload", "DxFileUpload", "Selection & input", "Drag-drop upload zone over the native InputFile.", "/controls", "DxFileUpload"),
-        new("virtualkeyboard", "DxVirtualKeyboard", "Selection & input", "On-screen QWERTY for touch/kiosk/a11y text entry.", "/keyboard", "DxVirtualKeyboard"),
+        new("rangeslider", "DxRangeSlider", "Selection & input", "Range slider with 2 thumbs; clamped so they never cross.", "/controls", "DxRangeSlider"),
+        new("fileupload", "DxFileUpload", "Selection & input", "Drop zone over the native InputFile.", "/controls", "DxFileUpload"),
+        new("virtualkeyboard", "DxVirtualKeyboard", "Selection & input", "On-screen QWERTY keyboard; for touch, kiosk and accessible text entry.", "/keyboard", "DxVirtualKeyboard"),
 
         new("button", "DxButton", "Buttons & display", "Styled button with attribute splatting.", "/elements", "DxButton"),
         new("buttongroup", "DxButtonGroup", "Buttons & display", "Segmented group of adjacent buttons.", "/elements", "DxButtonGroup"),
         new("toolbar", "DxToolbar", "Buttons & display", "Horizontal toolbar container (role=toolbar).", "/elements", "DxToolbar"),
         new("splitbutton", "DxSplitButton", "Buttons & display", "Primary action + a caret menu (composes DxMenu).", "/elements", "DxSplitButton"),
-        new("badge", "DxBadge", "Buttons & display", "Status pill or count badge; six variants + a dot.", "/elements", "DxBadge"),
+        new("badge", "DxBadge", "Buttons & display", "Status pill or count badge; 6 variants + a dot.", "/elements", "DxBadge"),
         new("kbd", "DxKbd", "Buttons & display", "Renders a shortcut as styled <kbd> key caps.", "/hotkeys", "DxKbd"),
         new("chip", "DxChip", "Buttons & display", "Compact tag, optionally dismissible.", "/elements", "DxChip"),
-        new("avatar", "DxAvatar", "Buttons & display", "Circular avatar — image or initials fallback.", "/elements", "DxAvatar"),
+        new("avatar", "DxAvatar", "Buttons & display", "Circular image, or initials without one.", "/elements", "DxAvatar"),
         new("card", "DxCard", "Buttons & display", "Surface container with optional header/footer.", "/elements", "DxCard"),
         new("slider", "DxSlider", "Buttons & display", "Numeric slider backed by a native range input.", "/elements", "DxSlider"),
 
@@ -87,18 +88,19 @@ public static class ComponentCatalog
         new("tilelayout", "DxTileLayout", "Navigation & layout", "Reorderable dashboard tiles (drag + keyboard).", "/tiles", "DxTileLayout"),
         new("kanban", "DxKanban", "Navigation & layout", "Board of draggable cards across columns.", "/kanban", "DxKanban"),
         new("sortablelist", "DxSortableList", "Navigation & layout", "Drag/keyboard reorderable list.", "/sortable", "DxSortableList"),
-        new("virtualize", "DxVirtualize<T>", "Navigation & layout", "Generalized windowing — only visible items in the DOM.", "/virtualize", "DxVirtualize`1"),
-        new("treeview", "DxTreeView", "Navigation & layout", "Hierarchical tree with expand/collapse + keyboard nav.", "/structure", "DxTreeView"),
-        new("splitter", "DxSplitter", "Navigation & layout", "Two resizable panes with a draggable divider.", "/structure", "DxSplitter"),
+        new("virtualize", "DxVirtualize<T>", "Navigation & layout", "Windowing for any list; keeps only the visible items in the DOM.", "/virtualize", "DxVirtualize`1"),
+        new("treeview", "DxTreeView", "Navigation & layout", "Hierarchical tree; expand, collapse and keyboard navigation.", "/structure", "DxTreeView"),
+        new("splitter", "DxSplitter", "Navigation & layout", "2 resizable panes with a draggable divider.", "/structure", "DxSplitter"),
         new("themeprovider", "DxThemeProvider", "Navigation & layout", "Token theming (light/dark + accent) for a subtree.", "/theme", "DxThemeProvider"),
         new("skiplink", "DxSkipLink", "Navigation & layout", "WCAG 2.4.1 bypass-blocks link; offscreen until focused. Used on every page in this site's own layout.", "/", "DxSkipLink"),
 
-        new("datagrid", "DxDataGrid<TRow>", "Data grids", "Virtualized grid: sort/filter/group/aggregate/select/edit/reorder/resize/pin, in-memory or server-side.", "/grid", "DxDataGrid`1"),
+        new("datagrid", "DxDataGrid<TRow>", "Data grids", "Virtualized, sortable, editable grid: filter, group, aggregate, select, reorder, resize and pin, in memory or server-side.", "/grid", "DxDataGrid`1"),
         new("treegrid", "DxTreeGrid<TRow>", "Data grids", "Hierarchical tree-table; flattened + virtualized.", "/tree", "DxTreeGrid`1"),
-        new("pivotgrid", "DxPivotGrid<TRow>", "Data grids", "Cross-tab reusing the Rust aggregation kernels.", "/pivot", "DxPivotGrid`1"),
+        new("pivotgrid", "DxPivotGrid<TRow>", "Data grids", "Cross-tab; totals use the Rust aggregation kernels, and nested row and column fields expand and collapse with a subtotal per level.", "/pivot", "DxPivotGrid`1"),
+        new("conditionalformat", "ConditionalFormat", "Data grids", "Formatting rules for grid cells: data bars, colour scales, icon sets and thresholds on DxDataGrid columns and the DxPivotGrid measure; text kept at 4.5:1.", "/formatting", "DxDataGrid`1"),
 
-        new("graph", "DxGraph", "Data visualization", "One component, a runtime Kind switch, over the 18 chart kinds sharing ChartPoint/ChartTreeNode/scalar data.", "/charts", "DxGraph"),
-        new("linechart", "DxLineChart", "Data visualization", "Series line chart, LTTB-downsampled by Rust/wasm.", "/charts", "DxLineChart"),
+        new("graph", "DxGraph", "Data visualization", "18 chart kinds in one component: a runtime Kind switch over ChartPoint, ChartTreeNode and scalar data.", "/charts", "DxGraph"),
+        new("linechart", "DxLineChart", "Data visualization", "Series line chart; LTTB-downsampled by Rust/wasm.", "/charts", "DxLineChart"),
         new("areachart", "DxAreaChart", "Data visualization", "Filled series chart, Rust-downsampled.", "/charts", "DxAreaChart"),
         new("barchart", "DxBarChart", "Data visualization", "Categorical bar chart (vertical/horizontal).", "/charts", "DxBarChart"),
         new("piechart", "DxPieChart", "Data visualization", "Pie / donut with legend.", "/charts", "DxPieChart"),
@@ -111,30 +113,43 @@ public static class ComponentCatalog
         new("radarchart", "DxRadarChart", "Data visualization", "Spider chart over shared axes.", "/charts", "DxRadarChart"),
         new("funnelchart", "DxFunnelChart", "Data visualization", "Stacked-trapezoid conversion funnel.", "/charts", "DxFunnelChart"),
         new("candlestickchart", "DxCandlestickChart", "Data visualization", "OHLC candlesticks coloured by direction.", "/charts", "DxCandlestickChart"),
-        new("waterfallchart", "DxWaterfallChart", "Data visualization", "Running-total bars with total resets and connectors.", "/charts", "DxWaterfallChart"),
-        new("bubblechart", "DxBubbleChart", "Data visualization", "Scatter plot with a third dimension encoded as radius.", "/charts", "DxBubbleChart"),
+        new("waterfallchart", "DxWaterfallChart", "Data visualization", "Running-total bars; total resets and connectors.", "/charts", "DxWaterfallChart"),
+        new("bubblechart", "DxBubbleChart", "Data visualization", "Scatter plot with a third value as radius.", "/charts", "DxBubbleChart"),
         new("heatmap", "DxHeatmap", "Data visualization", "Row x column grid, intensity via fill-opacity.", "/charts", "DxHeatmap"),
+        new("kpicard", "DxKpiCard", "Data visualization", "Dashboard tile: value, change by icon and text, target progress, sparkline, optional drill button.", "/kpi", "DxKpiCard"),
         new("bulletchart", "DxBulletChart", "Data visualization", "KPI vs. target vs. qualitative range bands.", "/charts", "DxBulletChart"),
         new("treemap", "DxTreemap", "Data visualization", "Squarified nested rectangles sized by value.", "/charts", "DxTreemap"),
         new("sunburst", "DxSunburst", "Data visualization", "Radial treemap; every node is its own ring.", "/charts", "DxSunburst"),
-        new("boxplot", "DxBoxPlot", "Data visualization", "Q1/median/Q3 box, whiskers, outliers, optional violin.", "/charts", "DxBoxPlot"),
-        new("sankeychart", "DxSankeyChart", "Data visualization", "Layered flow diagram with thickness-scaled ribbons.", "/charts", "DxSankeyChart"),
+        new("boxplot", "DxBoxPlot", "Data visualization", "Q1, median and Q3 box; whiskers, outliers and an optional violin.", "/charts", "DxBoxPlot"),
+        new("sankeychart", "DxSankeyChart", "Data visualization", "Layered flow diagram; ribbons scale with the flow.", "/charts", "DxSankeyChart"),
         new("networkgraph", "DxNetworkGraph", "Data visualization", "Force-directed graph; connected nodes cluster.", "/charts", "DxNetworkGraph"),
-        new("parallelcoordinates", "DxParallelCoordinates", "Data visualization", "One axis per dimension, rows as crossing polylines.", "/charts", "DxParallelCoordinates"),
+        new("parallelcoordinates", "DxParallelCoordinates", "Data visualization", "One axis per dimension; rows are crossing polylines.", "/charts", "DxParallelCoordinates"),
         new("wordcloud", "DxWordCloud", "Data visualization", "Spiral-packed words sized by weight.", "/charts", "DxWordCloud"),
         new("chorddiagram", "DxChordDiagram", "Data visualization", "Nodes as arcs, ribbons connecting flow slices.", "/charts", "DxChordDiagram"),
+        new("combochart", "DxComboChart", "Data visualization", "Bars and lines over one category axis; lines optionally on a second axis.", "/charts-multi", "DxComboChart"),
+        new("filterscope", "DxFilterScope", "Data visualization", "Cross-filters charts and grids; shares one FilterState, which can also cross-highlight charts.", "/dashboard", "DxFilterScope"),
+        new("filterbar", "DxFilterBar", "Data visualization", "A filter scope's active filters as chips; dismissible, with Clear all and a polite live region.", "/dashboard", "DxFilterBar"),
+        new("slicer", "DxSlicer", "Data visualization", "Picks one field of a filter scope: a checkbox list with search, a multi-select dropdown, or a date or number range; Select all, Clear and a selected count.", "/slicers", "DxSlicer"),
+        new("map", "DxMap", "Data visualization", "GeoJSON choropleth; a legend, a lat/lon bubble layer, and equirectangular, Web Mercator, Albers or US projections with Alaska and Hawaii insets.", "/maps", "DxMap"),
+        new("tilemap", "DxTileMap", "Data visualization", "US states and DC as equal tiles; shaded by value, with no boundary data.", "/maps", "DxTileMap"),
+        new("chartexport", "DxChartExport", "Data visualization", "Download buttons for a chart: SVG and PNG. Given its Points, a More options menu adds Download CSV, Download Excel and Show as table.", "/export", "DxChartExport"),
+        new("printregion", "DxPrintRegion", "Data visualization", "Prints one region of a page; the print dialog saves it as PDF.", "/export", "DxPrintRegion"),
+        new("drilldown", "DxDrillDown<TRow>", "Data visualization", "Steps a child chart down a hierarchy (Year > Quarter > Month) by its selection and back by breadcrumb; writes the path to a filter scope.", "/drilldown", "DxDrillDown`1"),
+        new("filterurl", "DxFilterUrl", "Data visualization", "Keeps filters in the URL; a filtered view can be shared and reloaded, and Link builds a drill-through link that carries the filters.", "/filter-url", "DxFilterUrl"),
+        new("filterbookmarks", "DxFilterBookmarks", "Data visualization", "Named snapshots of a filter scope's filters: save, restore and delete, with a status line.", "/filter-url", "DxFilterBookmarks"),
+        new("smallmultiples", "DxSmallMultiples<TRow>", "Data visualization", "One chart per facet on one value scale; a responsive grid whose reading and Tab order follow the layout.", "/small-multiples", "DxSmallMultiples`1"),
 
-        new("calendar", "DxCalendar", "Scheduling", "Inline month calendar with single/range selection, markers, and a day template.", "/calendar", "DxCalendar"),
-        new("scheduler", "DxScheduler", "Scheduling", "Week/Month/Day calendar with recurrence and drag-to-move/create.", "/scheduler", "DxScheduler"),
+        new("calendar", "DxCalendar", "Scheduling", "Inline month calendar; single or range selection, markers and a day template.", "/calendar", "DxCalendar"),
+        new("scheduler", "DxScheduler", "Scheduling", "Week, month and day calendar; recurrence and drag to move or create.", "/scheduler", "DxScheduler"),
         new("gantt", "DxGantt", "Scheduling", "Task timeline bars with progress fills.", "/gantt", "DxGantt"),
 
         new("markdown", "DxMarkdown", "Editors, files & AI", "Safe Markdown renderer (encode-then-format).", "/markdown", "DxMarkdown"),
         new("markdowneditor", "DxMarkdownEditor", "Editors, files & AI", "Live split Markdown editor.", "/markdown", "DxMarkdownEditor"),
-        new("richtexteditor", "DxRichTextEditor", "Editors, files & AI", "WYSIWYG over contentEditable, routed through an injected sanitizer.", "/richtext", "DxRichTextEditor"),
+        new("richtexteditor", "DxRichTextEditor", "Editors, files & AI", "WYSIWYG editor over contentEditable; its HTML goes through an injected sanitizer.", "/richtext", "DxRichTextEditor"),
         new("chat", "DxChat", "Editors, files & AI", "AI chat surface; assistant turns render via DxMarkdown.", "/chat", "DxChat"),
-        new("filemanager", "DxFileManager", "Editors, files & AI", "Two-pane folder tree + contents with a breadcrumb.", "/files", "DxFileManager"),
+        new("filemanager", "DxFileManager", "Editors, files & AI", "Folder tree, contents and breadcrumb.", "/files", "DxFileManager"),
         new("querybuilder", "DxQueryBuilder", "Editors, files & AI", "Visual, nestable predicate tree (AND/OR groups).", "/query", "DxQueryBuilder"),
-        new("imageeditor", "DxImageEditor", "Editors, files & AI", "Canvas image editor: adjust, filter, rotate/flip, export — via a TS bridge.", "/imageeditor", "DxImageEditor"),
+        new("imageeditor", "DxImageEditor", "Editors, files & AI", "Canvas image editor: adjust, filter, rotate, flip and export, with the pixel work in a TypeScript bridge.", "/imageeditor", "DxImageEditor"),
         new("documentviewer", "DxDocumentViewer", "Editors, files & AI", "Multi-format viewer: images, Markdown, text/code, and native PDF.", "/docviewer", "DxDocumentViewer"),
 
         new("toasthost", "DxToastHost", "Feedback", "Scoped toast notifications (with ToastService).", "/feedback", "DxToastHost"),
@@ -144,34 +159,34 @@ public static class ComponentCatalog
         new("skeleton", "DxSkeleton", "Feedback", "Shimmer placeholder.", "/feedback", "DxSkeleton"),
         new("errorboundary", "DxErrorBoundary", "Feedback", "Contains a thrown exception; shows a retryable fallback and reports to IDxDiagnostics.", "/errors", "DxErrorBoundary"),
 
-        new("qrcode", "DxQrCode", "Barcodes & QR", "QR code (versions 1–4, all EC levels), verified against published vectors.", "/barcodes", "DxQrCode"),
-        new("barcode", "DxBarcode", "Barcodes & QR", "Code 128 (Set B) with an independent decoder round-trip.", "/barcodes", "DxBarcode"),
-        new("ean13", "DxEan13", "Barcodes & QR", "EAN-13 retail barcode with computed check digit.", "/barcodes", "DxEan13"),
+        new("qrcode", "DxQrCode", "Barcodes & QR", "QR code; versions 1 to 4 at every error-correction level.", "/barcodes", "DxQrCode"),
+        new("barcode", "DxBarcode", "Barcodes & QR", "Code 128 (Set B) barcode, with a decoder that reads the symbol back.", "/barcodes", "DxBarcode"),
+        new("ean13", "DxEan13", "Barcodes & QR", "EAN-13 retail barcode; its check digit is computed.", "/barcodes", "DxEan13"),
 
-        new("editoriallayout", "DxEditorialLayout", "Editorial & long-form", "Magazine-style article shell: hero + byline + a content slot, wraps a DxEditorialFooter on automatically.", "/insights", "DxEditorialLayout"),
-        new("editorialfigure", "DxEditorialFigure", "Editorial & long-form", "A full-bleed narrative-break image.", "/insights", "DxEditorialFigure"),
-        new("editorialspread", "DxEditorialSpread", "Editorial & long-form", "A two-column \"classic meets modern\" spread: an elevated photo against body copy, with a labeled spec card overlapping its corner.", "/insights", "DxEditorialSpread"),
-        new("editorialpullquote", "DxEditorialPullQuote", "Editorial & long-form", "A large, italicized, serif-accented pull-quote.", "/insights", "DxEditorialPullQuote"),
-        new("editorialsidebar", "DxEditorialSidebar", "Editorial & long-form", "A floating technical-spec card that doesn't interrupt the reading flow.", "/insights", "DxEditorialSidebar"),
-        new("editorialscrollytelling", "DxEditorialScrollytelling", "Editorial & long-form", "A scroll-revealed narrative sequence of DxEditorialScrollyStages — IntersectionObserver-only, never a scroll-position listener.", "/insights", "DxEditorialScrollytelling"),
-        new("editorialscrollystage", "DxEditorialScrollyStage", "Editorial & long-form", "One stage of a DxEditorialScrollytelling sequence.", "/insights", "DxEditorialScrollyStage"),
-        new("editorialdissipation", "DxEditorialDissipation", "Editorial & long-form", "A CSS-only \"data-as-art\" dot-grid dissolve, no canvas/WebGL.", "/insights", "DxEditorialDissipation"),
-        new("editorialfooter", "DxEditorialFooter", "Editorial & long-form", "A three-card footer grid, with sensible defaults.", "/insights", "DxEditorialFooter"),
-        new("editorialtoc", "DxEditorialTableOfContents", "Editorial & long-form", "A jump-link contents list — the web descendant of a print magazine's contents page.", "/insights", "DxEditorialTableOfContents"),
-        new("editorialreadingprogress", "DxEditorialReadingProgress", "Editorial & long-form", "A fixed top progress bar filled via scroll-driven CSS — no scroll-position listener.", "/insights", "DxEditorialReadingProgress"),
-        new("editorialdropcap", "DxEditorialDropCap", "Editorial & long-form", "An enlarged first-letter treatment for an opening paragraph — the oldest device in the magazine glossary.", "/insights", "DxEditorialDropCap"),
-        new("editorialauthorbio", "DxEditorialAuthorBio", "Editorial & long-form", "A richer \"about the author\" block composing DxAvatar.", "/insights", "DxEditorialAuthorBio"),
-        new("editorialtaglist", "DxEditorialTagList", "Editorial & long-form", "A row of topic pills, each a real link.", "/insights", "DxEditorialTagList"),
-        new("editorialrelated", "DxEditorialRelated", "Editorial & long-form", "A \"more like this\" card row; renders nothing when Entries is empty.", "/insights", "DxEditorialRelated"),
-        new("editorialseriesnav", "DxEditorialSeriesNav", "Editorial & long-form", "Previous/next navigation for a multi-part piece.", "/insights", "DxEditorialSeriesNav"),
-        new("editorialinsetfigure", "DxEditorialInsetFigure", "Editorial & long-form", "A small floated image; text wraps around it via shape-outside.", "/insights", "DxEditorialInsetFigure"),
-        new("editorialstatrow", "DxEditorialStatRow", "Editorial & long-form", "A row of oversized numeric callouts.", "/insights", "DxEditorialStatRow"),
-        new("editorialfootnoteref", "DxEditorialFootnoteRef", "Editorial & long-form", "An inline superscript marker linking to a DxEditorialFootnotes entry.", "/insights", "DxEditorialFootnoteRef"),
-        new("editorialfootnotes", "DxEditorialFootnotes", "Editorial & long-form", "The footnote list for a piece, with back-links.", "/insights", "DxEditorialFootnotes"),
-        new("editorialglossaryterm", "DxEditorialGlossaryTerm", "Editorial & long-form", "An inline term with a hover/focus definition, composing DxTooltip.", "/insights", "DxEditorialGlossaryTerm"),
-        new("editorialsharebar", "DxEditorialShareBar", "Editorial & long-form", "Real share-intent links (X, LinkedIn, email) — no clipboard button.", "/insights", "DxEditorialShareBar"),
-        new("editorialnewslettersignup", "DxEditorialNewsletterSignup", "Editorial & long-form", "An inline email-capture form composing DxTextBox and DxButton.", "/insights", "DxEditorialNewsletterSignup"),
-        new("editoriallisten", "DxEditorialListen", "Editorial & long-form", "An \"listen to this article\" control wrapping a real audio file in native audio controls.", "/insights", "DxEditorialListen"),
+        new("editoriallayout", "DxEditorialLayout", "Editorial & long-form", "Magazine-style article shell: hero + byline + a content slot, wraps a DxEditorialFooter on automatically.", null, "DxEditorialLayout"),
+        new("editorialfigure", "DxEditorialFigure", "Editorial & long-form", "A full-bleed narrative-break image.", null, "DxEditorialFigure"),
+        new("editorialspread", "DxEditorialSpread", "Editorial & long-form", "A 2-column \"classic meets modern\" spread: an elevated photo against body copy, with a labeled spec card overlapping its corner.", null, "DxEditorialSpread"),
+        new("editorialpullquote", "DxEditorialPullQuote", "Editorial & long-form", "A large italic pull-quote; serif-accented.", null, "DxEditorialPullQuote"),
+        new("editorialsidebar", "DxEditorialSidebar", "Editorial & long-form", "A floating technical-spec card; it doesn't interrupt the reading flow.", null, "DxEditorialSidebar"),
+        new("editorialscrollytelling", "DxEditorialScrollytelling", "Editorial & long-form", "A sequence of stages revealed on scroll; driven by an IntersectionObserver.", null, "DxEditorialScrollytelling"),
+        new("editorialscrollystage", "DxEditorialScrollyStage", "Editorial & long-form", "One stage of DxEditorialScrollytelling.", null, "DxEditorialScrollyStage"),
+        new("editorialdissipation", "DxEditorialDissipation", "Editorial & long-form", "A dot grid that dissolves; CSS only, no canvas or WebGL.", null, "DxEditorialDissipation"),
+        new("editorialfooter", "DxEditorialFooter", "Editorial & long-form", "A 3-card footer grid; every card has a default.", null, "DxEditorialFooter"),
+        new("editorialtoc", "DxEditorialTableOfContents", "Editorial & long-form", "Jump links to the sections of a piece.", null, "DxEditorialTableOfContents"),
+        new("editorialreadingprogress", "DxEditorialReadingProgress", "Editorial & long-form", "A reading progress bar; fixed to the top of the page and filled by scroll-driven CSS.", null, "DxEditorialReadingProgress"),
+        new("editorialdropcap", "DxEditorialDropCap", "Editorial & long-form", "An enlarged first letter; opens a paragraph.", null, "DxEditorialDropCap"),
+        new("editorialauthorbio", "DxEditorialAuthorBio", "Editorial & long-form", "An \"about the author\" block; composes DxAvatar.", null, "DxEditorialAuthorBio"),
+        new("editorialtaglist", "DxEditorialTagList", "Editorial & long-form", "A row of topic pills, each a real link.", null, "DxEditorialTagList"),
+        new("editorialrelated", "DxEditorialRelated", "Editorial & long-form", "A \"more like this\" card row; renders nothing when Entries is empty.", null, "DxEditorialRelated"),
+        new("editorialseriesnav", "DxEditorialSeriesNav", "Editorial & long-form", "Previous and next links for a series.", null, "DxEditorialSeriesNav"),
+        new("editorialinsetfigure", "DxEditorialInsetFigure", "Editorial & long-form", "A small floated image; text wraps around it via shape-outside.", null, "DxEditorialInsetFigure"),
+        new("editorialstatrow", "DxEditorialStatRow", "Editorial & long-form", "A row of oversized numeric callouts.", null, "DxEditorialStatRow"),
+        new("editorialfootnoteref", "DxEditorialFootnoteRef", "Editorial & long-form", "A superscript footnote marker; links to its DxEditorialFootnotes entry.", null, "DxEditorialFootnoteRef"),
+        new("editorialfootnotes", "DxEditorialFootnotes", "Editorial & long-form", "The footnotes of a piece; each links back to its marker.", null, "DxEditorialFootnotes"),
+        new("editorialglossaryterm", "DxEditorialGlossaryTerm", "Editorial & long-form", "A term with a hover or focus definition; composes DxTooltip.", null, "DxEditorialGlossaryTerm"),
+        new("editorialsharebar", "DxEditorialShareBar", "Editorial & long-form", "Share links for X, LinkedIn and email; no clipboard button.", null, "DxEditorialShareBar"),
+        new("editorialnewslettersignup", "DxEditorialNewsletterSignup", "Editorial & long-form", "An inline email sign-up form; composes DxTextBox and DxButton.", null, "DxEditorialNewsletterSignup"),
+        new("editoriallisten", "DxEditorialListen", "Editorial & long-form", "Native audio controls for an article; plays a real audio file.", null, "DxEditorialListen"),
     ];
 
     // Curated usage examples, keyed by slug. Components without an entry fall back to
@@ -185,9 +200,13 @@ public static class ComponentCatalog
 
             @code {
                 // [GridRow] on Person → PersonGridAccessor is source-generated.
+                // [GridColumn("Salary", Format = "N0")] shows 82000 as 82,000, or 82.000 in German.
                 private readonly PersonGridAccessor accessor = new();
                 private IReadOnlyList<Person> people = Person.Load();
             }
+
+            @* Server data: the grid asks an IGridDataSource<Person> for the visible window. *@
+            <DxDataGrid TRow="Person" Accessor="accessor" DataSource="source" Filterable="true" />
             """,
         ["treegrid"] = """
             <DxTreeGrid TRow="Node" Items="roots" Accessor="accessor"
@@ -197,7 +216,7 @@ public static class ComponentCatalog
             @using BlazorDX.Compute
 
             <DxPivotGrid TRow="Sale" Items="sales" Accessor="accessor"
-                         RowField="0" ColumnField="1" ValueField="2"
+                         RowFields="@(new[] { 0, 1, 2 })" ColumnFields="@(new[] { 3, 4 })" ValueField="5"
                          Aggregate="GridAggregateKind.Sum" />
             """,
         ["dialog"] = """
@@ -377,6 +396,277 @@ public static class ComponentCatalog
                 <Second>Editor</Second>
             </DxSplitter>
             """,
+        ["sheet"] = """
+            <DxSheet @bind-Open="open" Side="right" AriaLabel="Settings">
+                <h2>Settings</h2>
+                <button @onclick="() => open = false">Close</button>
+            </DxSheet>
+            """,
+        ["tooltip"] = """
+            <DxTooltip Side="top">
+                <Trigger><button>Hover me</button></Trigger>
+                <ChildContent>A helpful hint.</ChildContent>
+            </DxTooltip>
+            """,
+        ["contextmenu"] = """
+            <DxContextMenu Items="items">
+                <div class="dropzone">Right-click here</div>
+            </DxContextMenu>
+            """,
+        ["listbox"] = """
+            <DxListbox TValue="string" Items="cities" Multiple="true"
+                       @bind-Values="picked" />
+            """,
+        ["transferlist"] = """
+            <DxTransferList Items="skills" @bind-Value="chosen"
+                            AvailableLabel="Available" SelectedLabel="Chosen" />
+            """,
+        ["switch"] = """
+            <DxSwitch @bind-Value="dark" Label="Dark mode" />
+            """,
+        ["textarea"] = """
+            <DxTextArea @bind-Value="notes" Label="Notes" Rows="3" />
+            """,
+        ["password"] = """
+            <DxPassword @bind-Value="secret" Label="Password" />
+            """,
+        ["rating"] = """
+            <DxRating @bind-Value="stars" Max="5" />
+            """,
+        ["colorpicker"] = """
+            <DxColorPicker @bind-Value="color" Presets="swatches" />
+
+            @code { private string color = "#2563eb"; }
+            """,
+        ["maskedtextbox"] = """
+            <DxMaskedTextBox @bind-Value="phone" Mask="(000) 000-0000" Label="Phone" />
+            """,
+        ["timepicker"] = """
+            <DxTimePicker @bind-Value="time" StepSeconds="60" />
+
+            @code { private TimeOnly? time = new(9, 30); }
+            """,
+        ["buttongroup"] = """
+            <DxButtonGroup AriaLabel="Style">
+                <DxButton Variant="secondary" Text="Bold" />
+                <DxButton Variant="secondary" Text="Italic" />
+            </DxButtonGroup>
+            """,
+        ["toolbar"] = """
+            <DxToolbar AriaLabel="Formatting">
+                <DxButtonGroup AriaLabel="Style">
+                    <DxButton Variant="secondary" Text="Bold" />
+                    <DxButton Variant="secondary" Text="Italic" />
+                </DxButtonGroup>
+            </DxToolbar>
+            """,
+        ["badge"] = """
+            <DxBadge Variant="success" Text="Active" />
+            <DxBadge Variant="danger" Text="9" />
+            <DxBadge Variant="success" Dot="true" />
+            """,
+        ["chip"] = """
+            <DxChip Text="Rust" Dismissible="true" OnDismiss="() => Remove(tag)" />
+            """,
+        ["avatar"] = """
+            <DxAvatar Initials="AL" AltText="Ada Lovelace" />
+            <DxAvatar ImageUrl="/me.png" AltText="Me" Size="48" />
+            """,
+        ["card"] = """
+            <DxCard>
+                <Header>Project status</Header>
+                <ChildContent>Body content.</ChildContent>
+                <Footer>Updated just now</Footer>
+            </DxCard>
+            """,
+        ["slider"] = """
+            <DxSlider @bind-Value="volume" Min="0" Max="11" Step="1" ShowValue="true" />
+
+            @code { private double volume = 7; }
+            """,
+        ["accordion"] = """
+            <DxAccordion Items="sections" InitiallyExpanded="0" />
+            """,
+        ["breadcrumbs"] = """
+            @using BlazorDX.Components
+
+            <DxBreadcrumbs Items="crumbs" />
+
+            @code {
+                private IReadOnlyList<BreadcrumbItem> crumbs =
+                    [new("Home", "/"), new("Reports", "/reports"), new("Q3")];
+            }
+            """,
+        ["divider"] = """
+            <DxDivider Label="Section" />
+            """,
+        ["drawer"] = """
+            <DxDrawer @bind-Open="open" Side="left" AriaLabel="Navigation">
+                <Panel><strong>Menu</strong></Panel>
+                <ChildContent><p>Content reflows. No overlay and no focus trap.</p></ChildContent>
+            </DxDrawer>
+            """,
+        ["timeline"] = """
+            <DxTimeline Items="events" />
+            """,
+        ["carousel"] = """
+            <DxCarousel @bind-Index="slide" Slides="slides" AriaLabel="Highlights" />
+            """,
+        ["stepper"] = """
+            <DxStepper Steps="steps" @bind-Current="current" />
+            """,
+        ["tilelayout"] = """
+            <DxTileLayout Tiles="tiles" OrderChanged="OnReorder" />
+            """,
+        ["sortablelist"] = """
+            <DxSortableList @bind-Items="tasks" />
+
+            @code {
+                private IReadOnlyList<string> tasks = ["Draft", "Review", "Ship"];
+            }
+            """,
+        ["virtualize"] = """
+            <DxVirtualize Items="names" ItemHeight="34" ViewportHeight="408">
+                <div class="row">@context</div>
+            </DxVirtualize>
+            """,
+        ["themeprovider"] = """
+            <DxThemeProvider Theme="dark" Accent="#16a34a">
+                @* every BlazorDX component below picks up the tokens *@
+            </DxThemeProvider>
+            """,
+        ["linechart"] = """
+            <DxLineChart Points="series" Threshold="400" Width="720" Height="240" />
+            """,
+        ["areachart"] = """
+            <DxAreaChart Points="series" Threshold="300" />
+            """,
+        ["piechart"] = """
+            <DxPieChart Points="bars" Donut="true" />
+
+            @code {
+                private IReadOnlyList<ChartPoint> bars =
+                    [new(Category: "Mon", Y: 12), new(Category: "Tue", Y: 18), new(Category: "Wed", Y: 9)];
+            }
+            """,
+        ["histogram"] = """
+            <DxHistogram Values="samples" Bins="16" />
+            """,
+        ["sparkline"] = """
+            <DxSparkline Points="trend" Variant="line" />
+            <DxSparkline Points="trend" Variant="bar" />
+            """,
+        ["radialgauge"] = """
+            <DxRadialGauge Value="72" Label="CPU %" />
+            """,
+        ["lineargauge"] = """
+            <DxLinearGauge Value="72" Zones="zones" AriaLabel="Disk" />
+
+            @code {
+                private IReadOnlyList<GaugeZone> zones =
+                    [new(50, "#16a34a"), new(80, "#d97706"), new(100, "#dc2626")];
+            }
+            """,
+        ["scatterchart"] = """
+            <DxScatterChart Points="points" Width="720" Height="260" />
+
+            @code {
+                // Series names the series a point belongs to; Category places it on the axis.
+                private IReadOnlyList<ChartPoint> points =
+                    [new(Category: "Q1", Y: 18, Series: "Direct"), new(Category: "Q2", Y: 24, Series: "Direct"),
+                     new(Category: "Q1", Y: 12, Series: "Search"), new(Category: "Q2", Y: 16, Series: "Search")];
+            }
+            """,
+        ["stackedbarchart"] = """
+            <DxStackedBarChart Categories="quarters" Points="points" />
+
+            @code {
+                // Series names the series a point belongs to; Category places it on the axis.
+                private IReadOnlyList<ChartPoint> points =
+                    [new(Category: "Q1", Y: 18, Series: "Direct"), new(Category: "Q2", Y: 24, Series: "Direct"),
+                     new(Category: "Q1", Y: 12, Series: "Search"), new(Category: "Q2", Y: 16, Series: "Search")];
+            }
+            """,
+        ["radarchart"] = """
+            <DxRadarChart Axes="axes" Points="points" />
+            """,
+        ["funnelchart"] = """
+            <DxFunnelChart Points="stages" />
+            """,
+        ["candlestickchart"] = """
+            <DxCandlestickChart Points="candles" />
+
+            @code {
+                // Y/Y2/Y3/Y4 = Open/High/Low/Close.
+                private IReadOnlyList<ChartPoint> candles =
+                    [new(Category: "Mon", Y: 100, Y2: 112, Y3: 96, Y4: 108),
+                     new(Category: "Tue", Y: 108, Y2: 114, Y3: 103, Y4: 105)];
+            }
+            """,
+        ["scheduler"] = """
+            <DxScheduler Events="events" @bind-WeekStart="week"
+                         StartHour="8" EndHour="18" OnEventSelected="OnSelect" />
+            """,
+        ["gantt"] = """
+            @using BlazorDX.Primitives.Scheduling
+
+            <DxGantt Tasks="tasks" />
+
+            @code {
+                private IReadOnlyList<GanttTask> tasks =
+                    [new("Research", start, start.AddDays(4), 1.0)];
+            }
+            """,
+        ["markdown"] = """
+            <DxMarkdown Value="readme" />
+            """,
+        ["markdowneditor"] = """
+            <DxMarkdownEditor @bind-Value="text" Rows="16" />
+            """,
+        ["richtexteditor"] = """
+            @* BlazorDX ships no HTML parser. You supply a vetted HtmlSanitizer. *@
+            <DxRichTextEditor @bind-Value="html" Sanitizer="sanitizer"
+                              AriaLabel="Document body" />
+            """,
+        ["chat"] = """
+            @using BlazorDX.Primitives.Chat
+
+            <DxChat Messages="messages" Busy="busy" OnSend="OnSend" />
+
+            @code {
+                private List<ChatMessage> messages =
+                    [new(ChatRole.Assistant, "Hi! Ask me anything.")];
+            }
+            """,
+        ["filemanager"] = """
+            <DxFileManager Roots="roots" OnFileOpen="OnOpen" />
+            """,
+        ["querybuilder"] = """
+            <DxQueryBuilder Fields="fields" Root="query" OnChange="StateHasChanged" />
+            """,
+        ["documentviewer"] = """
+            <DxDocumentViewer Documents="docs" />
+
+            @code {
+                private readonly IReadOnlyList<ViewerDocument> docs =
+                    [new("Q3 report.pdf", DocumentKind.Pdf, "/files/q3.pdf")];
+            }
+            """,
+        ["spinner"] = """
+            <DxSpinner Size="36" />
+            """,
+        ["progress"] = """
+            <DxProgress Value="65" />
+            """,
+        ["skeleton"] = """
+            <DxSkeleton Width="70%" Height="1rem" />
+            """,
+        ["barcode"] = """
+            <DxBarcode Value="BLAZORDX-128" />
+            """,
+        ["ean13"] = """
+            <DxEan13 Value="5901234123457" />
+            """,
         ["editoriallayout"] = """
             <DxEditorialLayout Kicker="Article" Title="The Architecture of Silence"
                                 Published="new DateOnly(2026, 7, 17)" ReadingMinutes="7"
@@ -399,7 +689,7 @@ public static class ComponentCatalog
             """,
         ["editorialscrollytelling"] = """
             <DxEditorialScrollytelling Intro="Four steps, four trust boundaries.">
-                <DxEditorialScrollyStage Index="01" Title="A provider encrypts, once" Glyph="✉">
+                <DxEditorialScrollyStage Index="01" Title="A provider encrypts, once" Glyph="A">
                     Stage body copy.
                 </DxEditorialScrollyStage>
             </DxEditorialScrollytelling>

@@ -12,7 +12,7 @@ namespace BlazorDX.Components.Tests;
 /// Selection is a progressive enhancement: with no OnPointSelected/OnPointHovered wired, a chart
 /// must render exactly as it did before (role="img", no tabindex) — covered per chart below.
 /// </summary>
-public sealed class DxChartEventsTests : TestContext
+public sealed class DxChartEventsTests : AsyncBunitContext
 {
     // DxScatterChart/DxBubbleChart inject IChartZoomInterop for their opt-in zoom/pan
     // gestures — the same dependency DxLineChart/DxAreaChart already take. The null
@@ -34,7 +34,7 @@ public sealed class DxChartEventsTests : TestContext
     [Fact]
     public void Bar_chart_stays_a_decorative_img_with_no_handlers_wired()
     {
-        IRenderedComponent<DxBarChart> chart = RenderComponent<DxBarChart>(p => p.Add(c => c.Points, Bars()));
+        IRenderedComponent<DxBarChart> chart = Render<DxBarChart>(p => p.Add(c => c.Points, Bars()));
 
         var svg = chart.Find("svg");
         Assert.Equal("img", svg.GetAttribute("role"));
@@ -46,7 +46,7 @@ public sealed class DxChartEventsTests : TestContext
     public void Bar_chart_becomes_interactive_once_OnPointSelected_is_wired()
     {
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxBarChart> chart = RenderComponent<DxBarChart>(p => p
+        IRenderedComponent<DxBarChart> chart = Render<DxBarChart>(p => p
             .Add(c => c.Points, Bars())
             .Add(c => c.OnPointSelected, e => selected = e));
 
@@ -67,7 +67,7 @@ public sealed class DxChartEventsTests : TestContext
     {
         object domainRow = new { OrderId = 42 };
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxBarChart> chart = RenderComponent<DxBarChart>(p => p
+        IRenderedComponent<DxBarChart> chart = Render<DxBarChart>(p => p
             .Add(c => c.Points, new List<ChartPoint> { new(Category: "A", Y: 10, Tag: domainRow) })
             .Add(c => c.OnPointSelected, e => selected = e));
 
@@ -81,7 +81,7 @@ public sealed class DxChartEventsTests : TestContext
     public void Bar_chart_keyboard_arrow_then_enter_selects_the_active_bar()
     {
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxBarChart> chart = RenderComponent<DxBarChart>(p => p
+        IRenderedComponent<DxBarChart> chart = Render<DxBarChart>(p => p
             .Add(c => c.Points, Bars())
             .Add(c => c.OnPointSelected, e => selected = e));
 
@@ -103,7 +103,7 @@ public sealed class DxChartEventsTests : TestContext
     public void Bar_chart_hover_reports_the_index_and_minus_one_on_leave()
     {
         List<int> reported = [];
-        IRenderedComponent<DxBarChart> chart = RenderComponent<DxBarChart>(p => p
+        IRenderedComponent<DxBarChart> chart = Render<DxBarChart>(p => p
             .Add(c => c.Points, Bars())
             .Add(c => c.OnPointHovered, e => reported.Add(e.Index)));
 
@@ -121,7 +121,7 @@ public sealed class DxChartEventsTests : TestContext
     public void Pie_legend_click_hides_the_slice_and_raises_OnLegendToggled_then_restores_it()
     {
         ChartLegendToggledEventArgs? toggled = null;
-        IRenderedComponent<DxPieChart> chart = RenderComponent<DxPieChart>(p => p
+        IRenderedComponent<DxPieChart> chart = Render<DxPieChart>(p => p
             .Add(c => c.Points, Bars())
             .Add(c => c.OnLegendToggled, e => toggled = e));
 
@@ -144,7 +144,7 @@ public sealed class DxChartEventsTests : TestContext
     public void Pie_chart_selecting_a_slice_reports_its_category_and_value()
     {
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxPieChart> chart = RenderComponent<DxPieChart>(p => p
+        IRenderedComponent<DxPieChart> chart = Render<DxPieChart>(p => p
             .Add(c => c.Points, Bars())
             .Add(c => c.OnPointSelected, e => selected = e));
 
@@ -169,7 +169,7 @@ public sealed class DxChartEventsTests : TestContext
     public void Stacked_bar_click_resolves_the_flat_index_to_the_right_series_and_category()
     {
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxStackedBarChart> chart = RenderComponent<DxStackedBarChart>(p => p
+        IRenderedComponent<DxStackedBarChart> chart = Render<DxStackedBarChart>(p => p
             .Add(c => c.Categories, new[] { "Q1", "Q2" })
             .Add(c => c.Points, StackedPoints())
             .Add(c => c.OnPointSelected, e => selected = e));
@@ -187,7 +187,7 @@ public sealed class DxChartEventsTests : TestContext
     [Fact]
     public void Stacked_bar_hiding_a_series_removes_its_bars_and_its_flat_indices()
     {
-        IRenderedComponent<DxStackedBarChart> chart = RenderComponent<DxStackedBarChart>(p => p
+        IRenderedComponent<DxStackedBarChart> chart = Render<DxStackedBarChart>(p => p
             .Add(c => c.Categories, new[] { "Q1", "Q2" })
             .Add(c => c.Points, StackedPoints()));
 
@@ -206,7 +206,7 @@ public sealed class DxChartEventsTests : TestContext
     public void Funnel_chart_click_selects_the_stage()
     {
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxFunnelChart> chart = RenderComponent<DxFunnelChart>(p => p
+        IRenderedComponent<DxFunnelChart> chart = Render<DxFunnelChart>(p => p
             .Add(c => c.Points, new List<ChartPoint> { new(Category: "Visited", Y: 100), new(Category: "Bought", Y: 20) })
             .Add(c => c.OnPointSelected, e => selected = e));
 
@@ -220,7 +220,7 @@ public sealed class DxChartEventsTests : TestContext
     public void Scatter_chart_click_selects_the_dot()
     {
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxScatterChart> chart = RenderComponent<DxScatterChart>(p => p
+        IRenderedComponent<DxScatterChart> chart = Render<DxScatterChart>(p => p
             .Add(c => c.Points, new List<ChartPoint> { new(0, 0), new(5, 10) })
             .Add(c => c.OnPointSelected, e => selected = e));
 
@@ -235,7 +235,7 @@ public sealed class DxChartEventsTests : TestContext
     public void Radar_chart_click_selects_a_vertex_and_legend_hides_a_series()
     {
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxRadarChart> chart = RenderComponent<DxRadarChart>(p => p
+        IRenderedComponent<DxRadarChart> chart = Render<DxRadarChart>(p => p
             .Add(c => c.Axes, new[] { "Speed", "Power", "Range" })
             .Add(c => c.Points, new List<ChartPoint>
             {
@@ -257,7 +257,7 @@ public sealed class DxChartEventsTests : TestContext
     public void Candlestick_chart_click_selects_the_candle()
     {
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxCandlestickChart> chart = RenderComponent<DxCandlestickChart>(p => p
+        IRenderedComponent<DxCandlestickChart> chart = Render<DxCandlestickChart>(p => p
             .Add(c => c.Points, new List<ChartPoint>
             {
                 new(Category: "Mon", Y: 10, Y2: 22, Y3: 8, Y4: 20),

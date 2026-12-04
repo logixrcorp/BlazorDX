@@ -24,8 +24,10 @@ namespace BlazorDX.Documents;
 ///   <item><description><see cref="WordHeading"/> → a <c>&lt;w:p&gt;</c> carrying
 ///   <c>&lt;w:pStyle w:val="Heading1..6"&gt;</c> (level 1 is also reachable via the
 ///   <c>Title</c> style, but the writer uses <c>Heading1</c> for symmetry).</description></item>
-///   <item><description><see cref="WordParagraph"/> → a <c>&lt;w:p&gt;</c> of runs,
-///   each run emitting <c>&lt;w:b/&gt;</c>/<c>&lt;w:i/&gt;</c> when set.</description></item>
+///   <item><description><see cref="WordParagraph"/> → a <c>&lt;w:p&gt;</c> of runs, each
+///   run's formatting in its <c>&lt;w:rPr&gt;</c> and a linked run inside
+///   <c>&lt;w:hyperlink&gt;</c>; a <see cref="WordImage"/> becomes a
+///   <c>&lt;w:drawing&gt;</c> over its own media part.</description></item>
 ///   <item><description><see cref="WordList"/> → one <c>&lt;w:p&gt;</c> per item, each
 ///   carrying <c>&lt;w:numPr&gt;</c>. A bulleted list references <c>w:numId="0"</c>
 ///   (the reader's "no numbering" bullet sentinel); a numbered list references a
@@ -34,11 +36,8 @@ namespace BlazorDX.Documents;
 ///   the first row is the header row by position, as the reader expects.</description></item>
 /// </list>
 /// <para>
-/// <b>Deferred / not round-tripped (mirrors the reader's own limits):</b> list
-/// <em>nesting</em> (every item is a single top-level <c>&lt;li&gt;</c>); run
-/// formatting beyond bold/italic (color, size, underline); images, hyperlinks,
-/// footnotes, fields, and merged cells. These are dropped by the reader too, so the
-/// model never carries them.
+/// <b>Not written (the reader skips them too, so the model never carries them):</b>
+/// footnotes and endnotes, comments, fields, and vertically merged cells.
 /// </para>
 /// </remarks>
 public static class DocxWriter

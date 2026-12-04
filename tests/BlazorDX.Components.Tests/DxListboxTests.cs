@@ -6,7 +6,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + multi-select behavior for the inline listbox.</summary>
-public sealed class DxListboxTests : TestContext
+public sealed class DxListboxTests : AsyncBunitContext
 {
     private static readonly IReadOnlyList<ListOption<string>> Options =
     [
@@ -18,7 +18,7 @@ public sealed class DxListboxTests : TestContext
     [Fact]
     public void Renders_options_with_listbox_semantics()
     {
-        IRenderedComponent<DxListbox<string>> listbox = RenderComponent<DxListbox<string>>(parameters => parameters
+        IRenderedComponent<DxListbox<string>> listbox = Render<DxListbox<string>>(parameters => parameters
             .Add(l => l.Items, Options)
             .Add(l => l.Multiple, true));
 
@@ -29,7 +29,7 @@ public sealed class DxListboxTests : TestContext
     [Fact]
     public void Marks_bound_multi_selection_as_selected()
     {
-        IRenderedComponent<DxListbox<string>> listbox = RenderComponent<DxListbox<string>>(parameters => parameters
+        IRenderedComponent<DxListbox<string>> listbox = Render<DxListbox<string>>(parameters => parameters
             .Add(l => l.Items, Options)
             .Add(l => l.Multiple, true)
             .Add(l => l.Values, new[] { "a", "c" }));
@@ -44,7 +44,7 @@ public sealed class DxListboxTests : TestContext
     public void Clicking_options_accumulates_multi_selection()
     {
         IReadOnlyCollection<string> bound = [];
-        IRenderedComponent<DxListbox<string>> listbox = RenderComponent<DxListbox<string>>(parameters => parameters
+        IRenderedComponent<DxListbox<string>> listbox = Render<DxListbox<string>>(parameters => parameters
             .Add(l => l.Items, Options)
             .Add(l => l.Multiple, true)
             .Add(l => l.Values, bound)
@@ -54,7 +54,7 @@ public sealed class DxListboxTests : TestContext
         Assert.Contains("a", bound);
 
         // Re-render with the new bound value, then add a second.
-        listbox.SetParametersAndRender(parameters => parameters.Add(l => l.Values, bound));
+        listbox.Render(parameters => parameters.Add(l => l.Values, bound));
         listbox.FindAll("[role=option]")[2].Click();
         Assert.Contains("a", bound);
         Assert.Contains("c", bound);

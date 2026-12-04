@@ -10,7 +10,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Cursor-positioned open + keyboard nav for the styled context menu.</summary>
-public sealed class DxContextMenuTests : TestContext
+public sealed class DxContextMenuTests : AsyncBunitContext
 {
     private static readonly IReadOnlyList<MenuItem> Items =
     [
@@ -33,7 +33,7 @@ public sealed class DxContextMenuTests : TestContext
     /// tested by the animation.
     /// </param>
     private IRenderedComponent<DxContextMenu> RenderMenu(int exitDurationMs = 120) =>
-        RenderComponent<DxContextMenu>(parameters => parameters
+        Render<DxContextMenu>(parameters => parameters
             .Add(m => m.Items, Items)
             .Add(m => m.ExitDurationMs, exitDurationMs)
             .Add(m => m.ChildContent, (RenderFragment)(b => b.AddContent(0, "Region"))));
@@ -82,6 +82,20 @@ public sealed class DxContextMenuTests : TestContext
 
         // With no exit hold, PresenceBoundary releases the node on the render that follows the
         // close — so this waits on a render rather than on a 120ms timer it might lose a race to.
+        menu.WaitForAssertion(() => Assert.Empty(menu.FindAll("[role=menu]")));
+    }
+
+    [Fact]
+    public void Tab_closes_the_menu()
+    {
+        // APG menu: Tab closes it and focus moves on. The menu kept Tab cancelled and did not handle
+        // it, so focus stayed in it; with Tab let through, an open menu would be left behind.
+        IRenderedComponent<DxContextMenu> menu = RenderMenu(exitDurationMs: 0);
+        menu.Find(".dx-ctx-region").TriggerEvent(
+            "oncontextmenu", new MouseEventArgs { ClientX = 1, ClientY = 1 });
+
+        menu.Find("[role=menuitem]").KeyDown(new KeyboardEventArgs { Key = "Tab", ShiftKey = true });
+
         menu.WaitForAssertion(() => Assert.Empty(menu.FindAll("[role=menu]")));
     }
 }

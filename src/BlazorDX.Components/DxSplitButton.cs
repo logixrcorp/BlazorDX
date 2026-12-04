@@ -73,6 +73,7 @@ public sealed class DxSplitButton : ComponentBase
     {
         builder.OpenElement(0, "span");
         builder.AddAttribute(1, "class", $"dx-btn dx-btn-{Variant} dx-split-toggle");
+        builder.AddAttribute(4, "role", "img");
         builder.AddAttribute(2, "aria-label", S["MoreActions", "More actions"]);
         builder.AddContent(3, "▾");
         builder.CloseElement();

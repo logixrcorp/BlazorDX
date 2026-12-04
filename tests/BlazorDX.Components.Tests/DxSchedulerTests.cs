@@ -3,6 +3,7 @@ using BlazorDX.Components;
 using BlazorDX.Interop;
 using BlazorDX.Primitives.Scheduling;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using System.Globalization;
@@ -12,7 +13,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Week layout, event positioning, and navigation for the scheduler.</summary>
-public sealed class DxSchedulerTests : TestContext
+public sealed class DxSchedulerTests : AsyncBunitContext
 {
     private static readonly DateOnly Week = new(2026, 6, 15);
 
@@ -28,7 +29,7 @@ public sealed class DxSchedulerTests : TestContext
             Week.AddDays(dayOffset).ToDateTime(TimeOnly.MinValue).AddHours(endHour));
 
     private IRenderedComponent<DxScheduler> Render(params SchedulerEvent[] events) =>
-        RenderComponent<DxScheduler>(parameters => parameters
+        Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.Events, events)
             .Add(s => s.StartHour, 8)
@@ -78,7 +79,7 @@ public sealed class DxSchedulerTests : TestContext
     public void Next_week_advances_the_week_start()
     {
         DateOnly changed = default;
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.WeekStartChanged, d => changed = d));
 
@@ -91,7 +92,7 @@ public sealed class DxSchedulerTests : TestContext
     public void Clicking_an_event_raises_selection()
     {
         SchedulerEvent? selected = null;
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.StartHour, 8)
             .Add(s => s.EndHour, 18)
@@ -123,7 +124,7 @@ public sealed class DxSchedulerTests : TestContext
     public void Clicking_month_tab_switches_to_month_view()
     {
         SchedulerView changed = SchedulerView.Week;
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.ViewChanged, v => changed = v));
 
@@ -136,7 +137,7 @@ public sealed class DxSchedulerTests : TestContext
     [Fact]
     public void Live_region_announces_the_active_view()
     {
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.View, SchedulerView.Month));
 
@@ -150,7 +151,7 @@ public sealed class DxSchedulerTests : TestContext
     [Fact]
     public void Day_view_renders_a_single_day_column()
     {
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.View, SchedulerView.Day)
             .Add(s => s.StartHour, 8)
@@ -164,7 +165,7 @@ public sealed class DxSchedulerTests : TestContext
     [Fact]
     public void Day_view_shows_only_that_days_events()
     {
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.View, SchedulerView.Day)
             .Add(s => s.StartHour, 8)
@@ -181,7 +182,7 @@ public sealed class DxSchedulerTests : TestContext
     [Fact]
     public void Month_view_renders_a_full_grid_of_cells()
     {
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)   // June 2026
             .Add(s => s.View, SchedulerView.Month));
 
@@ -194,7 +195,7 @@ public sealed class DxSchedulerTests : TestContext
     [Fact]
     public void Month_event_button_has_accessible_name_with_date_time_and_title()
     {
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.View, SchedulerView.Month)
             .Add(s => s.Events, new[] { At(0, 9, 10, "Sprint plan") }));
@@ -216,7 +217,7 @@ public sealed class DxSchedulerTests : TestContext
             "#16a34a",
             "Confirmed");
 
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.StartHour, 8)
             .Add(s => s.EndHour, 18)
@@ -232,7 +233,7 @@ public sealed class DxSchedulerTests : TestContext
     [Fact]
     public void Arrow_keys_move_the_active_cell_via_aria_activedescendant()
     {
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.View, SchedulerView.Month));
 
@@ -269,7 +270,7 @@ public sealed class DxSchedulerTests : TestContext
             new DateTime(2026, 6, 1, 9, 0, 0),
             new DateTime(2026, 6, 3, 17, 0, 0));
 
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)   // June 2026
             .Add(s => s.View, SchedulerView.Month)
             .Add(s => s.Events, new[] { span }));
@@ -283,7 +284,7 @@ public sealed class DxSchedulerTests : TestContext
     [Fact]
     public void Single_day_month_event_still_appears_in_exactly_one_cell()
     {
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.View, SchedulerView.Month)
             .Add(s => s.Events, new[] { At(0, 9, 10, "Solo") }));
@@ -299,7 +300,7 @@ public sealed class DxSchedulerTests : TestContext
             Week.ToDateTime(TimeOnly.MinValue).AddHours(23),
             Week.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(1));
 
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.View, SchedulerView.Week)
             .Add(s => s.StartHour, 0)
@@ -324,7 +325,7 @@ public sealed class DxSchedulerTests : TestContext
     [Fact]
     public void Month_grid_exposes_aria_col_and_row_count()
     {
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)   // June 2026
             .Add(s => s.View, SchedulerView.Month));
 
@@ -342,7 +343,7 @@ public sealed class DxSchedulerTests : TestContext
     [Fact]
     public void PageDown_in_month_moves_down_one_week_row_and_clamps()
     {
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.View, SchedulerView.Month));
 
@@ -369,7 +370,7 @@ public sealed class DxSchedulerTests : TestContext
     [Fact]
     public void PageUp_in_month_moves_up_one_week_row_and_clamps_at_top()
     {
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.View, SchedulerView.Month));
 
@@ -416,7 +417,7 @@ public sealed class DxSchedulerTests : TestContext
     [Fact]
     public void Home_and_End_move_to_row_edges_and_ctrl_to_corners()
     {
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.View, SchedulerView.Month));
 
@@ -446,6 +447,69 @@ public sealed class DxSchedulerTests : TestContext
         Assert.EndsWith("-r0c0", CellId(grid));   // top-left corner
     }
 
+    // ---- Tab leaves (WCAG 2.1.2, DX-16) ----
+
+    [Theory]
+    [InlineData(SchedulerView.Week, "[role='application']")]
+    [InlineData(SchedulerView.Month, "[role='grid']")]
+    public void The_tabs_and_the_grid_mark_their_nav_keys_and_do_not_cancel_every_key(SchedulerView view, string grid)
+    {
+        // A static @onkeydown:preventDefault cancelled Tab too, so focus could not leave the view
+        // switch or the grid. They carry data-dx-nav-keys; the library's JS initializer cancels only
+        // the arrows, Home, End, PageUp, PageDown, Enter and Space on them.
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
+            .Add(s => s.WeekStart, Week)
+            .Add(s => s.View, view));
+
+        Assert.DoesNotContain("blazor:onkeydown:preventDefault", sched.Markup);
+        Assert.True(sched.Find(grid).HasAttribute("data-dx-nav-keys"));
+        Assert.All(sched.FindAll("[role='tab']"), tab => Assert.True(tab.HasAttribute("data-dx-nav-keys")));
+        Assert.Empty(sched.FindAll(".dx-sched-event[data-dx-nav-keys], .dx-sched-month-event[data-dx-nav-keys]"));   // native buttons keep Enter and Space
+    }
+
+    [Fact]
+    public void Tab_out_of_the_grid_does_not_seed_the_active_cell()
+    {
+        IRenderedComponent<DxScheduler> sched = Render();
+        var grid = sched.Find("[role='application']");
+
+        grid.KeyDown(new KeyboardEventArgs { Key = "Shift" });
+        grid.KeyDown(new KeyboardEventArgs { Key = "Tab", ShiftKey = true });
+        Assert.Null(sched.Find("[role='application']").GetAttribute("aria-activedescendant"));
+
+        sched.Find("[role='application']").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        Assert.EndsWith("-r0c0", sched.Find("[role='application']").GetAttribute("aria-activedescendant"));
+    }
+
+    [Theory]
+    [InlineData(SchedulerView.Week, ".dx-sched-event", "[role='application']")]
+    [InlineData(SchedulerView.Month, ".dx-sched-month-event", "[role='grid']")]
+    public void A_key_on_an_event_button_does_not_reach_the_grid(SchedulerView view, string button, string grid)
+    {
+        // The arrows are not cancelled on the unmarked button, so reaching the grid moved its active
+        // cell out of sight and scrolled the page as well.
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
+            .Add(s => s.WeekStart, Week)
+            .Add(s => s.View, view)
+            .Add(s => s.Events, [At(0, 9, 10)]));
+
+        // bUnit bubbles as the browser does; stopped at the button, the key finds no handler at all.
+        Assert.Throws<MissingEventHandlerException>(() => sched.Find(button).KeyDown(new KeyboardEventArgs { Key = "ArrowDown" }));
+        Assert.Null(sched.Find(grid).GetAttribute("aria-activedescendant"));
+    }
+
+    [Fact]
+    public void An_arrow_on_the_view_switch_moves_focus_to_the_tab_it_selects()
+    {
+        IRenderedComponent<DxScheduler> sched = Render();
+        string monthId = sched.FindAll("[role='tab']")[1].GetAttribute("blazor:elementReference")!;   // read before a re-render blanks it
+
+        sched.Find("[role='tab'][aria-selected='true']").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+
+        Assert.Equal("Month", sched.Find("[role='tab'][aria-selected='true']").TextContent);
+        Assert.Equal(monthId, ((ElementReference)JSInterop.VerifyFocusAsyncInvoke().Arguments[0]!).Id);
+    }
+
     // ---- Empty schedule renders cleanly in every view ----
 
     [Theory]
@@ -454,7 +518,7 @@ public sealed class DxSchedulerTests : TestContext
     [InlineData(SchedulerView.Day)]
     public void Empty_schedule_renders_each_view_without_error(SchedulerView view)
     {
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.View, view)
             .Add(s => s.Events, Array.Empty<SchedulerEvent>()));
@@ -473,7 +537,7 @@ public sealed class DxSchedulerTests : TestContext
     {
         // Feb 2024 is a leap month: Feb 1 2024 is a Thursday, 29 days.
         // Lead (Mon..Wed) = 3, 3 + 29 = 32 => ceil(32/7) = 5 week rows => 35 cells.
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, new DateOnly(2024, 2, 10))
             .Add(s => s.View, SchedulerView.Month));
 
@@ -485,7 +549,7 @@ public sealed class DxSchedulerTests : TestContext
     {
         // Mar 2026: Mar 1 is a Sunday, 31 days. Lead (Mon..Sun) = 6, 6 + 31 = 37
         // => ceil(37/7) = 6 week rows => 42 cells. DST changes don't affect the grid.
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, new DateOnly(2026, 3, 15))
             .Add(s => s.View, SchedulerView.Month));
 
@@ -503,7 +567,7 @@ public sealed class DxSchedulerTests : TestContext
         // asserted below depends on the machine's culture unless the test fixes it.
         using CultureScope _ = CultureScope.Invariant();
 
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, new DateOnly(2026, 12, 28))
             .Add(s => s.View, SchedulerView.Week));
 
@@ -586,7 +650,7 @@ public sealed class DxSchedulerTests : TestContext
         // A weekly event seeded the prior week still appears when the next week is viewed.
         SchedulerEvent weekly = Recurring(0, 9, 10, new Recurrence(RecurrenceFrequency.Weekly), "Weekly");
 
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week.AddDays(7))   // the week AFTER the seed
             .Add(s => s.Events, new[] { weekly })
             .Add(s => s.StartHour, 8)
@@ -606,7 +670,7 @@ public sealed class DxSchedulerTests : TestContext
             new DateTime(2026, 6, 15, 10, 0, 0),
             Recurrence: new Recurrence(RecurrenceFrequency.Monthly));
 
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, new DateOnly(2026, 7, 15))
             .Add(s => s.View, SchedulerView.Month)
             .Add(s => s.Events, new[] { monthly }));
@@ -623,7 +687,7 @@ public sealed class DxSchedulerTests : TestContext
         SchedulerEvent daily = Recurring(0, 9, 10, new Recurrence(RecurrenceFrequency.Daily), "Daily");
         SchedulerEvent once = At(1, 14, 15, "Once");
 
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, Week)
             .Add(s => s.Events, new[] { daily, once })
             .Add(s => s.StartHour, 8)
@@ -652,7 +716,7 @@ public sealed class DxSchedulerTests : TestContext
         Action<SchedulerEventMove>? onMoved,
         Action<SchedulerRange>? onCreated,
         params SchedulerEvent[] events) =>
-        RenderComponent<Probe>(parameters =>
+        Render<Probe>(parameters =>
         {
             parameters
                 .Add(s => s.WeekStart, Week)
@@ -757,7 +821,7 @@ public sealed class DxSchedulerTests : TestContext
         // to ask the framework rather than to add 7 more resource strings.
         using CultureScope _ = CultureScope.For("fr-FR");
 
-        IRenderedComponent<DxScheduler> sched = RenderComponent<DxScheduler>(parameters => parameters
+        IRenderedComponent<DxScheduler> sched = Render<DxScheduler>(parameters => parameters
             .Add(s => s.WeekStart, new DateOnly(2026, 6, 1))
             .Add(s => s.View, SchedulerView.Month));
 

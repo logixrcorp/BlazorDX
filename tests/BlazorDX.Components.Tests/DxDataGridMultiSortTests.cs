@@ -9,7 +9,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Multi-column sort: Shift+Click adds secondary keys; plain click resets.</summary>
-public sealed class DxDataGridMultiSortTests : TestContext
+public sealed class DxDataGridMultiSortTests : AsyncBunitContext
 {
     public DxDataGridMultiSortTests()
     {
@@ -26,7 +26,7 @@ public sealed class DxDataGridMultiSortTests : TestContext
     ];
 
     private IRenderedComponent<DxDataGrid<WidgetRow>> Render() =>
-        RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
 
@@ -47,6 +47,22 @@ public sealed class DxDataGridMultiSortTests : TestContext
 
         grid.FindAll(".dx-grid-th-label")[1].Click();   // Quantity desc
         Assert.Equal(["2", "2", "1", "1"], RowPairs(grid).Select(p => p.Qty));
+    }
+
+    [Fact]
+    public void Equal_names_keep_their_order_in_both_directions()
+    {
+        // Array.Sort keeps equal items in order by chance up to 16 of them.
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
+            .Add(g => g.Items, Enumerable.Range(0, 40).Select(i => new WidgetRow { Name = "A", Quantity = i }).ToList())
+            .Add(g => g.Accessor, new WidgetRowGridAccessor())
+            .Add(g => g.ViewportHeight, 4000));
+
+        for (int click = 0; click < 2; click++)
+        {
+            grid.FindAll(".dx-grid-th-label")[0].Click();
+            Assert.Equal(Enumerable.Range(0, 40).Select(i => i.ToString()), RowPairs(grid).Select(p => p.Qty));
+        }
     }
 
     [Fact]

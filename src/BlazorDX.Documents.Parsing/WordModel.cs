@@ -11,9 +11,9 @@ namespace BlazorDX.Documents;
 public sealed record WordDocument(IReadOnlyList<WordBlock> Blocks);
 
 /// <summary>
-/// One top-level block of a <see cref="WordDocument"/>. The hierarchy is closed and
-/// pattern-matched by the viewer (no reflection): <see cref="WordHeading"/>,
-/// <see cref="WordParagraph"/>, <see cref="WordList"/>, and <see cref="WordTable"/>.
+/// One top-level block of a <see cref="WordDocument"/>. The viewer pattern-matches on
+/// <see cref="WordHeading"/>, <see cref="WordParagraph"/>, <see cref="WordList"/>,
+/// <see cref="WordTable"/> and <see cref="WordImage"/>.
 /// Unknown constructs degrade to a <see cref="WordParagraph"/> of their plain text.
 /// </summary>
 public abstract record WordBlock;
@@ -68,8 +68,7 @@ public sealed record WordParagraph(
 
 /// <summary>
 /// A list: either bulleted (<c>&lt;ul&gt;</c>) or numbered (<c>&lt;ol&gt;</c>), with
-/// each item a sequence of inline runs. Nesting is flattened in v1 — every item is a
-/// top-level <c>&lt;li&gt;</c> (see <see cref="DocxReader"/> remarks).
+/// each item a sequence of inline runs at the indent level <see cref="Levels"/> gives it.
 /// </summary>
 /// <param name="Ordered"><see langword="true"/> for a numbered list; otherwise bulleted.</param>
 /// <param name="Items">The list items, in order; each is its own run sequence.</param>

@@ -4,8 +4,8 @@ namespace BlazorDX.Primitives.Forms;
 /// Marks a class as a BlazorDX form model. The <c>BlazorDX.SourceGen</c> generator
 /// emits a strongly-typed <see cref="IFormModel{TModel}"/> for it — field metadata,
 /// validation, and zero-reflection get/set — which both <c>DxForm</c> renders and
-/// <see cref="FormTool"/> projects into an AI tool (JSON-Schema) definition. One
-/// model, two faces: a UI a person fills, and a tool an AI calls.
+/// <see cref="FormTool"/> projects into an AI tool (JSON-Schema) definition, so the same
+/// model gives a form a person fills in and a tool an AI calls.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class DxFormModelAttribute : Attribute
@@ -33,7 +33,7 @@ public sealed class DxFieldAttribute : Attribute
     /// <summary>Human label (defaults to the property name).</summary>
     public string? Label { get; }
 
-    /// <summary>Field description — also the AI-facing parameter description.</summary>
+    /// <summary>Help text: shown under the field's label, read by screen readers, and sent to an AI as the parameter's description.</summary>
     public string? Description { get; set; }
 
     /// <summary>Whether a value is required.</summary>

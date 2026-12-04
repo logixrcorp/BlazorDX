@@ -43,7 +43,7 @@
     <value>Seitennavigation</value>
   </data>
   <data name="PdfFallbackPrompt" xml:space="preserve">
-    <value>PDF wird oben nicht angezeigt? </value>
+    <value>Manche Browser können ein PDF nicht direkt anzeigen. </value>
   </data>
   <data name="PreviousPage" xml:space="preserve">
     <value>← Zurück</value>

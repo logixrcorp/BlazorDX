@@ -1,6 +1,6 @@
 namespace BlazorDX.Demo.Client.TicketDesk;
 
-/// <summary>Maps ITIL enums to display labels and badge CSS classes (see app.css td-* rules).</summary>
+/// <summary>Maps ITIL enums to display labels and badge variants.</summary>
 public static class ItilUi
 {
     public static string TypeLabel(RecordType t) => t switch
@@ -35,30 +35,18 @@ public static class ItilUi
         _ => p.ToString(),
     };
 
-    public static string PriorityClass(Priority p) => "td-badge td-pri-" + p.ToString().ToLowerInvariant();
+    /// <summary>The DxBadge variant: colour only for a state that needs attention.</summary>
+    public static string SlaVariant(Ticket t) => t.SlaBreached ? "danger" : t.SlaAtRisk ? "warning" : "default";
 
-    public static string TypeClass(RecordType t) => "td-badge td-type-" + t.ToString().ToLowerInvariant();
-
-    public static string StateClass(ServiceState s) => "td-badge td-state-" + StateGroup(s);
-
-    public static string SlaClass(Ticket t) =>
-        "td-badge " + (t.IsResolved ? "td-sla-met" : t.SlaBreached ? "td-sla-breach" : "td-sla-ok");
-
-    public static string SlaLabel(Ticket t) => t.IsResolved ? "Met" : t.SlaBreached ? "Breached" : "On track";
-
-    public static string CiHealthClass(CiHealth h) => "td-badge td-ci-" + h.ToString().ToLowerInvariant();
-
-    private static string StateGroup(ServiceState s) => s switch
+    /// <inheritdoc cref="SlaVariant"/>
+    public static string CiVariant(CiHealth h) => h switch
     {
-        ServiceState.New => "new",
-        ServiceState.Assigned or ServiceState.InProgress or ServiceState.Assess
-            or ServiceState.Authorize or ServiceState.Scheduled or ServiceState.Implement => "active",
-        ServiceState.OnHold => "hold",
-        ServiceState.Resolved or ServiceState.Review => "resolved",
-        ServiceState.Closed => "closed",
-        ServiceState.Cancelled => "cancelled",
-        _ => "new",
+        CiHealth.Down => "danger",
+        CiHealth.Degraded => "warning",
+        _ => "default",
     };
+
+    public static string SlaLabel(Ticket t) => t.IsResolved ? "Met" : t.SlaBreached ? "Breached" : t.SlaAtRisk ? "At risk" : "On track";
 
     public static readonly RecordType[] Types =
         { RecordType.Incident, RecordType.ServiceRequest, RecordType.Problem, RecordType.Change };

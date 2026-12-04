@@ -79,9 +79,6 @@ public sealed class EcmDocument
         Status = EcmUi.StatusLabel(Status),
         Classification = Classification.ToString(),
         Owner = Owner,
-        Version = VersionLabel,
-        Size = EcmUi.FormatSize(Size),
-        Lock = IsCheckedOut ? $"🔒 {CheckedOutBy}" : "—",
         Modified = Modified.ToString("MMM d, yyyy"),
     };
 }
@@ -95,10 +92,7 @@ public sealed class DocumentRow
     [GridColumn("Status", Order = 2)] public string Status { get; set; } = string.Empty;
     [GridColumn("Classification", Order = 3)] public string Classification { get; set; } = string.Empty;
     [GridColumn("Owner", Order = 4)] public string Owner { get; set; } = string.Empty;
-    [GridColumn("Version", Order = 5)] public string Version { get; set; } = string.Empty;
-    [GridColumn("Size", Order = 6)] public string Size { get; set; } = string.Empty;
-    [GridColumn("Lock", Order = 7)] public string Lock { get; set; } = string.Empty;
-    [GridColumn("Modified", Order = 8)] public string Modified { get; set; } = string.Empty;
+    [GridColumn("Modified", Order = 5)] public string Modified { get; set; } = string.Empty;
     public int Id { get; set; }
 }
 
@@ -138,25 +132,6 @@ public static class EcmUi
     {
         DocStatus.InReview => "In review",
         _ => s.ToString(),
-    };
-
-    public static string StatusVariant(DocStatus s) => s switch
-    {
-        DocStatus.Draft => "default",
-        DocStatus.InReview => "warning",
-        DocStatus.Approved => "info",
-        DocStatus.Published => "success",
-        DocStatus.Archived => "default",
-        _ => "default",
-    };
-
-    public static string ClassificationVariant(DocClassification c) => c switch
-    {
-        DocClassification.Public => "success",
-        DocClassification.Internal => "info",
-        DocClassification.Confidential => "warning",
-        DocClassification.Restricted => "danger",
-        _ => "default",
     };
 
     public static string FormatSize(long bytes)

@@ -58,9 +58,10 @@
   font: inherit;
   color: var(--dx-text, #1e293b);
   background: var(--dx-surface, #ffffff);
-  border: 1px solid var(--dx-border, #cbd5e1);
+  border: 1px solid var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
   border-radius: 6px;
 }
+.dx-word-findbar ::placeholder { color: var(--dx-text-muted, #475569); opacity: 1; }
 .dx-word-find-input:focus-visible,
 .dx-word-replace-input:focus-visible {
   outline: 2px solid var(--dx-accent, #2563eb);

@@ -1,149 +1,118 @@
 @page "/app/record/{Id:int}"
-@layout TicketDeskLayout
 @rendermode InteractiveWebAssembly
 @inject TicketStore Store
 @inject ToastService Toasts
+@inject NavigationManager Nav
 
-<PageTitle>Service Desk — @(ticket?.Number ?? "Record")</PageTitle>
+<PageMeta Title="@(ticket is null ? "TicketDesk record not found" : $"TicketDesk record {ticket.Number}")" Description="@(ticket is null ? "There is no TicketDesk record with this number." : $"{ticket.ShortDescription.Replace(" — ", ", ", StringComparison.Ordinal)}. Sample record {ticket.Number} in TicketDesk, a service desk demo.")" NoIndex="@(ticket is null)" />
 
+<TicketDeskNav />
 @if (ticket is null)
 {
-    <div class="td-head"><div><h1>Record not found</h1><p>There is no record #@Id.</p></div></div>
-    <a class="td-btn" href="/app/records">← All records</a>
+    <h1>Record not found</h1>
+    <p>There is no record #@Id. <a href="/app/records">All records</a></p>
 }
 else
 {
-    <div class="td-head">
+    <h1>@ticket.ShortDescription</h1>
+    <p class="dx-demo-meta">
+        @ItilUi.TypeLabel(ticket.Type) <code>@ticket.Number</code>,
+        @ItilUi.StateLabel(ticket.State).ToLowerInvariant(), @ItilUi.PriorityLabel(ticket.Priority).
+        <DxBadge Variant="@ItilUi.SlaVariant(ticket)" Text="@($"SLA: {ItilUi.SlaLabel(ticket)}")" />
+    </p>
+
+    <div class="app-detail">
         <div>
-            <p style="margin:0 0 4px"><a href="/app/records" style="color:#2563eb;text-decoration:none">← Records</a></p>
-            <h1><span style="font-family:ui-monospace,Consolas,monospace;color:#64748b">@ticket.Number</span> · @ticket.ShortDescription</h1>
-        </div>
-    </div>
+            <p>@ticket.Description</p>
 
-    <div class="td-detail">
-        <div class="td-detail-main">
-            <div class="td-meta-row">
-                <span class="@ItilUi.TypeClass(ticket.Type)">@ItilUi.TypeLabel(ticket.Type)</span>
-                <span class="@ItilUi.PriorityClass(ticket.Priority)">@ItilUi.PriorityLabel(ticket.Priority)</span>
-                <span class="@ItilUi.StateClass(ticket.State)">@ItilUi.StateLabel(ticket.State)</span>
-                <span class="@ItilUi.SlaClass(ticket)">SLA: @ItilUi.SlaLabel(ticket)</span>
-            </div>
-
-            <div class="td-sla">
-                <div class="td-sla-head">
-                    <span>Resolution SLA — @ticket.Sla.ResolveHours.ToString("0.##") h target</span>
-                    <span>@(ticket.IsResolved ? "resolved" : $"{ticket.SlaConsumedPercent:0}% elapsed · due {ticket.ResolveDueAt:MMM d, HH:mm}")</span>
-                </div>
-                <div class="td-sla-bar"><div class="td-sla-fill @SlaFillClass" style="width:@($"{ticket.SlaConsumedPercent:0}%")"></div></div>
-            </div>
-
-            <div class="td-desc">@ticket.Description</div>
-
-            <div class="td-matrix">
-                <strong>Priority = Impact × Urgency.</strong>
-                Impact <b>@ticket.Impact</b> × Urgency <b>@ticket.Urgency</b> →
-                <span class="@ItilUi.PriorityClass(ticket.Priority)">@ItilUi.PriorityLabel(ticket.Priority)</span>
-            </div>
+            <p class="dx-demo-meta">
+                Resolution SLA: @ticket.Sla.ResolveHours.ToString("0.##") h target,
+                @(ticket.IsResolved ? "resolved" : $"{ticket.SlaConsumedPercent:0}% elapsed, due {ticket.ResolveDueAt:MMM d, HH:mm}").
+            </p>
+            <DxProgress Value="@ticket.SlaConsumedPercent" AriaLabel="SLA time elapsed" />
+            <p class="dx-demo-meta">
+                Priority comes from impact × urgency: @ticket.Impact impact × @ticket.Urgency urgency is
+                @ItilUi.PriorityLabel(ticket.Priority).
+            </p>
 
             @if (ticket.Type == RecordType.Change && ticket.Approval == ApprovalState.Requested)
             {
-                <div class="td-actions">
-                    <span style="font-size:13px;color:#64748b;align-self:center;margin-right:4px">CAB approval:</span>
-                    <button class="td-btn td-btn-primary" @onclick="() => Approve(true)">Approve change</button>
-                    <button class="td-btn" @onclick="() => Approve(false)">Reject</button>
+                <div class="dx-actions">
+                    <span>CAB approval</span>
+                    <DxButton OnClick="() => Approve(true)" Text="Approve change" />
+                    <DxButton OnClick="() => Approve(false)" Variant="secondary" Text="Reject" />
                 </div>
             }
 
-            <div class="td-actions">
-                <span style="font-size:13px;color:#64748b;align-self:center;margin-right:4px">Move to:</span>
-                @foreach (ServiceState s in Workflow.StatesFor(ticket.Type))
+            <div class="dx-actions">
+                <span>Move to</span>
+                @foreach (ServiceState s in Workflow.StatesFor(ticket.Type).Where(s => s != ticket.State))
                 {
-                    @if (s != ticket.State)
-                    {
-                        <button class="td-btn" @onclick="() => Move(s)">@ItilUi.StateLabel(s)</button>
-                    }
+                    <DxButton OnClick="() => Move(s)" Variant="secondary" Text="@ItilUi.StateLabel(s)" />
                 }
             </div>
 
-            <div class="td-comments">
-                <h2 style="font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#475569">Activity (@ticket.Notes.Count)</h2>
-                @if (ticket.Notes.Count == 0)
-                {
-                    <p class="dx-demo-meta">No activity yet — add a work note or comment below.</p>
-                }
-                @foreach (WorkNote n in ticket.Notes)
-                {
-                    <div class="td-comment @(n.Internal ? "td-note-internal" : "")">
-                        <div class="td-comment-head">
-                            <span class="td-comment-author">@n.Author @(n.Internal ? "· work note" : "· comment")</span>
-                            <span class="td-comment-time">@n.At.ToString("MMM d, HH:mm")</span>
-                        </div>
-                        <div class="td-comment-body">@n.Body</div>
-                    </div>
-                }
-                <div class="td-comment-form">
-                    <input class="dx-demo-input" placeholder="Your name" @bind="author" />
-                    <textarea rows="3" placeholder="Add a note…" @bind="noteBody" @bind:event="oninput"></textarea>
-                    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
-                        <label style="font-size:13px; color:#475569; display:flex; gap:6px; align-items:center">
-                            <input type="checkbox" @bind="internalNote" /> Internal work note
-                        </label>
-                        <button class="td-btn td-btn-primary" @onclick="AddNote" disabled="@string.IsNullOrWhiteSpace(noteBody)">Post</button>
-                    </div>
+            <h2>Activity (@ticket.Notes.Count)</h2>
+            @if (ticket.Notes.Count == 0)
+            {
+                <p class="dx-demo-meta">No activity yet. Add a work note or comment below.</p>
+            }
+            @foreach (WorkNote n in ticket.Notes)
+            {
+                <p class="app-note">
+                    <strong>@n.Author</strong>
+                    <span class="dx-demo-meta">@(n.Internal ? "work note" : "comment"), @n.At.ToString("MMM d, HH:mm")</span><br />
+                    @n.Body
+                </p>
+            }
+            <div class="app-form">
+                <input class="dx-demo-input" placeholder="Your name" aria-label="Your name" @bind="author" />
+                <textarea class="dx-demo-input" rows="3" placeholder="Add a note" aria-label="Note" @bind="noteBody" @bind:event="oninput"></textarea>
+                <div class="dx-actions">
+                    <DxButton OnClick="AddNote" Disabled="@string.IsNullOrWhiteSpace(noteBody)" Text="Post" />
+                    <label><input type="checkbox" @bind="internalNote" /> Internal work note</label>
                 </div>
             </div>
         </div>
 
-        <aside class="td-side">
-            <div class="td-card">
-                <h2>Details</h2>
-                <dl>
-                    <dt>Requester</dt><dd>@ticket.Requester</dd>
-                    <dt>Group</dt><dd>@ticket.AssignmentGroup</dd>
-                    <dt>Assigned</dt><dd>@ticket.AssignedTo</dd>
-                    <dt>CI</dt><dd>@(ticket.ConfigItem ?? "—")</dd>
-                    <dt>Opened</dt><dd>@ticket.Opened.ToString("MMM d, HH:mm")</dd>
-                    <dt>Updated</dt><dd>@ticket.Updated.ToString("MMM d, HH:mm")</dd>
-                </dl>
-            </div>
+        <aside>
+            <h2>Details</h2>
+            <dl class="app-dl">
+                <dt>Requester</dt><dd>@ticket.Requester</dd>
+                <dt>Group</dt><dd>@ticket.AssignmentGroup</dd>
+                <dt>Assigned</dt><dd>@ticket.AssignedTo</dd>
+                <dt>CI</dt><dd>@(ticket.ConfigItem ?? "None")</dd>
+                <dt>Opened</dt><dd>@ticket.Opened.ToString("MMM d, HH:mm")</dd>
+                <dt>Updated</dt><dd>@ticket.Updated.ToString("MMM d, HH:mm")</dd>
+            </dl>
 
             @if (ticket.Type == RecordType.Change)
             {
-                <div class="td-card" style="margin-top:12px">
-                    <h2>Change</h2>
-                    <dl>
-                        <dt>Type</dt><dd>@ticket.ChangeType</dd>
-                        <dt>Risk</dt><dd>@ticket.Risk</dd>
-                        <dt>Approval</dt><dd>@ticket.Approval</dd>
-                        <dt>Planned</dt><dd>@(ticket.PlannedStart?.ToString("MMM d, HH:mm") ?? "—")</dd>
-                    </dl>
-                </div>
+                <h2>Change</h2>
+                <dl class="app-dl">
+                    <dt>Type</dt><dd>@ticket.ChangeType</dd>
+                    <dt>Risk</dt><dd>@ticket.Risk</dd>
+                    <dt>Approval</dt><dd>@ticket.Approval</dd>
+                    <dt>Planned</dt><dd>@(ticket.PlannedStart?.ToString("MMM d, HH:mm") ?? "Not planned")</dd>
+                </dl>
             }
 
             @if (ticket.Type == RecordType.Problem)
             {
-                <div class="td-card" style="margin-top:12px">
-                    <h2>Problem</h2>
-                    <dl>
-                        <dt>Known error</dt><dd>@(ticket.KnownError ? "Yes" : "No")</dd>
-                    </dl>
-                    @if (!string.IsNullOrWhiteSpace(ticket.Workaround))
-                    {
-                        <p class="dx-demo-meta" style="margin-top:8px"><strong>Workaround:</strong> @ticket.Workaround</p>
-                    }
-                </div>
+                <h2>Problem</h2>
+                <dl class="app-dl">
+                    <dt>Known error</dt><dd>@(ticket.KnownError ? "Yes" : "No")</dd>
+                </dl>
+                @if (!string.IsNullOrWhiteSpace(ticket.Workaround))
+                {
+                    <p class="dx-demo-meta"><strong>Workaround:</strong> @ticket.Workaround</p>
+                }
             }
 
-            @if (ticket.RelatedProblem is not null)
+            @if (ticket.RelatedProblem is not null && Store.ByNumber(ticket.RelatedProblem) is Ticket prob)
             {
-                <div class="td-card" style="margin-top:12px">
-                    <h2>Related</h2>
-                    @{ var prob = Store.ByNumber(ticket.RelatedProblem); }
-                    @if (prob is not null)
-                    {
-                        <a class="td-row" href="@($"/app/record/{prob.Id}")"><span class="td-row-id">@prob.Number</span><span class="td-row-title">@prob.ShortDescription</span></a>
-                    }
-                </div>
+                <h2>Related</h2>
+                <p><a href="@($"/app/record/{prob.Id}")">@prob.Number</a> @prob.ShortDescription</p>
             }
         </aside>
     </div>
@@ -159,10 +128,18 @@ else
     private string noteBody = string.Empty;
     private bool internalNote = true;
 
-    private string SlaFillClass =>
-        ticket is null ? "" : ticket.SlaBreached ? "td-sla-over" : ticket.SlaConsumedPercent >= 70 ? "td-sla-warn" : "td-sla-good";
+    // True when Blazor's enhanced navigation asked for the page. A record created in this browser
+    // exists only in its own TicketStore, so the server renders the page for the browser to fill.
+    [CascadingParameter(Name = "EnhancedNavigation")] private bool EnhancedNavigation { get; set; }
 
-    protected override void OnParametersSet() => ticket = Store.Get(Id);
+    protected override void OnParametersSet()
+    {
+        ticket = Store.Get(Id);
+        if (ticket is null && !EnhancedNavigation)
+        {
+            Nav.NotFound();
+        }
+    }
 
     private void Move(ServiceState s)
     {
@@ -172,7 +149,7 @@ else
         }
 
         Store.Transition(ticket.Id, s);
-        Toasts.Show($"State → {ItilUi.StateLabel(s)}.", "success");
+        Toasts.Show($"Moved to {ItilUi.StateLabel(s)}.", "success");
     }
 
     private void Approve(bool approved)
@@ -183,7 +160,7 @@ else
         }
 
         Store.Approve(ticket.Id, approved);
-        Toasts.Show(approved ? "Change approved — scheduled." : "Change rejected.", approved ? "success" : "warning");
+        Toasts.Show(approved ? "Change approved and scheduled." : "Change rejected.", approved ? "success" : "warning");
     }
 
     private void AddNote()

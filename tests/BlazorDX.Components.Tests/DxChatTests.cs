@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Chat transcript rendering, Markdown reuse, and the composer.</summary>
-public sealed class DxChatTests : TestContext
+public sealed class DxChatTests : AsyncBunitContext
 {
     private static IReadOnlyList<ChatMessage> Convo() =>
     [
@@ -19,7 +19,7 @@ public sealed class DxChatTests : TestContext
     [Fact]
     public void Renders_a_bubble_per_message_with_role_classes()
     {
-        IRenderedComponent<DxChat> chat = RenderComponent<DxChat>(parameters => parameters
+        IRenderedComponent<DxChat> chat = Render<DxChat>(parameters => parameters
             .Add(c => c.Messages, Convo()));
 
         Assert.Equal(2, chat.FindAll(".dx-chat-msg").Count);
@@ -30,7 +30,7 @@ public sealed class DxChatTests : TestContext
     [Fact]
     public void Assistant_content_renders_as_markdown_user_as_text()
     {
-        IRenderedComponent<DxChat> chat = RenderComponent<DxChat>(parameters => parameters
+        IRenderedComponent<DxChat> chat = Render<DxChat>(parameters => parameters
             .Add(c => c.Messages, Convo()));
 
         // Assistant bubble: Markdown -> <strong>.
@@ -42,7 +42,7 @@ public sealed class DxChatTests : TestContext
     [Fact]
     public void Markdown_can_be_disabled_for_assistant()
     {
-        IRenderedComponent<DxChat> chat = RenderComponent<DxChat>(parameters => parameters
+        IRenderedComponent<DxChat> chat = Render<DxChat>(parameters => parameters
             .Add(c => c.Messages, Convo())
             .Add(c => c.RenderMarkdown, false));
 
@@ -53,18 +53,18 @@ public sealed class DxChatTests : TestContext
     [Fact]
     public void Typing_indicator_shows_only_when_busy()
     {
-        IRenderedComponent<DxChat> chat = RenderComponent<DxChat>(parameters => parameters
+        IRenderedComponent<DxChat> chat = Render<DxChat>(parameters => parameters
             .Add(c => c.Messages, Convo()));
         Assert.Empty(chat.FindAll(".dx-chat-typing"));
 
-        chat.SetParametersAndRender(parameters => parameters.Add(c => c.Busy, true));
+        chat.Render(parameters => parameters.Add(c => c.Busy, true));
         Assert.Single(chat.FindAll(".dx-chat-typing"));
     }
 
     [Fact]
     public void Send_button_is_disabled_until_text_is_entered()
     {
-        IRenderedComponent<DxChat> chat = RenderComponent<DxChat>(parameters => parameters
+        IRenderedComponent<DxChat> chat = Render<DxChat>(parameters => parameters
             .Add(c => c.Messages, Convo()));
 
         Assert.True(chat.Find(".dx-chat-send").HasAttribute("disabled"));
@@ -77,7 +77,7 @@ public sealed class DxChatTests : TestContext
     public void Sending_raises_on_send_and_clears_the_composer()
     {
         string? sent = null;
-        IRenderedComponent<DxChat> chat = RenderComponent<DxChat>(parameters => parameters
+        IRenderedComponent<DxChat> chat = Render<DxChat>(parameters => parameters
             .Add(c => c.Messages, Convo())
             .Add(c => c.OnSend, t => sent = t));
 
@@ -92,7 +92,7 @@ public sealed class DxChatTests : TestContext
     public void Ctrl_enter_sends()
     {
         string? sent = null;
-        IRenderedComponent<DxChat> chat = RenderComponent<DxChat>(parameters => parameters
+        IRenderedComponent<DxChat> chat = Render<DxChat>(parameters => parameters
             .Add(c => c.Messages, Convo())
             .Add(c => c.OnSend, t => sent = t));
 
@@ -106,7 +106,7 @@ public sealed class DxChatTests : TestContext
     public void Busy_blocks_sending()
     {
         string? sent = null;
-        IRenderedComponent<DxChat> chat = RenderComponent<DxChat>(parameters => parameters
+        IRenderedComponent<DxChat> chat = Render<DxChat>(parameters => parameters
             .Add(c => c.Messages, Convo())
             .Add(c => c.Busy, true)
             .Add(c => c.OnSend, t => sent = t));

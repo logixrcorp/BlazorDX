@@ -25,6 +25,7 @@ public static class InteropServiceCollectionExtensions
             services.AddScoped<ISchedulerInterop, SchedulerInterop>();
             services.AddScoped<IDocumentViewerInterop, DocumentViewerInterop>();
             services.AddScoped<IChartZoomInterop, ChartZoomInterop>();
+            services.AddScoped<IExportInterop, ExportInterop>();
         }
         else
         {
@@ -42,6 +43,7 @@ public static class InteropServiceCollectionExtensions
             services.AddScoped<ISchedulerInterop, NullSchedulerInterop>();
             services.AddScoped<IDocumentViewerInterop, NullDocumentViewerInterop>();
             services.AddScoped<IChartZoomInterop, NullChartZoomInterop>();
+            services.AddScoped<IExportInterop, NullExportInterop>();
         }
 
         return services;

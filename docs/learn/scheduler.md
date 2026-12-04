@@ -49,6 +49,12 @@ edge auto-scroll — both layered on without disturbing the keyboard model.
   `aria-colcount`/`aria-rowcount` — [`DxScheduler.cs:329`](../../src/BlazorDX.Components/DxScheduler.cs)
   and the per-week row wrapper at [`:354`](../../src/BlazorDX.Components/DxScheduler.cs).
   Both keep axe clean while preserving one keyboard model (ADR 0012).
+- **2.1.2 — no keyboard trap.** The view switch's tabs and both grids carry `data-dx-nav-keys`
+  instead of `@onkeydown:preventDefault`, which cancelled Tab too: the library's JS initializer
+  cancels only the arrows, Home, End, PageUp, PageDown, Enter and Space on them, so Tab and
+  Shift+Tab leave and the keys that move the active cell do not scroll the page. An event button
+  inside a grid stops its `keydown` there (`@onkeydown:stopPropagation`): its keys act as on any
+  button and never move the grid's active cell out of sight.
 - **1.4.1 — never colour alone.** Event category is rendered as icon **+ text**, not
   colour: [`DxScheduler.cs:287`](../../src/BlazorDX.Components/DxScheduler.cs) (time grid)
   and [`:430`](../../src/BlazorDX.Components/DxScheduler.cs) (month).

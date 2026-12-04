@@ -201,6 +201,40 @@ public sealed partial class DxWordEditor
         return true;
     }
 
+    // The toggle commands on at the owned selection, by the rule ToggleInline applies: on when
+    // every selected character carries the format. A caret reads the character before it (the
+    // first one at the start), the format typing there continues.
+    private async Task<IReadOnlyCollection<string>> ModelFormatStateAsync()
+    {
+        if (_rte is null
+            || !TryParseRange(await _rte.GetSelectionRangeAsync(), out int container, out int start, out int end))
+        {
+            return [];
+        }
+
+        IReadOnlyList<WordRun> runs = [];
+        int seen = -1;
+        ForEachRunList(Current, r =>
+        {
+            if (++seen == container)
+            {
+                runs = r;
+            }
+        });
+
+        int length = runs.Sum(r => r.Text.Length);
+        if (length == 0)
+        {
+            return [];
+        }
+
+        end = Math.Clamp(end, 1, length);
+        start = Math.Min(start, end - 1);
+        return [.. ToggleCommands.Where(c => AllSet(runs, start, end, MapFormat(c)!.Value))];
+    }
+
+    private static readonly string[] ToggleCommands = ["bold", "italic", "underline", "strikeThrough"];
+
     private static InlineFormat? MapFormat(string command) => command switch
     {
         "bold" => InlineFormat.Bold,

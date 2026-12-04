@@ -127,7 +127,7 @@ public sealed class DxFieldList<TItem> : CollectionEditPrimitive<TItem>
 
         builder.OpenElement(50, "button");
         builder.AddAttribute(51, "type", "button");
-        builder.AddAttribute(52, "class", "dx-fieldlist-add dx-btn-secondary");
+        builder.AddAttribute(52, "class", "dx-fieldlist-add dx-btn dx-btn-secondary");
         builder.AddAttribute(53, "onclick", EventCallback.Factory.Create(this, AddAsync));
         builder.AddContent(54, AddLabel ?? S["Add", "Add"]);
         builder.CloseElement();

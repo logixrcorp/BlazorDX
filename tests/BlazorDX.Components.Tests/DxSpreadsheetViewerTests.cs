@@ -12,7 +12,7 @@ namespace BlazorDX.Components.Tests;
 /// header/data cells carry the right ARIA roles with aria-rowcount/colcount reflecting
 /// the full sheet under virtualization.
 /// </summary>
-public sealed class DxSpreadsheetViewerTests : TestContext
+public sealed class DxSpreadsheetViewerTests : AsyncBunitContext
 {
     public DxSpreadsheetViewerTests()
     {
@@ -37,7 +37,7 @@ public sealed class DxSpreadsheetViewerTests : TestContext
         ]);
 
     private IRenderedComponent<DxSpreadsheetViewer> Render(Workbook workbook) =>
-        RenderComponent<DxSpreadsheetViewer>(p => p
+        Render<DxSpreadsheetViewer>(p => p
             .Add(v => v.Workbook, workbook)
             .Add(v => v.ViewportHeight, 600)
             .Add(v => v.RowHeight, 29));
@@ -50,7 +50,7 @@ public sealed class DxSpreadsheetViewerTests : TestContext
         IElement tablist = viewer.Find("[role=tablist]");
         Assert.Equal("Worksheets", tablist.GetAttribute("aria-label"));
 
-        IRefreshableElementCollection<IElement> tabs = viewer.FindAll("[role=tab]");
+        IReadOnlyList<IElement> tabs = viewer.FindAll("[role=tab]");
         Assert.Equal(2, tabs.Count);
         Assert.Equal("People", tabs[0].TextContent);
         Assert.Equal("Cities", tabs[1].TextContent);
@@ -77,6 +77,29 @@ public sealed class DxSpreadsheetViewerTests : TestContext
     }
 
     [Fact]
+    public void Sheet_tabs_mark_their_nav_keys_and_the_cell_editor_keeps_every_key()
+    {
+        // A static @onkeydown:preventDefault on the tablist cancelled Tab too, so focus could not
+        // leave the sheet tabs (WCAG 2.1.2). Each tab carries data-dx-nav-keys instead; the cell
+        // editor's input does not, so printable and editing keys still reach it.
+        IRenderedComponent<DxSpreadsheetViewer> viewer = RenderEditable(SampleWorkbook());
+
+        Assert.DoesNotContain("blazor:onkeydown:preventDefault", viewer.Markup);
+        Assert.All(viewer.FindAll("[role=tab]"), tab => Assert.True(tab.HasAttribute("data-dx-nav-keys")));
+
+        viewer.FindAll("[role=tab]")[0].KeyDown("ArrowRight");   // the arrows still switch sheets
+        Assert.Equal("true", viewer.FindAll("[role=tab]")[1].GetAttribute("aria-selected"));
+
+        // Type-to-edit seeds the editor with the character, so the browser's own copy is cancelled
+        // on the grid and its cells (the JS initializer again), never on the editor's input.
+        Assert.True(viewer.Find("[role=grid]").HasAttribute("data-dx-type-to-edit"));
+        Assert.True(viewer.Find(".dx-sheet-cell-active").HasAttribute("data-dx-type-to-edit"));
+        viewer.Find("[role=grid]").KeyDown("x");
+        IElement input = viewer.Find(".dx-sheet-cell-input");
+        Assert.False(input.HasAttribute("data-dx-nav-keys") || input.HasAttribute("data-dx-type-to-edit"));
+    }
+
+    [Fact]
     public void Header_row_uses_columnheader_roles()
     {
         IRenderedComponent<DxSpreadsheetViewer> viewer = Render(SampleWorkbook());
@@ -98,7 +121,7 @@ public sealed class DxSpreadsheetViewerTests : TestContext
         IRenderedComponent<DxSpreadsheetViewer> viewer = Render(SampleWorkbook());
 
         // Data rows live in the virtualized window; each is role="row" of gridcells.
-        IRefreshableElementCollection<IElement> dataRows = viewer.FindAll(".dx-sheet-row[role=row]");
+        IReadOnlyList<IElement> dataRows = viewer.FindAll(".dx-sheet-row[role=row]");
         Assert.Equal(2, dataRows.Count); // Alice + Bob (header is a separate headrow)
 
         IElement alice = dataRows[0];
@@ -132,7 +155,7 @@ public sealed class DxSpreadsheetViewerTests : TestContext
     }
 
     private IRenderedComponent<DxSpreadsheetViewer> RenderEditable(Workbook workbook) =>
-        RenderComponent<DxSpreadsheetViewer>(p => p
+        Render<DxSpreadsheetViewer>(p => p
             .Add(v => v.Workbook, workbook)
             .Add(v => v.Editable, true)
             .Add(v => v.ViewportHeight, 600)
@@ -176,7 +199,7 @@ public sealed class DxSpreadsheetViewerTests : TestContext
 
         Workbook wide = new([new Worksheet("Wide", rows, 40)]);
 
-        IRenderedComponent<DxSpreadsheetViewer> viewer = RenderComponent<DxSpreadsheetViewer>(p => p
+        IRenderedComponent<DxSpreadsheetViewer> viewer = Render<DxSpreadsheetViewer>(p => p
             .Add(v => v.Workbook, wide)
             .Add(v => v.Editable, true)
             .Add(v => v.ViewportHeight, 600)
@@ -200,7 +223,7 @@ public sealed class DxSpreadsheetViewerTests : TestContext
         // reference captures. Double-click to edit, type, commit, and confirm the change
         // surfaces without a render-tree fault.
         Workbook? changed = null;
-        IRenderedComponent<DxSpreadsheetViewer> viewer = RenderComponent<DxSpreadsheetViewer>(p => p
+        IRenderedComponent<DxSpreadsheetViewer> viewer = Render<DxSpreadsheetViewer>(p => p
             .Add(v => v.Workbook, SampleWorkbook())
             .Add(v => v.Editable, true)
             .Add(v => v.ViewportHeight, 600)
@@ -240,10 +263,10 @@ public sealed class DxSpreadsheetViewerTests : TestContext
         IRenderedComponent<DxSpreadsheetViewer> viewer = RenderEditable(SampleWorkbook());
         int before = AriaRowCount(viewer); // header + 2 data = 3
 
-        viewer.Find("[aria-label='Insert row above the active cell']").Click();
+        viewer.Find("[title='Insert row above the active cell']").Click();
         Assert.Equal(before + 1, AriaRowCount(viewer));
 
-        viewer.Find("[aria-label='Delete the active row']").Click();
+        viewer.Find("[title='Delete the active row']").Click();
         Assert.Equal(before, AriaRowCount(viewer));
     }
 
@@ -253,10 +276,10 @@ public sealed class DxSpreadsheetViewerTests : TestContext
         IRenderedComponent<DxSpreadsheetViewer> viewer = RenderEditable(SampleWorkbook());
         int before = AriaColCount(viewer); // 2 data + 1 gutter = 3
 
-        viewer.Find("[aria-label='Insert column before the active cell']").Click();
+        viewer.Find("[title='Insert column before the active cell']").Click();
         Assert.Equal(before + 1, AriaColCount(viewer));
 
-        viewer.Find("[aria-label='Delete the active column']").Click();
+        viewer.Find("[title='Delete the active column']").Click();
         Assert.Equal(before, AriaColCount(viewer));
     }
 
@@ -287,7 +310,7 @@ public sealed class DxSpreadsheetViewerTests : TestContext
     public void Editing_in_the_formula_bar_commits_to_the_active_cell()
     {
         Workbook? changed = null;
-        IRenderedComponent<DxSpreadsheetViewer> viewer = RenderComponent<DxSpreadsheetViewer>(p => p
+        IRenderedComponent<DxSpreadsheetViewer> viewer = Render<DxSpreadsheetViewer>(p => p
             .Add(v => v.Workbook, SampleWorkbook())
             .Add(v => v.Editable, true)
             .Add(v => v.ViewportHeight, 600)
@@ -308,6 +331,6 @@ public sealed class DxSpreadsheetViewerTests : TestContext
         // path (build edited workbook -> XlsxWorkbookWriter -> bridge) doesn't throw.
         IRenderedComponent<DxSpreadsheetViewer> viewer = RenderEditable(SampleWorkbook());
 
-        viewer.Find("[aria-label='Download the workbook as an .xlsx file']").Click();
+        viewer.Find("[title='Download the workbook as an .xlsx file']").Click();
     }
 }

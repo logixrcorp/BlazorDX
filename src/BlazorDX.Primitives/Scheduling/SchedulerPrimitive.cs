@@ -632,9 +632,15 @@ public class SchedulerPrimitive : ComponentBase
             return false;
         }
 
-        // First navigation key seeds the active cell at the origin.
+        // First navigation key seeds the active cell at the origin. Any other key (Tab leaving the
+        // grid, Shift, Enter on an event button inside it) leaves it unset.
         if (!HasActiveCell)
         {
+            if (key is not ("ArrowDown" or "ArrowUp" or "ArrowRight" or "ArrowLeft" or "PageDown" or "PageUp" or "Home" or "End"))
+            {
+                return false;
+            }
+
             ActiveRow = 0;
             ActiveColumn = 0;
             return true;

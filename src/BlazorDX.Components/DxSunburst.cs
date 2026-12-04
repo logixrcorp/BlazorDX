@@ -26,7 +26,22 @@ public sealed class DxSunburst : ComponentBase
 
     [Parameter] public EventCallback<ChartTreeNodeEventArgs> OnNodeSelected { get; set; }
 
-    private bool Interactive => OnNodeSelected.HasDelegate;
+    /// <summary>The segments to highlight, by the label of the node or any node above it (see <see cref="DxBarChart.Highlight"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <summary>The selected segments, by the same labels as <see cref="Highlight"/> (see <see cref="DxBarChart.Selected"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <summary>The tooltip's content for a segment, over its node and path (see <see cref="DxTreemap.TooltipTemplate"/>).</summary>
+    [Parameter] public RenderFragment<ChartTreeNodeEventArgs>? TooltipTemplate { get; set; }
+
+    private readonly string chartId = $"dx-sunburst-{Guid.NewGuid():N}";
+    private readonly ChartSelectionPrimitive selection = new();
+    private readonly ChartTip<ChartTreeNodeEventArgs> tip;
+
+    public DxSunburst() => tip = new(selection, $"{chartId}-tip");
+
+    private bool Interactive => OnNodeSelected.HasDelegate || TooltipTemplate is not null;
 
     private readonly record struct Arc(ChartTreeNode Node, double Start, double End, int Depth, IReadOnlyList<string> Path, string Color);
 
@@ -106,7 +121,7 @@ public sealed class DxSunburst : ComponentBase
         builder.AddAttribute(10, "cy", F(cy));
         builder.AddAttribute(11, "r", F(hubR));
         builder.OpenElement(12, "title");
-        builder.AddContent(13, $"{Root.Label}: {Num(EffectiveValue(Root))}");
+        builder.AddContent(13, $"{Root.Label}: {ChartSeries.Num(EffectiveValue(Root))}");
         builder.CloseElement();
         builder.CloseElement();
 
@@ -115,11 +130,12 @@ public sealed class DxSunburst : ComponentBase
             Arc arc = arcs[i];
             double innerR = hubR + ((arc.Depth - 1) * ringThickness);
             double outerR = innerR + ringThickness;
-            string title = $"{string.Join(" / ", arc.Path)}: {Num(EffectiveValue(arc.Node))}";
+            string title = $"{string.Join(" / ", arc.Path)}: {ChartSeries.Num(EffectiveValue(arc.Node))}";
+            bool titled = true;
 
             builder.OpenElement(20, "path");
             builder.SetKey(i);
-            builder.AddAttribute(21, "class", "dx-sunburst-arc dx-chart-drawin");
+            builder.AddAttribute(21, "class", "dx-sunburst-arc dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, [.. arc.Path]));
             builder.AddAttribute(22, "d", ArcPath(cx, cy, innerR, outerR, arc.Start, arc.End));
             builder.AddAttribute(23, "fill", arc.Color);
             builder.AddAttribute(24, "style", $"animation-delay:{i * 10}ms");
@@ -130,18 +146,29 @@ public sealed class DxSunburst : ComponentBase
                 builder.AddAttribute(25, "tabindex", "0");
                 builder.AddAttribute(31, "role", "button");
                 builder.AddAttribute(26, "aria-label", title);
+                ChartSeries.Pressed(builder, 226, Selected, [.. arc.Path]);
                 builder.AddAttribute(27, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(arcs, captured)));
                 builder.AddAttribute(28, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(
                     this, e => OnArcKeyDownAsync(e, arcs, captured)));
+                builder.AddAttribute(281, "data-dx-nav-keys", string.Empty);   // Space selects without scrolling the page
+                builder.AddAttribute(282, "id", $"{chartId}-p{i}");
+                tip.Own(builder, 283, this, i);
+                titled = tip.Mark(builder, 287, i, new(arc.Node, arc.Path), title, TooltipTemplate is not null);
             }
 
-            builder.OpenElement(29, "title");
-            builder.AddContent(30, title);
-            builder.CloseElement();
+            if (titled)
+            {
+                builder.OpenElement(29, "title");
+                builder.AddContent(30, title);
+                builder.CloseElement();
+            }
+
             builder.CloseElement();
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, $"{chartId}-p{selection.TipIndex}", TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight);
         builder.CloseElement();
     }
 
@@ -170,11 +197,9 @@ public sealed class DxSunburst : ComponentBase
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static string Num(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
-
     private Task SelectAsync(List<Arc> arcs, int index) =>
         OnNodeSelected.InvokeAsync(new ChartTreeNodeEventArgs(arcs[index].Node, arcs[index].Path));
 
     private Task OnArcKeyDownAsync(KeyboardEventArgs args, List<Arc> arcs, int index) =>
-        args.Key is "Enter" or " " ? SelectAsync(arcs, index) : Task.CompletedTask;
+        !tip.Escape(args) && args.Key is "Enter" or " " ? SelectAsync(arcs, index) : Task.CompletedTask;
 }

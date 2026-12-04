@@ -7,7 +7,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + expand/collapse behavior for the styled accordion.</summary>
-public sealed class DxAccordionTests : TestContext
+public sealed class DxAccordionTests : AsyncBunitContext
 {
     private static IReadOnlyList<AccordionItem> BuildItems() =>
     [
@@ -18,7 +18,7 @@ public sealed class DxAccordionTests : TestContext
     [Fact]
     public void Initially_expanded_section_shows_its_region()
     {
-        IRenderedComponent<DxAccordion> accordion = RenderComponent<DxAccordion>(parameters => parameters
+        IRenderedComponent<DxAccordion> accordion = Render<DxAccordion>(parameters => parameters
             .Add(a => a.Items, BuildItems())
             .Add(a => a.InitiallyExpanded, 0));
 
@@ -31,7 +31,7 @@ public sealed class DxAccordionTests : TestContext
     [Fact]
     public void Single_mode_expanding_one_collapses_the_other()
     {
-        IRenderedComponent<DxAccordion> accordion = RenderComponent<DxAccordion>(parameters => parameters
+        IRenderedComponent<DxAccordion> accordion = Render<DxAccordion>(parameters => parameters
             .Add(a => a.Items, BuildItems())
             .Add(a => a.Multiple, false)
             .Add(a => a.InitiallyExpanded, 0));
@@ -45,7 +45,7 @@ public sealed class DxAccordionTests : TestContext
     [Fact]
     public void Multiple_mode_keeps_sections_independent()
     {
-        IRenderedComponent<DxAccordion> accordion = RenderComponent<DxAccordion>(parameters => parameters
+        IRenderedComponent<DxAccordion> accordion = Render<DxAccordion>(parameters => parameters
             .Add(a => a.Items, BuildItems())
             .Add(a => a.Multiple, true)
             .Add(a => a.InitiallyExpanded, 0));

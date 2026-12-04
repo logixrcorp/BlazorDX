@@ -4,13 +4,14 @@
 @using BlazorDX.Components
 @using BlazorDX.Security
 
-<PageTitle>Rich Text</PageTitle>
+<PageMeta Title="Blazor rich text editor demo"
+          Description="DxRichTextEditor edits HTML in place and passes every change through a sanitizer the app supplies. This demo uses a simple allow-list policy." />
 
 <h1>BlazorDX Rich Text Editor</h1>
 
 <p class="dx-demo-meta">
     A WYSIWYG editor. Edited HTML is read from the DOM and routed through an
-    <strong>injected sanitizer</strong> before it becomes the bound value — BlazorDX
+    <strong>injected sanitizer</strong> before it becomes the bound value. BlazorDX
     ships no HTML parser, so the app supplies its policy. The allow-list below is a
     <em>demo-grade</em> regex policy (real apps use a vetted library); paste a
     <code>&lt;script&gt;</code> or an <code>onerror</code> attribute and watch it
@@ -23,7 +24,7 @@
 <pre class="dx-demo-code">@html</pre>
 
 @code {
-    private string? html = "<h2>Welcome</h2><p>Edit me — try <b>bold</b> and a <i>list</i>.</p>";
+    private string? html = "<h2>Welcome</h2><p>Edit me. Try <b>bold</b> and a <i>list</i>.</p>";
 
     // Demo-grade allow-list sanitizer. Illustrative only: production apps should
     // inject a vetted library (e.g. Ganss.Xss). It strips script/style blocks,

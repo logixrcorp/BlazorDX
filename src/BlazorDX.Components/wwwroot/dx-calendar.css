@@ -92,7 +92,7 @@
 .dx-cal-range-start,
 .dx-cal-range-end {
   background: var(--dx-accent, #2563eb);
-  color: #ffffff;
+  color: var(--dx-accent-contrast, #ffffff);
 }
 .dx-cal-selected:hover,
 .dx-cal-range-start:hover,
@@ -119,7 +119,7 @@
 /* On a selected day the dot must show against the accent fill. */
 .dx-cal-selected .dx-cal-dot,
 .dx-cal-range-start .dx-cal-dot,
-.dx-cal-range-end .dx-cal-dot { color: #ffffff; }
+.dx-cal-range-end .dx-cal-dot { color: var(--dx-accent-contrast, #ffffff); }
 
 .dx-cal-day-num { line-height: 1.1; }
 

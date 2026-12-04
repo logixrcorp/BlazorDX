@@ -35,8 +35,11 @@ public sealed class DxListbox<TValue> : ListboxPrimitive<TValue>
         builder.AddAttribute(2, "role", "listbox");
         builder.AddAttribute(101, "aria-label", AriaLabel ?? S["ListboxLabel", "Options"]);
         builder.AddAttribute(3, "aria-multiselectable", Multiple ? "true" : "false");
+        // The list scrolls (overflow-y: auto), and Firefox makes any scroller a Tab stop even when its options take
+        // focus themselves, so Shift+Tab from an option stopped on the list box instead of leaving it (BlazorDX #34's
+        // Firefox E2E). -1 keeps it out of the Tab order; the options' roving tabindex is the one stop.
+        builder.AddAttribute(102, "tabindex", "-1");
         builder.AddAttribute(4, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-        builder.AddEventPreventDefaultAttribute(5, "onkeydown", true);
 
         for (int index = 0; index < Items.Count; index++)
         {
@@ -66,6 +69,7 @@ public sealed class DxListbox<TValue> : ListboxPrimitive<TValue>
             builder.AddAttribute(8, "class", css);
             builder.AddAttribute(9, "aria-selected", selected ? "true" : "false");
             builder.AddAttribute(10, "tabindex", IsActive(index) ? "0" : "-1");
+            builder.AddAttribute(102, "data-dx-nav-keys", string.Empty);   // arrows, Home, End and Space move or pick, not scroll
             if (!option.Disabled)
             {
                 builder.AddAttribute(11, "onclick", EventCallback.Factory.Create(this, () => ToggleAsync(captured)));

@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + activation behavior for the styled tabs.</summary>
-public sealed class DxTabsTests : TestContext
+public sealed class DxTabsTests : AsyncBunitContext
 {
     private static IReadOnlyList<TabItem> BuildTabs() =>
     [
@@ -20,7 +20,7 @@ public sealed class DxTabsTests : TestContext
     [Fact]
     public void Shows_the_selected_panel_and_marks_the_tab()
     {
-        IRenderedComponent<DxTabs> tabs = RenderComponent<DxTabs>(parameters => parameters
+        IRenderedComponent<DxTabs> tabs = Render<DxTabs>(parameters => parameters
             .Add(t => t.Items, BuildTabs())
             .Add(t => t.SelectedIndex, 0));
 
@@ -36,7 +36,7 @@ public sealed class DxTabsTests : TestContext
     public void Clicking_a_tab_raises_SelectedIndexChanged()
     {
         int selected = 0;
-        IRenderedComponent<DxTabs> tabs = RenderComponent<DxTabs>(parameters => parameters
+        IRenderedComponent<DxTabs> tabs = Render<DxTabs>(parameters => parameters
             .Add(t => t.Items, BuildTabs())
             .Add(t => t.SelectedIndex, selected)
             .Add(t => t.SelectedIndexChanged, index => selected = index));
@@ -49,7 +49,7 @@ public sealed class DxTabsTests : TestContext
     public void ArrowRight_activates_the_next_tab()
     {
         int selected = 0;
-        IRenderedComponent<DxTabs> tabs = RenderComponent<DxTabs>(parameters => parameters
+        IRenderedComponent<DxTabs> tabs = Render<DxTabs>(parameters => parameters
             .Add(t => t.Items, BuildTabs())
             .Add(t => t.SelectedIndex, selected)
             .Add(t => t.SelectedIndexChanged, index => selected = index));

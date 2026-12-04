@@ -3,7 +3,8 @@
 @using BlazorDX.Components
 @using BlazorDX.Primitives.Overlays
 
-<PageTitle>Select</PageTitle>
+<PageMeta Title="Blazor select and multi-select demo"
+          Description="DxSelect picks one option from an anchored dropdown with keyboard support. DxMultiSelect picks several, with chips, filtering and Select all." />
 
 <h1>BlazorDX Select</h1>
 
@@ -16,8 +17,19 @@
 
 <DxSelect TValue="string" Items="cities" @bind-Value="selected" Placeholder="Choose a city..." />
 
+<h2 id="multi-select">Multi-select</h2>
+
+<p class="dx-demo-meta">
+    <code>DxMultiSelect</code> shows the chosen values as chips (past three they collapse into "+N").
+    Type to filter; Down/Up move, Enter or Space toggles, Backspace removes the last chip, Esc closes.
+    "Select all" toggles every visible option. Selected: <strong>@(regions.Count == 0 ? "(none)" : string.Join(", ", regions))</strong>.
+</p>
+
+<DxMultiSelect TValue="string" Items="regionOptions" @bind-Values="regions" AriaLabel="Regions" Placeholder="Filter regions..." />
+
 @code {
     private string? selected;
+    private IReadOnlyCollection<string> regions = ["EMEA", "NA"];
 
     private readonly IReadOnlyList<ListOption<string>> cities =
     [
@@ -26,5 +38,15 @@
         new ListOption<string>("CAI", "Cairo", Disabled: true),
         new ListOption<string>("DEN", "Denver"),
         new ListOption<string>("EDI", "Edinburgh"),
+    ];
+
+    private readonly IReadOnlyList<ListOption<string>> regionOptions =
+    [
+        new ListOption<string>("NA", "North America"),
+        new ListOption<string>("LATAM", "Latin America"),
+        new ListOption<string>("EMEA", "Europe, Middle East and Africa"),
+        new ListOption<string>("APAC", "Asia Pacific"),
+        new ListOption<string>("ANZ", "Australia and New Zealand"),
+        new ListOption<string>("ANT", "Antarctica", Disabled: true),
     ];
 }

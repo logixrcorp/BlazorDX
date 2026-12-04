@@ -157,6 +157,21 @@ public class DatePickerPrimitive : ComponentBase, IAsyncDisposable
             case "PageDown": MoveFocusMonths(1); break;
             case "Enter" or " ": await SelectAsync(focusedDate); break;
             case "Escape": Close(); break;
+            // The grid is the panel's last control: Tab leaves the popup, so close it and let focus
+            // move on. Shift+Tab goes back to the month buttons, still inside it.
+            case "Tab" when !args.ShiftKey: Close(); break;
+        }
+    }
+
+    /// <summary>
+    /// Keydown on the panel's first control (the previous-month button): Shift+Tab leaves the
+    /// popup backwards, to the trigger, so it closes as it does when Tab leaves past the grid.
+    /// </summary>
+    protected void OnFirstControlKeyDown(KeyboardEventArgs args)
+    {
+        if (args is { Key: "Tab", ShiftKey: true })
+        {
+            Close();
         }
     }
 
@@ -167,7 +182,7 @@ public class DatePickerPrimitive : ComponentBase, IAsyncDisposable
             behaviorsActive = true;
             await Anchor.AttachAsync(PanelId, AnchorId, Side, Align, Offset);
             await Overlay.OpenAsync(
-                PanelId, AnchorId, trapFocus: false, lockScroll: false, closeOnEscape: false, closeOnOutsideClick: true, OnDismiss);
+                PanelId, AnchorId, trapFocus: false, lockScroll: false, closeOnEscape: true, closeOnOutsideClick: true, OnDismiss);
             await FocusGridAsync();
         }
         else if (!IsOpen && behaviorsActive)

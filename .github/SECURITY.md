@@ -1,7 +1,6 @@
 # Security Policy
 
-BlazorDX is built secure-by-default — sanitizer-gated raw HTML, no singleton UI state, and
-zero runtime reflection — but no software is perfect, and responsible reports are welcome.
+BlazorDX is beta software, and responsible reports are welcome.
 
 ## Reporting a vulnerability
 

@@ -36,4 +36,43 @@
   <data name="Total" xml:space="preserve">
     <value>Gesamt</value>
   </data>
+  <data name="ExpandAll" xml:space="preserve">
+    <value>Alle ausklappen</value>
+  </data>
+  <data name="CollapseAll" xml:space="preserve">
+    <value>Alle einklappen</value>
+  </data>
+  <data name="AllExpanded" xml:space="preserve">
+    <value>Alle Zeilen ausgeklappt</value>
+  </data>
+  <data name="AllCollapsed" xml:space="preserve">
+    <value>Alle Zeilen eingeklappt</value>
+  </data>
+  <data name="ExpandRow" xml:space="preserve">
+    <value>{0} ausklappen</value>
+  </data>
+  <data name="CollapseRow" xml:space="preserve">
+    <value>{0} einklappen</value>
+  </data>
+  <data name="ColumnTotal" xml:space="preserve">
+    <value>{0} gesamt</value>
+  </data>
+  <data name="ColumnExpanded" xml:space="preserve">
+    <value>Spalte {0} ausgeklappt</value>
+  </data>
+  <data name="ColumnCollapsed" xml:space="preserve">
+    <value>Spalte {0} eingeklappt</value>
+  </data>
+  <data name="ExpandAllColumns" xml:space="preserve">
+    <value>Alle Spalten ausklappen</value>
+  </data>
+  <data name="CollapseAllColumns" xml:space="preserve">
+    <value>Alle Spalten einklappen</value>
+  </data>
+  <data name="AllColumnsExpanded" xml:space="preserve">
+    <value>Alle Spalten ausgeklappt</value>
+  </data>
+  <data name="AllColumnsCollapsed" xml:space="preserve">
+    <value>Alle Spalten eingeklappt</value>
+  </data>
 </root>

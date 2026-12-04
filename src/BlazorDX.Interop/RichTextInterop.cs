@@ -12,7 +12,9 @@ namespace BlazorDX.Interop;
 public sealed partial class RichTextInterop : IRichTextInterop
 {
     private const string ModuleName = "dx/richtext.js";
-    private const string ModulePath = "../_content/BlazorDX.Interop/dx/richtext.js";
+    // With the version, a returning visitor's browser does not run the copy it cached before an upgrade (DX-41).
+    private static readonly string ModulePath =
+        $"../_content/BlazorDX.Interop/dx/richtext.js?v={typeof(RichTextInterop).Assembly.GetName().Version}";
 
     private bool isLoaded;
 
@@ -105,6 +107,18 @@ public sealed partial class RichTextInterop : IRichTextInterop
         SubscribeShortcuts(elementId, onShortcut);
     }
 
+    public async ValueTask<string> GetFormatStateAsync()
+    {
+        await EnsureLoadedAsync();
+        return FormatState();
+    }
+
+    public async ValueTask SubscribeSelectionAsync(string elementId, Action<string> onSelectionChange)
+    {
+        await EnsureLoadedAsync();
+        SubscribeSelection(elementId, onSelectionChange);
+    }
+
     [JSImport("exec", ModuleName)]
     private static partial void Exec(string command, string value);
 
@@ -145,4 +159,12 @@ public sealed partial class RichTextInterop : IRichTextInterop
     private static partial void SubscribeShortcuts(
         string elementId,
         [JSMarshalAs<JSType.Function<JSType.String>>] Action<string> onShortcut);
+
+    [JSImport("formatState", ModuleName)]
+    private static partial string FormatState();
+
+    [JSImport("subscribeSelection", ModuleName)]
+    private static partial void SubscribeSelection(
+        string elementId,
+        [JSMarshalAs<JSType.Function<JSType.String>>] Action<string> onSelectionChange);
 }

@@ -1,18 +1,14 @@
 @page "/app/changes"
-@layout TicketDeskLayout
 @rendermode InteractiveWebAssembly
 @inject TicketStore Store
 @inject ToastService Toasts
 
-<PageTitle>Service Desk — Changes</PageTitle>
+<PageMeta Title="TicketDesk change board"
+          Description="The change workflow of TicketDesk as a board. Drag a change between states, and closed or cancelled changes leave the board." />
 
-<div class="td-head">
-    <div>
-        <h1>Change pipeline</h1>
-        <p>The change (CAB) workflow as a board — drag a change between states. Native HTML5 drag, no JavaScript. Closed/cancelled changes drop off.</p>
-    </div>
-    <a class="td-btn td-btn-primary" href="/app/new">＋ New record</a>
-</div>
+<TicketDeskNav />
+<h1>Change pipeline</h1>
+<p class="dx-demo-meta">The change (CAB) workflow as a board. Drag a change between states; dragging uses the browser's HTML5 drag events through Blazor, with no custom JavaScript. Closed and cancelled changes drop off.</p>
 
 <DxKanban Columns="columns" OnChange="OnBoardChange" />
 

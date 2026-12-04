@@ -44,6 +44,9 @@ public sealed class PowerBiEmbedE2ETests(PlaywrightFixture fx)
         await page.WaitForFunctionAsync("() => !!window.__lastEmbed",
             null, new PageWaitForFunctionOptions { Timeout = 30_000 });
 
+        // The stub fires "rendered", and the loading text goes. It used to stay above the report.
+        await Assertions.Expect(page.Locator(".dx-powerbi-loading")).ToHaveCountAsync(0, new() { Timeout = 15_000 });
+
         Assert.True(errors.Count == 0, $"Console errors on /powerbi: {string.Join(" | ", errors)}");
     }
 

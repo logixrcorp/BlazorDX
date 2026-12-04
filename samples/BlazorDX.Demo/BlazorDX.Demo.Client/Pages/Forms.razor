@@ -4,17 +4,16 @@
 @using BlazorDX.Primitives.Forms
 @using BlazorDX.Demo.Client
 
-<PageTitle>Forms &amp; AI tools</PageTitle>
+<PageMeta Title="Blazor forms and AI tools demo"
+          Description="One [DxFormModel] class renders and validates a DxForm, and FormTool projects the same model into a tool an AI assistant can call." />
 
-<h1>BlazorDX Forms — one model, two faces</h1>
+<h1>BlazorDX Forms and AI tools</h1>
 
 <p class="dx-demo-meta">
-    A <code>[DxFormModel]</code> is the single source of truth. The source generator
-    emits a reflection-free descriptor that <code>DxForm</code> renders <em>and</em>
-    that <code>FormTool</code> projects into an AI tool — so a form a person fills and a
-    tool an AI calls are the same thing, sharing one set of validation rules. When the
-    surface shifts from "download an app" to "an assistant calls a tool," this ships as
-    both at once.
+    One <code>[DxFormModel]</code> class gives you a Blazor form and an MCP tool definition.
+    The source generator writes a descriptor at compile time. <code>DxForm</code> renders it
+    as a form, and <code>FormTool</code> turns it into a tool an AI can call, with the same
+    validation rules for both.
 </p>
 
 <div class="dx-forms-demo">
@@ -40,7 +39,12 @@
 
     <div class="dx-forms-col">
         <h2>…or an AI calls it</h2>
-        <p class="dx-demo-meta">This JSON-Schema tool definition is generated from the same model — paste it into an MCP / function-calling host:</p>
+        <p class="dx-demo-meta">
+            This tool definition is generated from the same model. Its JSON Schema sits under
+            <code>input_schema</code>, the key Anthropic's Messages API reads. For MCP,
+            <code>McpToolServer</code> lists the same model in <code>tools/list</code> and runs it on
+            <code>tools/call</code>, which the button below sends.
+        </p>
         <pre class="dx-forms-schema" tabindex="0" role="region"
              aria-label="Generated tool definition">@toolDefinition</pre>
 
@@ -48,7 +52,7 @@
         <textarea class="dx-input dx-textarea" rows="5" aria-label="Tool call arguments (JSON)"
                   @bind="toolCall" @bind:event="oninput"></textarea>
         <p>
-            <button class="dx-btn-primary" @onclick="RunToolCall">▶ Send MCP tools/call</button>
+            <button class="dx-btn dx-btn-primary" @onclick="RunToolCall">Send MCP tools/call</button>
         </p>
         <p class="dx-demo-meta">The form on the left fills, and the JSON-RPC response below is what flows back to the assistant:</p>
         <pre class="dx-forms-schema">@toolResult</pre>
@@ -61,8 +65,8 @@
     only with standard <code>[Required]</code>, <code>[Range]</code>, <code>[StringLength]</code>,
     <code>[EmailAddress]</code>, and <code>[Display]</code>, plus an <code>IValidatableObject</code>
     cross-field rule (end hour after start). One class-level <code>[DxFormModel]</code> made it a
-    BlazorDX form, validation, and AI tool — the generator read the annotations at compile time, so
-    it stays reflection-free. Submit with End&nbsp;≤&nbsp;Start to see the cross-field error.
+    BlazorDX form with validation and an AI tool. The generator reads the annotations at compile
+    time and writes the field checks as plain C#. Submit with End&nbsp;≤&nbsp;Start to see the cross-field error.
 </p>
 
 <div style="max-width:520px">
@@ -108,7 +112,7 @@
     }
 
     private void OnSubmit(MeetingRequest model) =>
-        status = $"Submitted: \"{model.Title}\" — {model.Attendees} attendee(s), priority {model.Priority}.";
+        status = $"Submitted: \"{model.Title}\", {model.Attendees} attendee(s), priority {model.Priority}.";
 
     private async System.Threading.Tasks.Task RunToolCall()
     {

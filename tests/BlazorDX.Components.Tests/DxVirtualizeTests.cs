@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>The virtualizer should render only the window, not the whole list.</summary>
-public sealed class DxVirtualizeTests : TestContext
+public sealed class DxVirtualizeTests : AsyncBunitContext
 {
     public DxVirtualizeTests()
     {
@@ -20,7 +20,7 @@ public sealed class DxVirtualizeTests : TestContext
     {
         IReadOnlyList<int> items = Enumerable.Range(0, 10_000).ToList();
 
-        IRenderedComponent<DxVirtualize<int>> virt = RenderComponent<DxVirtualize<int>>(parameters => parameters
+        IRenderedComponent<DxVirtualize<int>> virt = Render<DxVirtualize<int>>(parameters => parameters
             .Add(v => v.Items, items)
             .Add(v => v.ItemHeight, 32)
             .Add(v => v.ViewportHeight, 320)
@@ -37,7 +37,7 @@ public sealed class DxVirtualizeTests : TestContext
     {
         IReadOnlyList<string> items = Enumerable.Range(0, 500).Select(i => $"item-{i}").ToList();
 
-        IRenderedComponent<DxVirtualize<string>> virt = RenderComponent<DxVirtualize<string>>(parameters => parameters
+        IRenderedComponent<DxVirtualize<string>> virt = Render<DxVirtualize<string>>(parameters => parameters
             .Add(v => v.Items, items)
             .Add(v => v.ChildContent, (RenderFragment<string>)(item => b => b.AddContent(0, item))));
 

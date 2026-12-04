@@ -60,7 +60,6 @@ public sealed partial class DxSpreadsheetViewer
         builder.OpenElement(seq, "button");
         builder.AddAttribute(seq + 1, "type", "button");
         builder.AddAttribute(seq + 2, "class", "dx-sheet-toolbar-btn");
-        builder.AddAttribute(seq + 3, "aria-label", label);
         builder.AddAttribute(seq + 4, "title", label);
         builder.AddAttribute(seq + 5, "onclick", EventCallback.Factory.Create(this, handler));
         builder.AddContent(seq + 6, text);

@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <rect width="1200" height="630" fill="#0b1020"/>
-  <rect width="1200" height="8" fill="#6366f1"/>
-  <text x="80" y="250" font-family="Segoe UI, Arial, sans-serif" font-size="96" font-weight="700" fill="#ffffff">Blazor<tspan fill="#818cf8">DX</tspan></text>
-  <text x="80" y="330" font-family="Segoe UI, Arial, sans-serif" font-size="40" fill="#cbd5e1">Secure-by-default, headless, AOT-safe</text>
-  <text x="80" y="385" font-family="Segoe UI, Arial, sans-serif" font-size="40" fill="#cbd5e1">Blazor components for .NET 10</text>
-  <text x="80" y="520" font-family="Segoe UI, Arial, sans-serif" font-size="30" fill="#64748b">MIT-licensed · zero reflection · C# + Rust + TypeScript · beta</text>
+  <rect width="1200" height="630" fill="#ffffff"/>
+  <text x="80" y="118" font-family="Segoe UI, Arial, sans-serif" font-size="40" font-weight="700" fill="#1f5c45">BlazorDX</text>
+  <text font-family="Segoe UI, Arial, sans-serif" font-size="84" font-weight="700" letter-spacing="-2" fill="#1b1d1a"><tspan x="80" y="300">Headless Blazor</tspan><tspan x="80" y="396">components for .NET 10</tspan></text>
+  <rect x="80" y="490" width="1040" height="2" fill="#d8dad4"/>
+  <text x="80" y="556" font-family="Segoe UI, Arial, sans-serif" font-size="32" fill="#51554d">MIT licensed, in beta</text>
+  <text x="1120" y="556" text-anchor="end" font-family="Segoe UI, Arial, sans-serif" font-size="32" fill="#51554d">blazordx.com</text>
 </svg>

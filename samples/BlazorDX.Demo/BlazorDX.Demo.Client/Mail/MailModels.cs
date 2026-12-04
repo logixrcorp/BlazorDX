@@ -48,23 +48,6 @@ public sealed class MailMessage
 
     public List<string> Attachments { get; } = new();
 
-    /// <summary>Up-to-two-letter avatar initials from the sender's display name.</summary>
-    public string Initials
-    {
-        get
-        {
-            string[] parts = From.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0)
-            {
-                return "?";
-            }
-
-            char a = char.ToUpperInvariant(parts[0][0]);
-            char b = parts.Length > 1 ? char.ToUpperInvariant(parts[^1][0]) : ' ';
-            return b == ' ' ? a.ToString() : $"{a}{b}";
-        }
-    }
-
     /// <summary>Compact timestamp: time for today, "MMM d" otherwise.</summary>
     public string TimeLabel => Received.Date == DateTime.Today
         ? Received.ToString("HH:mm", CultureInfo.InvariantCulture)

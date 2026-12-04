@@ -1,25 +1,32 @@
 @page "/reports"
+@using System.Net
 @using BlazorDX.Integrations.Reporting
+@using BlazorDX.Security
 @inject IReportRenderer Renderer
 
-<PageTitle>SSRS report viewer</PageTitle>
+<PageMeta Title="SSRS report viewer demo"
+          Description="DxReportViewer renders SSRS reports through URL access and a parameter form on a static server-rendered page. This demo talks to a mock report server.">
+    @* htmx loads here, on the 3 pages that use it, rather than site-wide (see /privacy). It goes in
+       PageMeta because a page shows only one HeadContent. *@
+    <script src="https://unpkg.com/htmx.org@2.0.3" integrity="sha384-0895/pl2MU10Hqc6jd4RvrthNlDiE9U1tWmX7WRESftEDRosgxNsQG/Ze9YMRzHq" crossorigin="anonymous"></script>
+</PageMeta>
 
 <h1>Static-SSR + HTMX report viewer</h1>
 
 <p>
-    This page is statically server-rendered — no SignalR circuit, no WebAssembly
-    download. <code>DxReportViewer</code> talks to a <strong>mock SSRS server mounted
-    in-process</strong> (at <code>/ReportServer</code> for URL-Access render and
-    <code>/reports</code> for the REST parameter API). Credentials, when a real server
-    needs them, stay server-side and never reach the browser.
+    The server renders this page with no SignalR circuit and no WebAssembly download.
+    <code>DxReportViewer</code> calls a mock SSRS server that runs inside this app:
+    URL-Access render at <code>/ReportServer</code> and the REST parameter API at
+    <code>/reports</code>. A real report server's credentials would stay on the server
+    and never reach the browser.
 </p>
 
 <h2>Embed mode</h2>
 <p>
-    The default mode drops an <code>&lt;iframe&gt;</code> on the server's own URL-Access
-    render URL (<code>rs:Command=Render</code>, <code>rc:Toolbar=true</code>). Microsoft's
-    renderer supplies the toolbar and paging; BlazorDX guarantees the wrapper, the frame's
-    accessible <code>title</code>, and the accessible export links below it.
+    Embed mode, the default, points an <code>&lt;iframe&gt;</code> at the report server's
+    URL-Access render URL (<code>rs:Command=Render</code>, <code>rc:Toolbar=true</code>).
+    The report server draws the report and its toolbar inside the frame. BlazorDX renders
+    the frame with an accessible <code>title</code>, and PDF and CSV export links below it.
 </p>
 
 <DxReportViewer Report="/Sales/Monthly"
@@ -30,13 +37,18 @@
 
 <h2>Render mode (parameter form)</h2>
 <p>
-    Render mode builds a parameter form from the report's declared parameters — labeled
-    inputs, required markers, <strong>defaults prefilled</strong>, and a
-    <code>&lt;select&gt;</code> for closed valid-value lists. The form is a real
-    <code>GET</code> to this page (works with JavaScript disabled) <em>and</em> carries
-    <code>hx-get</code> so HTMX swaps just the viewer fragment in place. On submit the
-    host calls <code>IReportRenderer.RenderAsync</code> and the HTML5 output is
-    <strong>sanitized</strong> into the output region.
+    Render mode builds a labelled form from the report's declared parameters and fills in
+    their defaults. A parameter with a fixed list of values gets a <code>&lt;select&gt;</code>.
+    The form submits a plain <code>GET</code> to this page, so it works without JavaScript,
+    and its <code>hx-get</code> lets HTMX swap only the viewer. The server then calls
+    <code>IReportRenderer.RenderAsync</code> and passes the HTML5 output through the
+    viewer's <code>Sanitizer</code>.
+</p>
+<p>
+    The default sanitizer encodes all HTML, so a report would show as source text. This page
+    passes one that keeps the report's table and drops the rest. That is safe here only
+    because the mock in this app writes that HTML and encodes every value. A real report
+    server needs a vetted allow-list sanitizer.
 </p>
 
 <DxReportViewer Report="/Sales/Monthly"
@@ -44,9 +56,13 @@
                 RenderEndpoint="/reports"
                 RenderBasePath="/ReportServer"
                 ElementId="dx-report"
-                Values="SubmittedValues"
+                Values="SubmittedValues ?? EmbedValues"
                 Result="RenderResult"
-                ErrorMessage="@RenderError" />
+                ErrorMessage="@RenderError"
+                Sanitizer="MockTable" />
+
+<h2>Usage</h2>
+<CodeBlock Code='@("<DxReportViewer Report=\"/Sales/Quarterly\" Format=\"ReportFormat.Html\"\n                Values=\"parameters\" />")' />
 
 @code {
     // Static SSR exposes the current HttpContext as a cascading value; no
@@ -54,12 +70,22 @@
     [CascadingParameter] private HttpContext? Http { get; set; }
 
     // The embed iframe needs the required Region so the server actually renders a
-    // report rather than returning an rsParameterError prompt page.
+    // report rather than returning an rsParameterError prompt page. The render-mode
+    // viewer starts from them too, or its export links lack Region and answer 400.
     private static readonly KeyValuePair<string, string>[] EmbedValues =
     {
         new("Region", "West"),
         new("Year", "2026"),
     };
+
+    // ponytail: trusts the in-process mock's markup (it encodes every value) and keeps its <table>,
+    // which also drops the report's own <main> and <h1>. A real report server needs an allow-list sanitizer.
+    private static readonly HtmlSanitizer MockTable = new(html =>
+    {
+        int start = html.IndexOf("<table", StringComparison.Ordinal);
+        int end = html.LastIndexOf("</table>", StringComparison.Ordinal);
+        return start >= 0 && end > start ? html[start..(end + "</table>".Length)] : WebUtility.HtmlEncode(html);
+    });
 
     private IReadOnlyList<KeyValuePair<string, string>>? SubmittedValues;
     private RenderedReport? RenderResult;

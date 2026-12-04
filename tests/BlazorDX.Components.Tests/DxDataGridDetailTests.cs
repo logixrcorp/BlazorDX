@@ -9,7 +9,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Master/detail: expandable per-row detail panels.</summary>
-public sealed class DxDataGridDetailTests : TestContext
+public sealed class DxDataGridDetailTests : AsyncBunitContext
 {
     public DxDataGridDetailTests()
     {
@@ -29,7 +29,7 @@ public sealed class DxDataGridDetailTests : TestContext
     [Fact]
     public void No_twisty_without_a_detail_template()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
 
@@ -39,7 +39,7 @@ public sealed class DxDataGridDetailTests : TestContext
     [Fact]
     public void Each_row_gets_a_twisty_when_a_detail_template_is_set()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.DetailTemplate, Detail()));
@@ -51,7 +51,7 @@ public sealed class DxDataGridDetailTests : TestContext
     [Fact]
     public void Expanding_a_row_renders_its_detail_panel()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.DetailTemplate, Detail()));
@@ -66,7 +66,7 @@ public sealed class DxDataGridDetailTests : TestContext
     [Fact]
     public void Collapsing_removes_the_detail_panel()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.DetailTemplate, Detail()));
@@ -81,7 +81,7 @@ public sealed class DxDataGridDetailTests : TestContext
     [Fact]
     public void Rows_expand_independently()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.DetailTemplate, Detail()));

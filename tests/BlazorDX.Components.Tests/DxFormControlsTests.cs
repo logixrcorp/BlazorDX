@@ -7,13 +7,13 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Checkbox, switch, and radio-group behavior.</summary>
-public sealed class DxFormControlsTests : TestContext
+public sealed class DxFormControlsTests : AsyncBunitContext
 {
     [Fact]
     public void Checkbox_toggles_value_on_change()
     {
         bool bound = false;
-        IRenderedComponent<DxCheckbox> checkbox = RenderComponent<DxCheckbox>(parameters => parameters
+        IRenderedComponent<DxCheckbox> checkbox = Render<DxCheckbox>(parameters => parameters
             .Add(c => c.Value, bound)
             .Add(c => c.Label, "Accept")
             .Add(c => c.ValueChanged, v => bound = v));
@@ -25,7 +25,7 @@ public sealed class DxFormControlsTests : TestContext
     [Fact]
     public void Switch_has_role_switch_and_reflects_value()
     {
-        IRenderedComponent<DxSwitch> sw = RenderComponent<DxSwitch>(parameters => parameters
+        IRenderedComponent<DxSwitch> sw = Render<DxSwitch>(parameters => parameters
             .Add(s => s.Value, true));
 
         var input = sw.Find("input[role=switch]");
@@ -42,7 +42,7 @@ public sealed class DxFormControlsTests : TestContext
     [Fact]
     public void RadioGroup_marks_the_selected_option()
     {
-        IRenderedComponent<DxRadioGroup<string>> radios = RenderComponent<DxRadioGroup<string>>(parameters => parameters
+        IRenderedComponent<DxRadioGroup<string>> radios = Render<DxRadioGroup<string>>(parameters => parameters
             .Add(r => r.Items, Plans())
             .Add(r => r.Value, "pro"));
 
@@ -56,7 +56,7 @@ public sealed class DxFormControlsTests : TestContext
     public void RadioGroup_click_selects()
     {
         string bound = "free";
-        IRenderedComponent<DxRadioGroup<string>> radios = RenderComponent<DxRadioGroup<string>>(parameters => parameters
+        IRenderedComponent<DxRadioGroup<string>> radios = Render<DxRadioGroup<string>>(parameters => parameters
             .Add(r => r.Items, Plans())
             .Add(r => r.Value, bound)
             .Add(r => r.ValueChanged, v => bound = v));
@@ -69,7 +69,7 @@ public sealed class DxFormControlsTests : TestContext
     public void RadioGroup_arrow_down_moves_and_selects()
     {
         string bound = "free";
-        IRenderedComponent<DxRadioGroup<string>> radios = RenderComponent<DxRadioGroup<string>>(parameters => parameters
+        IRenderedComponent<DxRadioGroup<string>> radios = Render<DxRadioGroup<string>>(parameters => parameters
             .Add(r => r.Items, Plans())
             .Add(r => r.Value, bound)
             .Add(r => r.ValueChanged, v => bound = v));

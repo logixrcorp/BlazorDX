@@ -27,7 +27,22 @@ public sealed class DxChordDiagram : ComponentBase
 
     [Parameter] public EventCallback<ChordNode> OnNodeSelected { get; set; }
 
-    private bool Interactive => OnNodeSelected.HasDelegate;
+    /// <summary>The nodes to highlight, by <see cref="ChordNode.Label"/>; a ribbon fades when it reaches neither end (see <see cref="DxBarChart.Highlight"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <summary>The selected nodes, by <see cref="ChordNode.Label"/> (see <see cref="DxBarChart.Selected"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <summary>The tooltip's content for a node's arc, over its <see cref="ChordNode"/> (see <see cref="DxTreemap.TooltipTemplate"/>).</summary>
+    [Parameter] public RenderFragment<ChordNode>? TooltipTemplate { get; set; }
+
+    private readonly string chartId = $"dx-chord-{Guid.NewGuid():N}";
+    private readonly ChartSelectionPrimitive selection = new();
+    private readonly ChartTip<ChordNode> tip;
+
+    public DxChordDiagram() => tip = new(selection, $"{chartId}-tip");
+
+    private bool Interactive => OnNodeSelected.HasDelegate || TooltipTemplate is not null;
 
     [Inject] private IServiceProvider Services { get; set; } = default!;
 
@@ -52,7 +67,7 @@ public sealed class DxChordDiagram : ComponentBase
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "class", "dx-chart-svg");
         builder.AddAttribute(4, "viewBox", $"0 0 {Size} {Size}");
-        builder.AddAttribute(5, "role", "img");
+        builder.AddAttribute(5, "role", interactive ? "application" : "img");
         builder.AddAttribute(6, "aria-label", S["ChordDiagramLabel", "Chord diagram with {0} nodes and {1} flows", Nodes.Count, Links.Count]);
 
         for (int i = 0; i < ribbons.Count; i++)
@@ -60,12 +75,13 @@ public sealed class DxChordDiagram : ComponentBase
             ChordRibbon r = ribbons[i];
             string color = Nodes.Count > r.From ? (Nodes[r.From].Color ?? Palette[r.From % Palette.Length]) : "#94a3b8";
             string title = Nodes.Count > Math.Max(r.From, r.To)
-                ? $"{Nodes[r.From].Label} → {Nodes[r.To].Label}: {Num(Links[r.LinkIndex].Value)}"
+                ? $"{Nodes[r.From].Label} → {Nodes[r.To].Label}: {ChartSeries.Num(Links[r.LinkIndex].Value)}"
                 : string.Empty;
 
             builder.OpenElement(10, "path");
             builder.SetKey($"ribbon{i}");
-            builder.AddAttribute(11, "class", "dx-chord-ribbon dx-chart-drawin");
+            builder.AddAttribute(11, "class", "dx-chord-ribbon dx-chart-drawin"
+                + (Nodes.Count > Math.Max(r.From, r.To) ? ChartSeries.Dim(Highlight, Nodes[r.From].Label, Nodes[r.To].Label) : string.Empty));
             builder.AddAttribute(12, "d", RibbonPath(cx, cy, innerR, r));
             builder.AddAttribute(13, "fill", color);
             builder.AddAttribute(14, "style", $"animation-delay:{i * 20}ms");
@@ -80,10 +96,11 @@ public sealed class DxChordDiagram : ComponentBase
             ChordArc arc = arcs[i];
             ChordNode node = Nodes[i];
             string color = node.Color ?? Palette[i % Palette.Length];
+            bool titled = true;
 
             builder.OpenElement(20, "path");
             builder.SetKey($"arc{i}");
-            builder.AddAttribute(21, "class", "dx-chord-arc dx-chart-drawin");
+            builder.AddAttribute(21, "class", "dx-chord-arc dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, node.Label));
             builder.AddAttribute(22, "d", ArcPath(cx, cy, innerR, outerR, arc.StartAngle, arc.EndAngle));
             builder.AddAttribute(23, "fill", color);
             builder.AddAttribute(24, "style", $"animation-delay:{i * 10}ms");
@@ -92,15 +109,25 @@ public sealed class DxChordDiagram : ComponentBase
             {
                 ChordNode captured = node;
                 builder.AddAttribute(25, "tabindex", "0");
+                builder.AddAttribute(126, "role", "button");
                 builder.AddAttribute(26, "aria-label", node.Label);
+                ChartSeries.Pressed(builder, 226, Selected, node.Label);
                 builder.AddAttribute(27, "onclick", EventCallback.Factory.Create(this, () => OnNodeSelected.InvokeAsync(captured)));
                 builder.AddAttribute(28, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(
-                    this, e => e.Key is "Enter" or " " ? OnNodeSelected.InvokeAsync(captured) : Task.CompletedTask));
+                    this, e => !tip.Escape(e) && e.Key is "Enter" or " " ? OnNodeSelected.InvokeAsync(captured) : Task.CompletedTask));
+                builder.AddAttribute(281, "data-dx-nav-keys", string.Empty);   // Space selects without scrolling the page
+                builder.AddAttribute(282, "id", $"{chartId}-p{i}");
+                tip.Own(builder, 283, this, i);
+                titled = tip.Mark(builder, 287, i, node, node.Label, TooltipTemplate is not null);
             }
 
-            builder.OpenElement(29, "title");
-            builder.AddContent(30, node.Label);
-            builder.CloseElement();
+            if (titled)
+            {
+                builder.OpenElement(29, "title");
+                builder.AddContent(30, node.Label);
+                builder.CloseElement();
+            }
+
             builder.CloseElement();
 
             double labelAngle = (arc.StartAngle + arc.EndAngle) / 2;
@@ -115,6 +142,8 @@ public sealed class DxChordDiagram : ComponentBase
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, $"{chartId}-p{selection.TipIndex}", TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight);
         builder.CloseElement();
     }
 
@@ -151,6 +180,4 @@ public sealed class DxChordDiagram : ComponentBase
         (cx + (r * Math.Cos(angle - (Math.PI / 2))), cy + (r * Math.Sin(angle - (Math.PI / 2))));
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
-
-    private static string Num(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 }

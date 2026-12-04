@@ -32,15 +32,15 @@ jobs:
     name: Pack release artifacts (no publish)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up .NET 10
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
 
       - name: Set up Node (esbuild for the TypeScript bridge)
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '22'
 
@@ -67,11 +67,20 @@ jobs:
             echo "expected=" >> "$GITHUB_OUTPUT"
           fi
 
+      # ContinuousIntegrationBuild keeps the build machine's folder names out of the dlls.
       - name: Build (warnings are errors)
-        run: dotnet build BlazorDX.slnx -c Release ${{ steps.version.outputs.args }}
+        run: dotnet build BlazorDX.slnx -c Release -p:ContinuousIntegrationBuild=true ${{ steps.version.outputs.args }}
 
       - name: Pack (libraries only; demo/tests are not packable)
-        run: dotnet pack BlazorDX.slnx -c Release --no-build -o artifacts ${{ steps.version.outputs.args }}
+        run: dotnet pack BlazorDX.slnx -c Release --no-build -o artifacts -p:ContinuousIntegrationBuild=true ${{ steps.version.outputs.args }}
+
+      # The build only warns when Node or Rust is missing, and then the package lacks these files.
+      - name: Verify the interop package has its JavaScript and WebAssembly
+        run: |
+          files=$(unzip -Z1 artifacts/BlazorDX.Interop.*.nupkg)
+          for f in staticwebassets/dx/overlay.js staticwebassets/dx/dx_grid.wasm; do
+            grep -qx "$f" <<< "$files" || { echo "::error::BlazorDX.Interop lacks $f"; exit 1; }
+          done
 
       # Reads each .nuspec rather than trusting the filename: the filename comes from the
       # pack step, but the .nuspec is what nuget.org actually reads, and a half-applied
@@ -101,7 +110,7 @@ jobs:
           exit $failed
 
       - name: Upload packages as a build artifact (for manual publishing)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: nupkg
           path: |

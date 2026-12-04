@@ -12,7 +12,7 @@ namespace BlazorDX.Components.Tests;
 /// Keyboard cell navigation (the ARIA grid pattern): the active cell moves with
 /// the arrow keys, Home/End, Ctrl+Home/End, and clamps at the grid edges.
 /// </summary>
-public sealed class DxDataGridKeyboardTests : TestContext
+public sealed class DxDataGridKeyboardTests : AsyncBunitContext
 {
     public DxDataGridKeyboardTests()
     {
@@ -28,7 +28,7 @@ public sealed class DxDataGridKeyboardTests : TestContext
     ];
 
     private IRenderedComponent<DxDataGrid<WidgetRow>> Render(bool keyboard = true) =>
-        RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.KeyboardNavigation, keyboard));
@@ -153,7 +153,7 @@ public sealed class DxDataGridKeyboardTests : TestContext
     {
         RecordingFocusDom dom = new();
         Services.AddScoped<IGridDomInterop>(_ => dom);
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.KeyboardNavigation, true)
@@ -172,7 +172,7 @@ public sealed class DxDataGridKeyboardTests : TestContext
     {
         RecordingFocusDom dom = new();
         Services.AddScoped<IGridDomInterop>(_ => dom);
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.KeyboardNavigation, true)
@@ -191,7 +191,7 @@ public sealed class DxDataGridKeyboardTests : TestContext
     {
         RecordingFocusDom dom = new();
         Services.AddScoped<IGridDomInterop>(_ => dom);
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.KeyboardNavigation, false)

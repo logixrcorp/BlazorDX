@@ -33,7 +33,20 @@ public sealed class DxBulletChart : ComponentBase
 
     [Parameter] public EventCallback<BulletPointEventArgs> OnPointHovered { get; set; }
 
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate;
+    /// <summary>The rows to highlight, by a row's string <see cref="BulletPoint.Tag"/>, else its <see cref="BulletPoint.Label"/> (see <see cref="DxBarChart.Highlight"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <summary>The selected rows, by the same keys as <see cref="Highlight"/> (see <see cref="DxBarChart.Selected"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <summary>The tooltip's content for a row, over its <see cref="BulletPoint"/> (see <see cref="DxBarChart.TooltipTemplate"/>).</summary>
+    [Parameter] public RenderFragment<BulletPoint>? TooltipTemplate { get; set; }
+
+    private readonly ChartTip<BulletPoint> tip;
+
+    public DxBulletChart() => tip = new(selection, $"{chartId}-tip");
+
+    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     private int Height => Math.Max(RowHeight, Points.Count * RowHeight);
 
@@ -67,7 +80,8 @@ public sealed class DxBulletChart : ComponentBase
             }
 
             builder.AddAttribute(9, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddEventPreventDefaultAttribute(10, "onkeydown", true);
+            builder.AddAttribute(10, "data-dx-nav-keys", string.Empty);
+            tip.Focus(builder, 11, this);
         }
 
         for (int i = 0; i < Points.Count; i++)
@@ -76,6 +90,8 @@ public sealed class DxBulletChart : ComponentBase
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, RowId(selection.TipIndex), TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight, key => Points.Where(p => p.Tag as string == key).Select(p => p.Label).FirstOrDefault());
         builder.CloseElement();
     }
 
@@ -94,7 +110,8 @@ public sealed class DxBulletChart : ComponentBase
 
         double Scale(double v) => trackX + (Math.Clamp(v, 0, max) / max * trackW);
 
-        string rowCss = "dx-bullet-row dx-chart-drawin";
+        string key = point.Tag as string ?? point.Label;
+        string rowCss = "dx-bullet-row dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, key);
         if (interactive && selection.IsActive(index))
         {
             rowCss += " dx-chart-mark-active";
@@ -105,7 +122,8 @@ public sealed class DxBulletChart : ComponentBase
             rowCss += " dx-chart-mark-hovered";
         }
 
-        string title = $"{point.Label}: {Num(point.Value)} of {Num(point.Max)}, target {Num(point.Target)}";
+        string title = $"{point.Label}: {ChartSeries.Num(point.Value)} of {ChartSeries.Num(point.Max)}, target {ChartSeries.Num(point.Target)}";
+        bool titled = true;
 
         builder.OpenElement(10, "g");
         builder.SetKey(index);
@@ -116,10 +134,13 @@ public sealed class DxBulletChart : ComponentBase
         {
             int captured = index;
             builder.AddAttribute(13, "id", RowId(index));
+            builder.AddAttribute(114, "role", "button");
             builder.AddAttribute(14, "aria-label", title);
+            ChartSeries.Pressed(builder, 214, Selected, key);
             builder.AddAttribute(15, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
             builder.AddAttribute(16, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
             builder.AddAttribute(17, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
+            titled = tip.Mark(builder, 117, index, point, title, TooltipTemplate is not null);
         }
 
         Text(builder, 18, 4, y0 + (RowHeight / 2.0) + 4, "dx-bullet-label", point.Label, "start");
@@ -150,9 +171,12 @@ public sealed class DxBulletChart : ComponentBase
         builder.AddAttribute(45, "y2", F(trackY + trackH + 2));
         builder.CloseElement();
 
-        builder.OpenElement(46, "title");
-        builder.AddContent(47, title);
-        builder.CloseElement();
+        if (titled)
+        {
+            builder.OpenElement(46, "title");
+            builder.AddContent(47, title);
+            builder.CloseElement();
+        }
 
         builder.CloseElement();
     }
@@ -206,15 +230,13 @@ public sealed class DxBulletChart : ComponentBase
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static string Num(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
-
     // ---- Interaction ----
 
     private string RowId(int index) => $"{chartId}-p{index}";
 
     private async Task OnKeyDownAsync(KeyboardEventArgs args)
     {
-        if (selection.MoveActive(args.Key, Points.Count))
+        if (tip.Escape(args) || selection.MoveActive(args.Key, Points.Count))
         {
             StateHasChanged();
             return;

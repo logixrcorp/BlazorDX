@@ -5,12 +5,12 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Radar, funnel, and candlestick charts — pure-SVG structure and colours.</summary>
-public sealed class ChartTypesTests : TestContext
+public sealed class ChartTypesTests : AsyncBunitContext
 {
     [Fact]
     public void Radar_draws_rings_spokes_labels_and_a_polygon_per_series()
     {
-        IRenderedComponent<DxRadarChart> radar = RenderComponent<DxRadarChart>(p => p
+        IRenderedComponent<DxRadarChart> radar = Render<DxRadarChart>(p => p
             .Add(r => r.Axes, new[] { "Speed", "Power", "Range" })
             .Add(r => r.Rings, 4)
             .Add(r => r.Points, new List<ChartPoint>
@@ -33,7 +33,7 @@ public sealed class ChartTypesTests : TestContext
     [Fact]
     public void Funnel_draws_a_trapezoid_and_label_per_stage()
     {
-        IRenderedComponent<DxFunnelChart> funnel = RenderComponent<DxFunnelChart>(p => p
+        IRenderedComponent<DxFunnelChart> funnel = Render<DxFunnelChart>(p => p
             .Add(f => f.Points, new List<ChartPoint>
             {
                 new(Category: "Visited", Y: 1000),
@@ -49,7 +49,7 @@ public sealed class ChartTypesTests : TestContext
     [Fact]
     public void Candlestick_draws_a_wick_and_body_per_candle_coloured_by_direction()
     {
-        IRenderedComponent<DxCandlestickChart> chart = RenderComponent<DxCandlestickChart>(p => p
+        IRenderedComponent<DxCandlestickChart> chart = Render<DxCandlestickChart>(p => p
             .Add(c => c.UpColor, "#16a34a")
             .Add(c => c.DownColor, "#dc2626")
             .Add(c => c.Points, new List<ChartPoint>

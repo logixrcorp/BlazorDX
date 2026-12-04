@@ -99,6 +99,31 @@ public sealed class XlsxReaderTests
     }
 
     [Fact]
+    public void ReadValues_shows_a_formula_cells_cached_value_and_the_formula_only_when_there_is_none()
+    {
+        byte[] bytes = BuildWorkbook(
+            sharedStrings: [],
+            sheets:
+            [
+                ("Totals",
+                    """
+                    <row r="1">
+                      <c r="A1"><v>2</v></c>
+                      <c r="B1"><f>A1*3</f><v>6</v></c>
+                      <c r="C1" t="str"><f>"x"&amp;A1</f><v>x2</v></c>
+                      <c r="D1" t="e"><f>1/0</f><v>#DIV/0!</v></c>
+                      <c r="E1"><f>SUM(A1:B1)</f></c>
+                    </row>
+                    """),
+            ]);
+
+        // E1 was saved without a cached value, so only its formula can be shown.
+        Assert.Equal(["2", "6", "x2", "#DIV/0!", "=SUM(A1:B1)"], Assert.Single(XlsxReader.ReadValues(bytes).Sheets).Rows[0]);
+        // Read keeps every formula for the editor.
+        Assert.Equal(["2", "=A1*3", "=\"x\"&A1", "=1/0", "=SUM(A1:B1)"], Assert.Single(XlsxReader.Read(bytes).Sheets).Rows[0]);
+    }
+
+    [Fact]
     public void Pads_ragged_rows_and_preserves_empty_cells()
     {
         // Row 1 has 3 cells; row 2 has a gap (B omitted) then C; row 3 has 1 cell.

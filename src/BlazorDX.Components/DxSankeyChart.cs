@@ -35,7 +35,22 @@ public sealed class DxSankeyChart : ComponentBase
 
     [Parameter] public EventCallback<SankeyNode> OnNodeSelected { get; set; }
 
-    private bool Interactive => OnNodeSelected.HasDelegate;
+    /// <summary>The nodes to highlight, by <see cref="SankeyNode.Id"/>; a flow fades when it reaches neither end (see <see cref="DxBarChart.Highlight"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <summary>The selected nodes, by <see cref="SankeyNode.Id"/> (see <see cref="DxBarChart.Selected"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <summary>The tooltip's content for a node, over its <see cref="SankeyNode"/> (see <see cref="DxTreemap.TooltipTemplate"/>).</summary>
+    [Parameter] public RenderFragment<SankeyNode>? TooltipTemplate { get; set; }
+
+    private readonly string chartId = $"dx-sankey-{Guid.NewGuid():N}";
+    private readonly ChartSelectionPrimitive selection = new();
+    private readonly ChartTip<SankeyNode> tip;
+
+    public DxSankeyChart() => tip = new(selection, $"{chartId}-tip");
+
+    private bool Interactive => OnNodeSelected.HasDelegate || TooltipTemplate is not null;
 
     [Inject] private IServiceProvider Services { get; set; } = default!;
 
@@ -62,7 +77,7 @@ public sealed class DxSankeyChart : ComponentBase
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "class", "dx-chart-svg");
         builder.AddAttribute(4, "viewBox", $"0 0 {Width} {Height}");
-        builder.AddAttribute(5, "role", "img");
+        builder.AddAttribute(5, "role", interactive ? "application" : "img");
         builder.AddAttribute(6, "aria-label", S["SankeyChartLabel", "Sankey diagram with {0} nodes and {1} flows", Nodes.Count, Links.Count]);
 
         for (int i = 0; i < linkLayout.Count; i++)
@@ -70,12 +85,12 @@ public sealed class DxSankeyChart : ComponentBase
             SankeyLinkLayout link = linkLayout[i];
             SankeyLink source = Links[link.LinkIndex];
             string color = source.Color ?? colorById.GetValueOrDefault(source.Source, "#94a3b8");
-            string title = $"{source.Source} → {source.Target}: {Num(source.Value)}";
+            string title = $"{source.Source} → {source.Target}: {ChartSeries.Num(source.Value)}";
             double midX = (link.SourceX + link.TargetX) / 2;
 
             builder.OpenElement(10, "path");
             builder.SetKey(i);
-            builder.AddAttribute(11, "class", "dx-sankey-link dx-chart-drawin");
+            builder.AddAttribute(11, "class", "dx-sankey-link dx-chart-drawin" + ChartSeries.Dim(Highlight, source.Source, source.Target));
             builder.AddAttribute(12, "d",
                 $"M {F(link.SourceX)} {F(link.SourceY)} C {F(midX)} {F(link.SourceY)} {F(midX)} {F(link.TargetY)} {F(link.TargetX)} {F(link.TargetY)}");
             builder.AddAttribute(13, "stroke", color);
@@ -94,10 +109,11 @@ public sealed class DxSankeyChart : ComponentBase
             SankeyNode node = nodeById[n.Id];
             string color = colorById[n.Id];
             string title = $"{node.Label}";
+            bool titled = true;
 
             builder.OpenElement(20, "rect");
             builder.SetKey($"node{i}");
-            builder.AddAttribute(21, "class", "dx-sankey-node dx-chart-drawin");
+            builder.AddAttribute(21, "class", "dx-sankey-node dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, node.Id));
             builder.AddAttribute(22, "x", F(n.X));
             builder.AddAttribute(23, "y", F(n.Y));
             builder.AddAttribute(24, "width", F(n.Width));
@@ -108,15 +124,25 @@ public sealed class DxSankeyChart : ComponentBase
             if (interactive)
             {
                 builder.AddAttribute(28, "tabindex", "0");
+                builder.AddAttribute(129, "role", "button");
                 builder.AddAttribute(29, "aria-label", title);
+                ChartSeries.Pressed(builder, 229, Selected, node.Id);
                 builder.AddAttribute(30, "onclick", EventCallback.Factory.Create(this, () => OnNodeSelected.InvokeAsync(node)));
                 builder.AddAttribute(31, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(
-                    this, e => e.Key is "Enter" or " " ? OnNodeSelected.InvokeAsync(node) : Task.CompletedTask));
+                    this, e => !tip.Escape(e) && e.Key is "Enter" or " " ? OnNodeSelected.InvokeAsync(node) : Task.CompletedTask));
+                builder.AddAttribute(311, "data-dx-nav-keys", string.Empty);   // Space selects without scrolling the page
+                builder.AddAttribute(312, "id", $"{chartId}-p{i}");
+                tip.Own(builder, 313, this, i);
+                titled = tip.Mark(builder, 317, i, node, title, TooltipTemplate is not null);
             }
 
-            builder.OpenElement(32, "title");
-            builder.AddContent(33, title);
-            builder.CloseElement();
+            if (titled)
+            {
+                builder.OpenElement(32, "title");
+                builder.AddContent(33, title);
+                builder.CloseElement();
+            }
+
             builder.CloseElement();
 
             bool labelOnRight = n.X < Width / 2.0;
@@ -124,6 +150,8 @@ public sealed class DxSankeyChart : ComponentBase
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, $"{chartId}-p{selection.TipIndex}", TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight, id => nodeById.TryGetValue(id, out SankeyNode named) ? named.Label : null);
         builder.CloseElement();
     }
 
@@ -139,6 +167,4 @@ public sealed class DxSankeyChart : ComponentBase
     }
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
-
-    private static string Num(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 }

@@ -13,6 +13,7 @@ internal sealed class FakeRichTextInterop : IRichTextInterop
     public string SelectionRange { get; init; } = string.Empty;
     public string LinkUrl { get; init; } = string.Empty;
     public string ImageData { get; init; } = string.Empty; // "mime|base64" returned by the picker
+    public string FormatState { get; set; } = string.Empty; // the browser's toggle state, "bold,italic"
 
     // Captures the last selection restore, so a test can assert the caret was put back.
     public (int Container, int Start, int End)? RestoredSelection { get; private set; }
@@ -45,6 +46,17 @@ internal sealed class FakeRichTextInterop : IRichTextInterop
     public ValueTask SubscribeShortcutsAsync(string e, Action<string> onShortcut)
     {
         Shortcut = onShortcut;
+        return ValueTask.CompletedTask;
+    }
+
+    // Captures the selection-change callback so a test can move the selection without JS.
+    public Action<string>? SelectionChanged { get; private set; }
+
+    public ValueTask<string> GetFormatStateAsync() => ValueTask.FromResult(FormatState);
+
+    public ValueTask SubscribeSelectionAsync(string e, Action<string> onSelectionChange)
+    {
+        SelectionChanged = onSelectionChange;
         return ValueTask.CompletedTask;
     }
 }

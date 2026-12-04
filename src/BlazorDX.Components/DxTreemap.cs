@@ -36,7 +36,25 @@ public sealed class DxTreemap : ComponentBase
 
     [Parameter] public EventCallback<ChartTreeNodeEventArgs> OnNodeSelected { get; set; }
 
-    private bool Interactive => OnNodeSelected.HasDelegate;
+    /// <summary>The cells to highlight, by the label of the node or any node above it (see <see cref="DxBarChart.Highlight"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <summary>The selected cells, by the same labels as <see cref="Highlight"/> (see <see cref="DxBarChart.Selected"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <summary>
+    /// The tooltip's content for a cell, over its node and path (see <see cref="DxBarChart.TooltipTemplate"/>).
+    /// It opens on hover and when the cell takes focus; unset, an interactive treemap's tooltip shows the
+    /// cell's path and value. A template makes the cells tab stops even with no callback wired.
+    /// </summary>
+    [Parameter] public RenderFragment<ChartTreeNodeEventArgs>? TooltipTemplate { get; set; }
+
+    private readonly ChartSelectionPrimitive selection = new();
+    private readonly ChartTip<ChartTreeNodeEventArgs> tip;
+
+    public DxTreemap() => tip = new(selection, $"{chartId}-tip");
+
+    private bool Interactive => OnNodeSelected.HasDelegate || TooltipTemplate is not null;
 
     private readonly record struct Cell(ChartTreeNode Node, double X, double Y, double Width, double Height, IReadOnlyList<string> Path, string Color);
 
@@ -106,9 +124,10 @@ public sealed class DxTreemap : ComponentBase
         {
             Cell cell = cells[i];
             string label = cell.Node.Label;
-            string title = $"{string.Join(" / ", cell.Path)}: {Num(EffectiveValue(cell.Node))}";
+            string title = $"{string.Join(" / ", cell.Path)}: {ChartSeries.Num(EffectiveValue(cell.Node))}";
+            bool titled = true;
 
-            string css = "dx-treemap-cell dx-chart-drawin";
+            string css = "dx-treemap-cell dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, [.. cell.Path]);
             builder.OpenElement(10, "rect");
             builder.SetKey(i);
             builder.AddAttribute(11, "class", css);
@@ -125,14 +144,23 @@ public sealed class DxTreemap : ComponentBase
                 builder.AddAttribute(18, "tabindex", "0");
                 builder.AddAttribute(24, "role", "button");
                 builder.AddAttribute(19, "aria-label", title);
+                ChartSeries.Pressed(builder, 219, Selected, [.. cell.Path]);
                 builder.AddAttribute(20, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(cells, captured)));
                 builder.AddAttribute(21, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(
                     this, e => OnCellKeyDownAsync(e, cells, captured)));
+                builder.AddAttribute(211, "data-dx-nav-keys", string.Empty);   // Space selects without scrolling the page
+                builder.AddAttribute(212, "id", $"{chartId}-p{i}");
+                tip.Own(builder, 213, this, i);
+                titled = tip.Mark(builder, 217, i, new(cell.Node, cell.Path), title, TooltipTemplate is not null);
             }
 
-            builder.OpenElement(22, "title");
-            builder.AddContent(23, title);
-            builder.CloseElement();
+            if (titled)
+            {
+                builder.OpenElement(22, "title");
+                builder.AddContent(23, title);
+                builder.CloseElement();
+            }
+
             builder.CloseElement();
 
             if (cell.Width > 44 && cell.Height > 18)
@@ -142,6 +170,8 @@ public sealed class DxTreemap : ComponentBase
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, $"{chartId}-p{selection.TipIndex}", TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight);
         builder.CloseElement();
     }
 
@@ -157,16 +187,17 @@ public sealed class DxTreemap : ComponentBase
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static string Num(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
-
     private Task SelectAsync(List<Cell> cells, int index) =>
         OnNodeSelected.InvokeAsync(new ChartTreeNodeEventArgs(cells[index].Node, cells[index].Path));
 
     private Task OnCellKeyDownAsync(KeyboardEventArgs args, List<Cell> cells, int index) =>
-        args.Key is "Enter" or " " ? SelectAsync(cells, index) : Task.CompletedTask;
+        !tip.Escape(args) && args.Key is "Enter" or " " ? SelectAsync(cells, index) : Task.CompletedTask;
 }
 
-/// <summary>The node a click/Enter/Space interaction occurred on, for <see cref="DxTreemap"/>/<see cref="DxSunburst"/>.</summary>
+/// <summary>
+/// The node a click/Enter/Space interaction occurred on, for <see cref="DxTreemap"/>/<see cref="DxSunburst"/>,
+/// and the one their <c>TooltipTemplate</c> shows.
+/// </summary>
 /// <param name="Node">The node itself.</param>
 /// <param name="Path">Breadcrumb of labels from the root's direct child down to (and including) this node.</param>
 public readonly record struct ChartTreeNodeEventArgs(ChartTreeNode Node, IReadOnlyList<string> Path);

@@ -10,9 +10,10 @@ public partial class DataGridPrimitive<TRow>
 {
     /// <summary>
     /// Builds a paginated table PDF of the grid in display-column order over the
-    /// currently filtered rows in their sorted order. Cell text comes from the
-    /// generated accessor — no reflection. Hidden columns, group headers, and
-    /// aggregates are excluded, matching the CSV and Excel exports.
+    /// currently filtered rows in their sorted order. A cell prints what it shows, in
+    /// its column's format, or its value where the column shows a character the PDF's font
+    /// lacks; the CSV and Excel exports keep the value. Hidden columns, group headers, and
+    /// aggregates are excluded, as they are there.
     /// </summary>
     protected byte[] BuildPdf()
     {
@@ -30,13 +31,19 @@ public partial class DataGridPrimitive<TRow>
             headers.Add(Columns[column].Header);
         }
 
+        // By column, so that one never mixes a date as it shows with a month-first value.
+        bool[] asShown = [.. exportedColumns.Select(column => Columns[column].Format is null
+            || Array.TrueForAll(visibleOrder, rowIndex => PdfWriter.Prints(CellText(Items[rowIndex], column))))];
+
         List<IReadOnlyList<string>> rows = new();
-        foreach (int rowIndex in FilteredOrder())
+        foreach (int rowIndex in visibleOrder)
         {
             string[] cells = new string[exportedColumns.Count];
             for (int c = 0; c < exportedColumns.Count; c++)
             {
-                cells[c] = Accessor.GetCellText(Items[rowIndex], exportedColumns[c]);
+                cells[c] = asShown[c]
+                    ? CellText(Items[rowIndex], exportedColumns[c])
+                    : Accessor.GetCellText(Items[rowIndex], exportedColumns[c]);
             }
 
             rows.Add(cells);

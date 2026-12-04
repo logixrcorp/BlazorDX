@@ -40,6 +40,17 @@ public sealed class UrlAccessTests : IClassFixture<WebApplicationFactory<Program
     }
 
     [Fact]
+    public async Task Render_Html5_FormatsRevenueInDollars()
+    {
+        // The invariant culture's currency sign is "¤" (HTML-encoded &#164;), which the demo showed as "¤1,400".
+        var html = await Client().GetStringAsync(
+            "/ReportServer?/Sales/Monthly&rs:Command=Render&rs:Format=HTML5&Region=West&Year=2026");
+
+        Assert.Contains("$1,400", html);
+        Assert.DoesNotContain("&#164;", html);
+    }
+
+    [Fact]
     public async Task Render_Html5_ToolbarTrueIncludesToolbar_FalseOmitsIt()
     {
         var client = Client();

@@ -5,15 +5,22 @@
 @using BlazorDX.Primitives.Overlays
 @using BlazorDX.Demo.Client
 
-<PageTitle>PivotGrid</PageTitle>
+<PageMeta Title="Blazor PivotGrid demo"
+          Description="DxPivotGrid cross-tabulates visits by region, country and city against year and quarter, with a subtotal at every level and keyboard expand and collapse." />
 
 <h1>BlazorDX PivotGrid</h1>
 
 <p class="dx-demo-meta">
-    A cross-tab over @People.Count.ToString("N0") rows: <strong>City</strong> down the
-    side, <strong>Tier</strong> across the top, each cell the chosen aggregate of
-    <strong>Visits</strong> — computed by the same Rust/managed kernels as the grid.
-    Row, column, and grand totals aggregate the raw values (so means stay correct).
+    A cross-tab over @People.Count.ToString("N0") rows: <strong>Region › Country › City</strong>
+    nested down the side, <strong>Year › Quarter</strong> nested across the top, each cell the chosen
+    aggregate of <strong>Visits</strong>, computed by the same Rust or managed kernels as the grid.
+    Every parent row is its level's subtotal, and every year has a subtotal column after its quarters;
+    subtotals and totals aggregate the raw values (so means stay correct). Tab into the table, then
+    Up/Down move the active row and Right/Left expand, collapse, or step between levels; Tab on
+    reaches each year's button, which collapses it to its subtotal column.
+    The city-by-quarter cells carry conditional formatting: a colour scale (text black or white for
+    contrast) and an icon set (▲ ● ▼, read as High, Medium or Low) over those cells' own range;
+    subtotals and totals stay plain. More rules on <a href="/formatting">/formatting</a>.
 </p>
 
 <div style="display:flex; gap:8px; margin-bottom:12px; align-items:center">
@@ -21,17 +28,23 @@
     <DxSelect TValue="GridAggregateKind" @bind-Value="agg" Items="aggOptions" />
 </div>
 
-<DxPivotGrid TRow="PivotPerson"
-             Items="People"
-             Accessor="accessor"
-             RowField="0"
-             ColumnField="1"
-             ValueField="2"
-             Aggregate="agg" />
+<div class="dx-demo-chart">
+    <DxPivotGrid TRow="PivotPerson"
+                 Items="People"
+                 Accessor="accessor"
+                 RowFields="rowFields"
+                 ColumnFields="columnFields"
+                 ValueField="5"
+                 Aggregate="agg"
+                 ConditionalFormat="format" />
+</div>
 
 @code {
     private readonly PivotPersonGridAccessor accessor = new();
     private GridAggregateKind agg = GridAggregateKind.Sum;
+    private readonly int[] rowFields = [0, 1, 2];   // Region > Country > City
+    private readonly int[] columnFields = [3, 4];   // Year > Quarter
+    private readonly ConditionalFormat format = new() { ColorScale = ["#f8696b", "#ffeb84", "#63be7b"], IconSet = true };
 
     private readonly IReadOnlyList<ListOption<GridAggregateKind>> aggOptions =
     [

@@ -3,7 +3,7 @@
 /* BlazorDX WYSIWYG editor. Token-driven (see dx-theme.css). */
 
 .dx-rte {
-  border: 1px solid var(--dx-border, #cbd5e1);
+  border: 1px solid var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
   border-radius: var(--dx-radius, 8px);
   overflow: hidden;
   background: var(--dx-surface, #ffffff);
@@ -30,6 +30,7 @@
   border-radius: 6px;
   cursor: pointer;
 }
+.dx-rte-tool > svg { vertical-align: middle; }
 .dx-rte-tool:hover { background: var(--dx-surface-alt, #f1f5f9); color: var(--dx-accent, #2563eb); }
 .dx-rte-tool:active { background: var(--dx-border, #e2e8f0); }
 
@@ -39,7 +40,7 @@
   height: 30px;
   padding: 2px;
   background: var(--dx-surface, #ffffff);
-  border: 1px solid var(--dx-border, #cbd5e1);
+  border: 1px solid var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
   border-radius: 6px;
   cursor: pointer;
 }
@@ -53,7 +54,7 @@
   padding: 0 4px;
   background: var(--dx-surface, #ffffff);
   color: var(--dx-text, #1e293b);
-  border: 1px solid var(--dx-border, #cbd5e1);
+  border: 1px solid var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
   border-radius: 6px;
   cursor: pointer;
   font-size: 0.85rem;

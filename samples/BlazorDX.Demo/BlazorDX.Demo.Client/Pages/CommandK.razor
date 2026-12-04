@@ -3,7 +3,8 @@
 @using BlazorDX.Components
 @using BlazorDX.Primitives.Overlays
 
-<PageTitle>Command Palette</PageTitle>
+<PageMeta Title="Blazor command palette demo"
+          Description="DxCommandPalette opens a modal list of commands that you filter by typing, move through with the arrow keys and run with Enter." />
 
 <h1>BlazorDX Command Palette</h1>
 
@@ -13,7 +14,7 @@
     Arrow keys + Enter. Last action: <strong>@lastAction</strong>.
 </p>
 
-<button class="dx-demo-button" @onclick="() => open = true">Open command palette</button>
+<button class="dx-btn dx-btn-primary" @onclick="() => open = true">Open command palette</button>
 
 <DxCommandPalette Commands="commands" @bind-Open="open" />
 

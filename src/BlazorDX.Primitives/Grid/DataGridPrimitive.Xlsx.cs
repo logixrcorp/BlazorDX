@@ -31,7 +31,7 @@ public partial class DataGridPrimitive<TRow>
         }
 
         List<IReadOnlyList<string>> rows = new();
-        foreach (int rowIndex in FilteredOrder())
+        foreach (int rowIndex in visibleOrder)
         {
             string[] cells = new string[exportedColumns.Count];
             for (int c = 0; c < exportedColumns.Count; c++)

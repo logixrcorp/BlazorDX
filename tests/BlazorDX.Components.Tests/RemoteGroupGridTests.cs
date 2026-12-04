@@ -14,7 +14,7 @@ namespace BlazorDX.Components.Tests;
 /// front, renders collapsed headers, and lazily fetches each group's rows — scoped by the group
 /// key — only on expand. So grouping and subtotals scale past memory.
 /// </summary>
-public sealed class RemoteGroupGridTests : TestContext
+public sealed class RemoteGroupGridTests : AsyncBunitContext
 {
     public RemoteGroupGridTests()
     {
@@ -96,7 +96,7 @@ public sealed class RemoteGroupGridTests : TestContext
 
     private IRenderedComponent<DxDataGrid<WidgetRow>> Render(
         FakeGroupSource source, Dictionary<int, GridAggregateKind>? aggregations = null) =>
-        RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.GroupByColumn, 0)
             .Add(g => g.Aggregations, aggregations)

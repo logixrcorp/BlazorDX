@@ -22,7 +22,7 @@ public sealed class TreeWidget
 }
 
 /// <summary>Hierarchy flattening, expand/collapse, and ARIA for the tree grid.</summary>
-public sealed class DxTreeGridTests : TestContext
+public sealed class DxTreeGridTests : AsyncBunitContext
 {
     public DxTreeGridTests()
     {
@@ -40,7 +40,7 @@ public sealed class DxTreeGridTests : TestContext
     ];
 
     private IRenderedComponent<DxTreeGrid<TreeWidget>> Render(bool expanded = false) =>
-        RenderComponent<DxTreeGrid<TreeWidget>>(parameters => parameters
+        Render<DxTreeGrid<TreeWidget>>(parameters => parameters
             .Add(t => t.Items, Tree())
             .Add(t => t.Accessor, new TreeWidgetGridAccessor())
             .Add(t => t.ChildrenSelector, n => n.Kids)

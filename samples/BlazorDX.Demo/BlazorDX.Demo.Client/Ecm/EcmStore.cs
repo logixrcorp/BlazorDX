@@ -77,7 +77,7 @@ public sealed class EcmStore
 
         doc.Status = status;
         doc.Modified = Now;
-        doc.Versions.Add(new DocVersion(NextVersion(doc), doc.Owner, Now, $"Status → {EcmUi.StatusLabel(status)}"));
+        doc.Versions.Add(new DocVersion(NextVersion(doc), doc.Owner, Now, $"Status set to {EcmUi.StatusLabel(status)}"));
     }
 
     /// <summary>Applies edited metadata and records a revision.</summary>

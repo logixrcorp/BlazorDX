@@ -99,7 +99,7 @@
   white-space: nowrap;
 }
 
-.dx-htmxdoc-grid thead th {
+.dx-htmxdoc-grid thead :is(td, th) {
   position: sticky;
   top: 0;
   background: var(--dx-surface-alt, #f8fafc);
@@ -240,7 +240,7 @@
 
 .dx-htmxdoc-switch a[aria-current="true"] {
   background: var(--dx-accent, #2563eb);
-  color: #ffffff;
+  color: var(--dx-accent-contrast, #ffffff);
   border-color: var(--dx-accent, #2563eb);
 }
 

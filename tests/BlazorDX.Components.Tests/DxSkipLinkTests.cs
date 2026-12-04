@@ -5,12 +5,12 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>The skip-to-content link for WCAG 2.4.1 (Bypass Blocks).</summary>
-public sealed class DxSkipLinkTests : TestContext
+public sealed class DxSkipLinkTests : AsyncBunitContext
 {
     [Fact]
     public void Renders_an_anchor_to_the_default_main_target()
     {
-        IRenderedComponent<DxSkipLink> link = RenderComponent<DxSkipLink>();
+        IRenderedComponent<DxSkipLink> link = Render<DxSkipLink>();
 
         var a = link.Find("a.dx-skip-link");
         Assert.Equal("#main-content", a.GetAttribute("href"));
@@ -20,7 +20,7 @@ public sealed class DxSkipLinkTests : TestContext
     [Fact]
     public void Target_and_text_are_configurable()
     {
-        IRenderedComponent<DxSkipLink> link = RenderComponent<DxSkipLink>(p => p
+        IRenderedComponent<DxSkipLink> link = Render<DxSkipLink>(p => p
             .Add(s => s.TargetId, "content")
             .Add(s => s.Text, "Skip navigation"));
 

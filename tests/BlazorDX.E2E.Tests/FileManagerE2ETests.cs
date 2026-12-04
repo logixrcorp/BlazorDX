@@ -36,6 +36,12 @@ public sealed class FileManagerE2ETests(PlaywrightFixture fx)
         IPage page = await fx.NewPageAsync();
         await page.GotoInteractiveAsync($"{fx.BaseUrl}/files", ".dx-fm-content-row");
 
+        // The drag handlers are wired after the first interactive render, row by row, folders first.
+        // README.md's row turning draggable means the docs folder's drop target is in. Dispatching
+        // sooner raced it on a slow runner (DX-3). Folder rows turn draggable too, but
+        // README.md's row is the last one wired, so it is the signal.
+        await WaitForRowsWiredAsync(page);
+
         // At the root the contents pane lists the two top-level folders (src, docs)
         // and README.md. Move README.md (a file row) onto the "docs" folder row,
         // then verify README.md is gone from the root listing and present once we
@@ -100,6 +106,45 @@ public sealed class FileManagerE2ETests(PlaywrightFixture fx)
             "() => [...document.querySelectorAll('.dx-fm-content-row .dx-fm-name')].map(n => n.textContent.trim())");
         Assert.Contains(docsNames, n => n.Contains("README.md"));
     }
+
+    // A folder row is a drag source as well as a drop target. Both roles are wired under the
+    // row's one id, and the drop-target wiring used to tear the drag wiring down, so a folder
+    // could never be dragged. This is a real pointer drag of docs onto src, not dispatched
+    // events: the browser starts a drag only from an element marked draggable.
+    [SkippableFact]
+    public async Task FileManager_native_DnD_moves_a_folder_into_another_folder()
+    {
+        Skip.IfNot(fx.Ready, fx.SkipReason);
+        IPage page = await fx.NewPageAsync();
+        await page.GotoInteractiveAsync($"{fx.BaseUrl}/files", ".dx-fm-content-row");
+        await WaitForRowsWiredAsync(page);
+
+        ILocator rows = page.Locator(".dx-fm-content-row");
+        ILocator docs = rows.Filter(new LocatorFilterOptions { HasText = "docs" });
+        ILocator src = rows.Filter(new LocatorFilterOptions { HasText = "src" });
+        Assert.Equal("true", await docs.GetAttributeAsync("draggable"));
+
+        await docs.DragToAsync(src);
+
+        await page.WaitForFunctionAsync("""
+            () => ![...document.querySelectorAll('.dx-fm-content-row .dx-fm-name')]
+              .some(n => n.textContent.includes('docs'))
+            """, null, new PageWaitForFunctionOptions { Timeout = 5_000 });
+
+        // README.md moved up a row, and the row id it left behind was unregistered as stale.
+        // That must not strip the row now under a new id.
+        Assert.Equal("true", await rows.Filter(new LocatorFilterOptions { HasText = "README.md" })
+            .GetAttributeAsync("draggable"));
+
+        await src.DblClickAsync();
+        await page.WaitForFunctionAsync("""
+            () => [...document.querySelectorAll('.dx-fm-content-row .dx-fm-name')]
+              .some(n => n.textContent.includes('docs'))
+            """, null, new PageWaitForFunctionOptions { Timeout = 5_000 });
+    }
+
+    private static Task WaitForRowsWiredAsync(IPage page) => page.WaitForFunctionAsync(
+        "() => [...document.querySelectorAll('.dx-fm-content-row')].some(r => r.textContent.includes('README.md') && r.getAttribute('draggable') === 'true')");
 
     // Keyboard / single-pointer move alternative (WCAG 2.5.7): no dragging at all.
     // Click a file row's "Move" toggle (the ↔ button, .dx-fm-action), which arms

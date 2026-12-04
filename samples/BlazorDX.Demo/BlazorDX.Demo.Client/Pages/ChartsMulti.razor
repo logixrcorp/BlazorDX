@@ -1,0 +1,88 @@
+@page "/charts-multi"
+@rendermode InteractiveWebAssembly
+@using BlazorDX.Components
+
+<PageMeta Title="Blazor multi-series and combo charts"
+          Description="Clustered bars, one line per series, and a bar and line combo chart with a second axis. Each legend entry is a button that hides or shows its series." />
+
+<h1>Multi-series and combo charts</h1>
+
+<p class="dx-demo-meta">
+    Give <code>ChartPoint.Series</code> two or more names and <code>DxBarChart</code> clusters the
+    bars per category, <code>DxLineChart</code> draws one line per series (each LTTB-downsampled on
+    its own), and <code>DxComboChart</code> mixes the two over one category axis. Every legend entry
+    is a toggle button: click it, or Tab to it and press Enter or Space, to hide or restore a series.
+    Legend: <strong>@legendStatus</strong>.
+</p>
+
+<h2 id="clustered-bars">Clustered bars</h2>
+<div class="dx-demo-chart" style="--w:720px" role="region" tabindex="0" aria-labelledby="clustered-bars">
+    <DxBarChart Points="sales" Width="720" Height="240" OnLegendToggled="OnLegendToggled" />
+</div>
+
+<h2 id="several-lines" style="margin-top:32px">Several lines</h2>
+<p class="dx-demo-meta">
+    @(waves.Count.ToString("N0")) points over three series, each with its own colour and dash
+    pattern. Zoomable: scroll to zoom, drag to pan, or focus the chart and use Shift+arrows / +/- /
+    Shift+Home (the arrow keys alone move between points).
+</p>
+<div class="dx-demo-chart" style="--w:720px" role="region" tabindex="0" aria-labelledby="several-lines">
+    <DxLineChart Points="waves" Threshold="200" Width="720" Height="240" Zoomable="true" OnLegendToggled="OnLegendToggled" />
+</div>
+
+<h2 id="bars-and-line" style="margin-top:32px">Bars and a line on a second axis</h2>
+<p class="dx-demo-meta">
+    Revenue and profit are bars on the primary axis; the margin is a line read against a second axis
+    on the inline-end side, which moves to the left under <code>?dir=rtl</code>. January ran at a
+    loss, so its profit bar grows down from the zero line and its margin dips below it; both axes
+    share that zero line.
+</p>
+<div class="dx-demo-chart" style="--w:720px" role="region" tabindex="0" aria-labelledby="bars-and-line">
+    <DxComboChart Points="combo" LineSeries="marginLine" SecondaryAxis="true" Width="720" Height="240"
+                  OnLegendToggled="OnLegendToggled" />
+</div>
+
+<h2 id="negative-bars" style="margin-top:32px">Negative bars</h2>
+<p class="dx-demo-meta">
+    The same profit as horizontal bars: January's loss grows from the zero line toward the start, its
+    value label before it, and the label reads "-15" under <code>?dir=rtl</code> too.
+</p>
+<div class="dx-demo-chart" style="--w:720px" role="region" tabindex="0" aria-labelledby="negative-bars">
+    <DxBarChart Points="profit" Horizontal="true" Width="720" Height="200" />
+</div>
+
+@code {
+    private static readonly string[] Quarters = ["Q1", "Q2", "Q3", "Q4"];
+    private static readonly string[] Months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
+    private static readonly double[] Revenue = [95, 145, 170, 195, 220, 245];
+    private static readonly double[] Cost = [110, 100, 110, 120, 130, 140];
+    private readonly IReadOnlyList<string> marginLine = ["Margin %"];
+    private string legendStatus = "all series shown";
+
+    private readonly IReadOnlyList<ChartPoint> sales =
+    [
+        .. Quarters.Select((q, i) => new ChartPoint(Category: q, Y: 40 + (i * 12), Series: "North")),
+        .. Quarters.Select((q, i) => new ChartPoint(Category: q, Y: 55 - (i * 6), Series: "South")),
+        .. Quarters.Select((q, i) => new ChartPoint(Category: q, Y: 30 + (i * i * 4), Series: "Online")),
+    ];
+
+    private readonly IReadOnlyList<ChartPoint> waves =
+    [
+        .. Enumerable.Range(0, 3000).Select(i => new ChartPoint(X: i, Y: Math.Sin(i / 300.0) * 40, Series: "Sensor A")),
+        .. Enumerable.Range(0, 3000).Select(i => new ChartPoint(X: i, Y: (Math.Cos(i / 450.0) * 30) + 10, Series: "Sensor B")),
+        .. Enumerable.Range(0, 3000).Select(i => new ChartPoint(X: i, Y: (i / 100.0) - 15, Series: "Trend")),
+    ];
+
+    private readonly IReadOnlyList<ChartPoint> combo =
+    [
+        .. Months.Select((m, i) => new ChartPoint(Category: m, Y: Revenue[i], Series: "Revenue")),
+        .. Months.Select((m, i) => new ChartPoint(Category: m, Y: Revenue[i] - Cost[i], Series: "Profit")),
+        .. Months.Select((m, i) => new ChartPoint(Category: m, Y: Math.Round(100 * (Revenue[i] - Cost[i]) / Revenue[i], 1), Series: "Margin %")),
+    ];
+
+    private readonly IReadOnlyList<ChartPoint> profit =
+        [.. Months.Select((m, i) => new ChartPoint(Category: m, Y: Revenue[i] - Cost[i]))];
+
+    private void OnLegendToggled(ChartLegendToggledEventArgs e) =>
+        legendStatus = $"{e.Key} {(e.Visible ? "shown" : "hidden")}";
+}

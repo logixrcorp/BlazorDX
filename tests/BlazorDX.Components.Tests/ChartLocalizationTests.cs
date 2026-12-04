@@ -18,7 +18,7 @@ namespace BlazorDX.Components.Tests;
 /// accessibility regression that no axe rule catches — axe checks that an accessible name exists,
 /// not that it says anything true.
 /// </remarks>
-public sealed class ChartLocalizationTests : TestContext
+public sealed class ChartLocalizationTests : AsyncBunitContext
 {
     public ChartLocalizationTests()
     {
@@ -37,11 +37,11 @@ public sealed class ChartLocalizationTests : TestContext
         // three different chart kinds against the sentinel shows each reaches a distinct key.
         UseSentinel();
 
-        IRenderedComponent<DxPieChart> pie = RenderComponent<DxPieChart>(p => p
+        IRenderedComponent<DxPieChart> pie = Render<DxPieChart>(p => p
             .Add(c => c.Points, Points(2)));
-        IRenderedComponent<DxSparkline> spark = RenderComponent<DxSparkline>(p => p
+        IRenderedComponent<DxSparkline> spark = Render<DxSparkline>(p => p
             .Add(c => c.Points, Points(3)));
-        IRenderedComponent<DxWaterfallChart> waterfall = RenderComponent<DxWaterfallChart>(p => p
+        IRenderedComponent<DxWaterfallChart> waterfall = Render<DxWaterfallChart>(p => p
             .Add(c => c.Points, Points(1)));
 
         Assert.Contains("§§PIECHARTLABEL§§", pie.Markup);
@@ -57,7 +57,7 @@ public sealed class ChartLocalizationTests : TestContext
         // translation would render a label with no numbers, which reads as correct English.
         Services.AddLocalization();
 
-        IRenderedComponent<DxPieChart> pie = RenderComponent<DxPieChart>(p => p
+        IRenderedComponent<DxPieChart> pie = Render<DxPieChart>(p => p
             .Add(c => c.Points, Points(3)));
 
         Assert.Contains("Pie chart with 3 slices", pie.Markup);
@@ -69,7 +69,7 @@ public sealed class ChartLocalizationTests : TestContext
         // No AddLocalization() anywhere in this test: the point of ADR 0021. Before it, injecting
         // a localizer into fifteen charts would have made AddLocalization() mandatory for anyone
         // rendering a chart at all.
-        IRenderedComponent<DxSparkline> spark = RenderComponent<DxSparkline>(p => p
+        IRenderedComponent<DxSparkline> spark = Render<DxSparkline>(p => p
             .Add(c => c.Points, Points(4)));
 
         Assert.Contains("Sparkline of 4 points", spark.Markup);
@@ -82,12 +82,12 @@ public sealed class ChartLocalizationTests : TestContext
         // with a noun phrase reliably across languages, so each variant is its own sentence.
         UseSentinel();
 
-        IRenderedComponent<DxStackedBarChart> stacked = RenderComponent<DxStackedBarChart>(p => p
+        IRenderedComponent<DxStackedBarChart> stacked = Render<DxStackedBarChart>(p => p
             .Add(c => c.Categories, new[] { "Q1" })
             .Add(c => c.Points, Stacked())
             .Add(c => c.Stacked, true));
 
-        IRenderedComponent<DxStackedBarChart> grouped = RenderComponent<DxStackedBarChart>(p => p
+        IRenderedComponent<DxStackedBarChart> grouped = Render<DxStackedBarChart>(p => p
             .Add(c => c.Categories, new[] { "Q1" })
             .Add(c => c.Points, Stacked())
             .Add(c => c.Stacked, false));

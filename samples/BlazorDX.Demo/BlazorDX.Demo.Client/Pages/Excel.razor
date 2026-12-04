@@ -1,38 +1,53 @@
 @page "/excel"
 @rendermode InteractiveWebAssembly
+@using System.Globalization
 @using BlazorDX.Documents
 
-<PageTitle>Excel viewer</PageTitle>
+<PageMeta Title="Blazor Excel viewer demo"
+          Description="DxSpreadsheetViewer shows an .xlsx file in a read-only, virtualized grid with a tab per sheet. The file is parsed in C# with no third-party library." />
 
 <h1>BlazorDX Excel Viewer</h1>
 
 <p class="dx-demo-meta">
-    A read-only, virtualized, multi-sheet spreadsheet viewer. The
-    <code>.xlsx</code> bytes are parsed by a hand-rolled, dependency-free
-    <code>XlsxReader</code> (the inverse of the grid's <code>XlsxWriter</code> —
-    <code>System.IO.Compression</code> + <code>XmlReader</code>, no third-party
-    library, no reflection). The parsed <code>Workbook</code> drives
-    <code>DxSpreadsheetViewer</code>: sheet tabs as an ARIA
-    <code>role="tablist"</code> (arrow keys switch sheets), and the active sheet as
-    a virtualized <code>role="grid"</code> built on the same
-    <code>DxVirtualize&lt;T&gt;</code> primitive the data grid uses — so a large
-    sheet keeps only its scroll window in the DOM.
+    A read-only, virtualized, multi-sheet spreadsheet viewer. This page writes a sample workbook
+    to <code>.xlsx</code> bytes with <code>XlsxWorkbookWriter</code> and reads it back with
+    <code>XlsxReader</code>, which parses the file with <code>System.IO.Compression</code> and
+    <code>XmlReader</code>, with no third-party library and no reflection. The parsed
+    <code>Workbook</code> drives <code>DxSpreadsheetViewer</code>. Its sheet tabs are an ARIA
+    <code>role="tablist"</code> (arrow keys switch sheets), and the active sheet is a virtualized
+    <code>role="grid"</code> built on <code>DxVirtualize&lt;T&gt;</code>, the primitive the data
+    grid uses, so a large sheet keeps only its visible rows in the DOM.
 </p>
 
 <p class="dx-demo-meta">
-    The grid reports its <em>full</em> size via <code>aria-rowcount</code> /
-    <code>aria-colcount</code> even though it is virtualized, so assistive technology
-    announces the real dimensions. <strong>Deferred</strong> (later phases): formulas
-    show their last cached value (not recomputed); number formats, styling, and merged
-    cells are not yet interpreted.
+    The grid reports its full size through <code>aria-rowcount</code> and
+    <code>aria-colcount</code>, so assistive technology announces the real dimensions of a
+    virtualized sheet. The Summary sheet's Net and Total cells are formulas.
+    <code>XlsxReader.ReadValues</code> shows the value saved in the file for each formula cell,
+    and the formula itself only when the file saved no value. Nothing is recalculated here; the
+    <a href="/excel-edit">editable spreadsheet</a> does that. Number formats, styles and merged
+    cells are not interpreted yet.
 </p>
 
 <DxSpreadsheetViewer Workbook="workbook" />
 
+<h2>Usage</h2>
+<CodeBlock Code="@Usage" />
+
 @code {
-    // A small multi-sheet workbook built in-memory. "Ledger" carries enough rows to
-    // exercise virtualization; "Summary" is short.
-    private readonly Workbook workbook = BuildSample();
+    private const string Usage = """
+        @* read-only *@
+        <DxSpreadsheetViewer Workbook="workbook" />
+
+        @* editable: cell edits recalculate the dependency graph *@
+        <DxSpreadsheetViewer Workbook="workbook" Editable="true" />
+
+        @code { private readonly Workbook workbook = XlsxReader.Read(bytes); }
+        """;
+
+    // The sample goes through the file format, so the Summary sheet's formula cells show the
+    // values XlsxWorkbookWriter saved with them. "Ledger" has enough rows to exercise virtualization.
+    private readonly Workbook workbook = XlsxReader.ReadValues(XlsxWorkbookWriter.Write(BuildSample()));
 
     private static Workbook BuildSample()
     {
@@ -43,28 +58,34 @@
 
         string[] accounts = ["Cash", "Revenue", "Supplies", "Payroll", "Rent"];
         string[] notes = ["Invoice", "Refund", "Restock", "Salary run", "Monthly lease"];
+        int[] debits = new int[accounts.Length];
+        int[] credits = new int[accounts.Length];
         for (int i = 0; i < 250; i++)
         {
+            int account = i % accounts.Length;
+            int debit = (i % 7) * 125;
+            int credit = (i % 5) * 90;
+            debits[account] += debit;
+            credits[account] += credit;
             ledger.Add(
             [
-                new DateOnly(2026, 1, 1).AddDays(i).ToString("yyyy-MM-dd"),
-                accounts[i % accounts.Length],
+                new DateOnly(2026, 1, 1).AddDays(i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                accounts[account],
                 $"{notes[i % notes.Length]} #{i + 1}",
-                ((i % 7) * 125).ToString(),
-                ((i % 5) * 90).ToString(),
+                debit.ToString(CultureInfo.InvariantCulture),
+                credit.ToString(CultureInfo.InvariantCulture),
             ]);
         }
 
-        Worksheet ledgerSheet = new("Ledger", ledger, 5);
+        List<IReadOnlyList<string>> summary = [["Account", "Debit", "Credit", "Net"]];
+        for (int a = 0; a < accounts.Length; a++)
+        {
+            summary.Add([accounts[a], debits[a].ToString(CultureInfo.InvariantCulture),
+                credits[a].ToString(CultureInfo.InvariantCulture), $"=B{a + 2}-C{a + 2}"]);
+        }
 
-        Worksheet summary = new("Summary",
-        [
-            ["Metric", "Value"],
-            ["Entries", "250"],
-            ["Accounts", "5"],
-            ["Period", "2026"],
-        ], 2);
+        summary.Add(["Total", "=SUM(B2:B6)", "=SUM(C2:C6)", "=SUM(D2:D6)"]);
 
-        return new Workbook([ledgerSheet, summary]);
+        return new Workbook([new Worksheet("Ledger", ledger, 5), new Worksheet("Summary", summary, 4)]);
     }
 }

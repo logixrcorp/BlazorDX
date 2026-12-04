@@ -46,7 +46,7 @@
 }
 .dx-chat-user .dx-chat-bubble {
   background: var(--dx-accent, #2563eb);
-  color: #ffffff;
+  color: var(--dx-accent-contrast, #ffffff);
   border-end-end-radius: 4px;
 }
 .dx-chat-assistant .dx-chat-bubble {
@@ -99,10 +99,11 @@
   resize: vertical;
   color: var(--dx-text, #0f172a);
   background: var(--dx-surface, #ffffff);
-  border: 1px solid var(--dx-border, #cbd5e1);
+  border: 1px solid var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
   border-radius: var(--dx-radius, 8px);
   outline: none;
 }
+.dx-chat-input::placeholder { color: var(--dx-text-muted, #475569); opacity: 1; }
 .dx-chat-input:focus-visible {
   border-color: var(--dx-accent, #2563eb);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--dx-accent, #2563eb) 25%, transparent);
@@ -112,7 +113,7 @@
   padding: 10px 18px;
   font: inherit;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--dx-accent-contrast, #ffffff);
   background: var(--dx-accent, #2563eb);
   border: 0;
   border-radius: var(--dx-radius, 8px);

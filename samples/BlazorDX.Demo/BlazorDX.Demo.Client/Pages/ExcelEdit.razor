@@ -2,18 +2,18 @@
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Documents
 
-<PageTitle>Excel editor</PageTitle>
+<PageMeta Title="Blazor spreadsheet editor demo"
+          Description="An editable, virtualized spreadsheet. Type a value or a formula that starts with =, and the cells that depend on it recalculate in C#." />
 
 <h1>BlazorDX Editable Spreadsheet</h1>
 
 <p class="dx-demo-meta">
-    An <strong>editable</strong>, virtualized spreadsheet built on the same
-    <code>DxSpreadsheetViewer</code> grid as the read-only viewer — same ARIA
-    <code>role="grid"</code>, sheet <code>tablist</code>, and
-    <code>DxVirtualize&lt;T&gt;</code> windowing. Each cell holds <em>raw content</em>:
-    a literal, or a formula beginning with <code>=</code>. The grid shows the
-    <em>computed value</em> from the hand-rolled C# <code>FormulaEngine</code>; a cell in
-    edit mode shows its raw formula.
+    An <strong>editable</strong>, virtualized spreadsheet. It is the same
+    <code>DxSpreadsheetViewer</code> as the read-only viewer, with the same ARIA
+    <code>role="grid"</code>, sheet <code>tablist</code> and <code>DxVirtualize&lt;T&gt;</code>
+    windowing. Each cell holds a literal or a formula that starts with <code>=</code>. The grid
+    shows the value the C# <code>FormulaEngine</code> computes, and a cell in edit mode shows its
+    formula.
 </p>
 
 <p class="dx-demo-meta">
@@ -30,7 +30,7 @@
     commits and recalculates, <kbd>Tab</kbd> commits and moves, <kbd>Esc</kbd> cancels. Try
     editing <code>D2</code> (a <code>=B2*C2</code> formula) or the totals in row&nbsp;6.
     Error cells (e.g. a <code>=1/0</code>) announce the error in text, not by color alone.
-    <em>Note:</em> insert/delete is structural — it does not yet rewrite formula references.
+    Inserting or deleting a row or column does not yet rewrite formula references.
 </p>
 
 <DxSpreadsheetViewer Workbook="workbook"
@@ -42,8 +42,8 @@
 <p class="dx-demo-meta" aria-live="polite">
     @if (edited is not null)
     {
-        <span>Edited — the workbook can be saved back to <code>.xlsx</code> via
-        <code>XlsxWorkbookWriter.Write</code> (formulas preserved).</span>
+        <span>Edited. The toolbar's download saves the workbook to <code>.xlsx</code> with
+        <code>XlsxWorkbookWriter.Write</code>, formulas included.</span>
     }
     else
     {

@@ -28,12 +28,13 @@
             // Render a simple placeholder (no iframe, no network) so the demo shows
             // something and the container is visibly populated.
             if (element) {
+                // nosemgrep: ts-xss-sink -- literals and escapeHtml(config.embedUrl), in a demo stub
                 element.innerHTML =
                     '<div class="dx-powerbi-stub" style="padding:24px;text-align:center;' +
-                    'color:#475569;background:#f1f5f9;height:100%;box-sizing:border-box;' +
+                    'color:var(--dx-text-muted);background:var(--dx-surface-alt);height:100%;box-sizing:border-box;' +
                     'display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px">' +
                     '<strong>Power BI embed (demo stub)</strong>' +
-                    '<span style="font-size:0.85rem">Stub captured the embed config — see window.__lastEmbed.</span>' +
+                    '<span style="font-size:0.85rem">The stub recorded the embed config in window.__lastEmbed.</span>' +
                     '<span style="font-size:0.75rem;word-break:break-all">' +
                     (config && config.embedUrl ? escapeHtml(config.embedUrl) : '') +
                     '</span></div>';

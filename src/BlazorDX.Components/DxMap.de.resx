@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ColumnName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="ColumnValue" xml:space="preserve">
+    <value>Wert</value>
+  </data>
+  <data name="DataTable" xml:space="preserve">
+    <value>Datentabelle</value>
+  </data>
+  <data name="Legend" xml:space="preserve">
+    <value>Legende</value>
+  </data>
+  <data name="MapLabel" xml:space="preserve">
+    <value>Karte mit {0} Regionen und {1} Punkten</value>
+  </data>
+  <data name="MarkLabel" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="NoData" xml:space="preserve">
+    <value>Keine Daten</value>
+  </data>
+  <data name="Points" xml:space="preserve">
+    <value>Punkte</value>
+  </data>
+  <data name="Regions" xml:space="preserve">
+    <value>Regionen</value>
+  </data>
+  <data name="StateAK" xml:space="preserve">
+    <value>Alaska</value>
+  </data>
+  <data name="StateAL" xml:space="preserve">
+    <value>Alabama</value>
+  </data>
+  <data name="StateAR" xml:space="preserve">
+    <value>Arkansas</value>
+  </data>
+  <data name="StateAZ" xml:space="preserve">
+    <value>Arizona</value>
+  </data>
+  <data name="StateCA" xml:space="preserve">
+    <value>Kalifornien</value>
+  </data>
+  <data name="StateCO" xml:space="preserve">
+    <value>Colorado</value>
+  </data>
+  <data name="StateCT" xml:space="preserve">
+    <value>Connecticut</value>
+  </data>
+  <data name="StateDC" xml:space="preserve">
+    <value>District of Columbia</value>
+  </data>
+  <data name="StateDE" xml:space="preserve">
+    <value>Delaware</value>
+  </data>
+  <data name="StateFL" xml:space="preserve">
+    <value>Florida</value>
+  </data>
+  <data name="StateGA" xml:space="preserve">
+    <value>Georgia</value>
+  </data>
+  <data name="StateHI" xml:space="preserve">
+    <value>Hawaii</value>
+  </data>
+  <data name="StateIA" xml:space="preserve">
+    <value>Iowa</value>
+  </data>
+  <data name="StateID" xml:space="preserve">
+    <value>Idaho</value>
+  </data>
+  <data name="StateIL" xml:space="preserve">
+    <value>Illinois</value>
+  </data>
+  <data name="StateIN" xml:space="preserve">
+    <value>Indiana</value>
+  </data>
+  <data name="StateKS" xml:space="preserve">
+    <value>Kansas</value>
+  </data>
+  <data name="StateKY" xml:space="preserve">
+    <value>Kentucky</value>
+  </data>
+  <data name="StateLA" xml:space="preserve">
+    <value>Louisiana</value>
+  </data>
+  <data name="StateMA" xml:space="preserve">
+    <value>Massachusetts</value>
+  </data>
+  <data name="StateMD" xml:space="preserve">
+    <value>Maryland</value>
+  </data>
+  <data name="StateME" xml:space="preserve">
+    <value>Maine</value>
+  </data>
+  <data name="StateMI" xml:space="preserve">
+    <value>Michigan</value>
+  </data>
+  <data name="StateMN" xml:space="preserve">
+    <value>Minnesota</value>
+  </data>
+  <data name="StateMO" xml:space="preserve">
+    <value>Missouri</value>
+  </data>
+  <data name="StateMS" xml:space="preserve">
+    <value>Mississippi</value>
+  </data>
+  <data name="StateMT" xml:space="preserve">
+    <value>Montana</value>
+  </data>
+  <data name="StateNC" xml:space="preserve">
+    <value>North Carolina</value>
+  </data>
+  <data name="StateND" xml:space="preserve">
+    <value>North Dakota</value>
+  </data>
+  <data name="StateNE" xml:space="preserve">
+    <value>Nebraska</value>
+  </data>
+  <data name="StateNH" xml:space="preserve">
+    <value>New Hampshire</value>
+  </data>
+  <data name="StateNJ" xml:space="preserve">
+    <value>New Jersey</value>
+  </data>
+  <data name="StateNM" xml:space="preserve">
+    <value>New Mexico</value>
+  </data>
+  <data name="StateNV" xml:space="preserve">
+    <value>Nevada</value>
+  </data>
+  <data name="StateNY" xml:space="preserve">
+    <value>New York</value>
+  </data>
+  <data name="StateOH" xml:space="preserve">
+    <value>Ohio</value>
+  </data>
+  <data name="StateOK" xml:space="preserve">
+    <value>Oklahoma</value>
+  </data>
+  <data name="StateOR" xml:space="preserve">
+    <value>Oregon</value>
+  </data>
+  <data name="StatePA" xml:space="preserve">
+    <value>Pennsylvania</value>
+  </data>
+  <data name="StateRI" xml:space="preserve">
+    <value>Rhode Island</value>
+  </data>
+  <data name="StateSC" xml:space="preserve">
+    <value>South Carolina</value>
+  </data>
+  <data name="StateSD" xml:space="preserve">
+    <value>South Dakota</value>
+  </data>
+  <data name="StateTN" xml:space="preserve">
+    <value>Tennessee</value>
+  </data>
+  <data name="StateTX" xml:space="preserve">
+    <value>Texas</value>
+  </data>
+  <data name="StateUT" xml:space="preserve">
+    <value>Utah</value>
+  </data>
+  <data name="StateVA" xml:space="preserve">
+    <value>Virginia</value>
+  </data>
+  <data name="StateVT" xml:space="preserve">
+    <value>Vermont</value>
+  </data>
+  <data name="StateWA" xml:space="preserve">
+    <value>Washington</value>
+  </data>
+  <data name="StateWI" xml:space="preserve">
+    <value>Wisconsin</value>
+  </data>
+  <data name="StateWV" xml:space="preserve">
+    <value>West Virginia</value>
+  </data>
+  <data name="StateWY" xml:space="preserve">
+    <value>Wyoming</value>
+  </data>
+  <data name="TileMapLabel" xml:space="preserve">
+    <value>Kachelkarte der Vereinigten Staaten</value>
+  </data>
+  <data name="Zoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="ZoomIn" xml:space="preserve">
+    <value>Vergrößern</value>
+  </data>
+  <data name="ZoomOut" xml:space="preserve">
+    <value>Verkleinern</value>
+  </data>
+  <data name="ResetZoom" xml:space="preserve">
+    <value>Zoom zurücksetzen</value>
+  </data>
+  <data name="ZoomTo" xml:space="preserve">
+    <value>Auf {0} zoomen</value>
+  </data>
+  <data name="ZoomLevel" xml:space="preserve">
+    <value>Zoom {0}</value>
+  </data>
+</root>

@@ -84,11 +84,14 @@ public static class SampleDocuments
         return stream.ToArray();
     }
 
-    /// <summary>A short document with a heading outline, emphasis, a list, and a table.</summary>
+    /// <summary>
+    /// A short document with headings, emphasis, a list, and a table. /htmx/doc shows it 4 blocks at
+    /// a time under its own h1, so every heading is an h2 and no page starts at an h3.
+    /// </summary>
     public static byte[] WordDocument()
     {
         StringBuilder body = new();
-        body.Append(Heading(1, "Quarterly Report"));
+        body.Append(Heading(2, "Quarterly Report"));
         body.Append(Heading(2, "Overview"));
         body.Append("<w:p><w:r><w:t xml:space=\"preserve\">This quarter was </w:t></w:r>" +
             "<w:r><w:rPr><w:b/></w:rPr><w:t>strong</w:t></w:r>" +

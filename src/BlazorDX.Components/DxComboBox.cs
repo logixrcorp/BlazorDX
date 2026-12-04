@@ -80,12 +80,20 @@ public sealed class DxComboBox<TValue> : ComboBoxPrimitive<TValue>
         builder.AddAttribute(1, "id", PanelId);
         builder.AddAttribute(2, "class", "dx-select-panel");
         builder.AddAttribute(3, "role", "listbox");
+        // Never a Tab stop: the list scrolls, and Chromium makes a scroller with no focusable child one, so Tab
+        // from the input landed here. Focus stays in the input; the options are reached by aria-activedescendant.
+        builder.AddAttribute(4, "tabindex", "-1");
+        // A press anywhere in the list keeps focus in the input (no blur, list stays open); an option is chosen on
+        // click, the up-event, so a press that moves off it before release is cancelled (WCAG 2.5.2). A press on the
+        // padding or "No matches" took focus off the input, and choosing an option then refocused the input, which
+        // reopened the list as it was leaving.
+        builder.AddEventPreventDefaultAttribute(5, "onmousedown", true);
 
         if (Filtered.Count == 0)
         {
-            builder.OpenElement(4, "div");
-            builder.AddAttribute(5, "class", "dx-combo-empty");
-            builder.AddContent(6, S["NoMatches", "No matches"]);
+            builder.OpenElement(6, "div");
+            builder.AddAttribute(7, "class", "dx-combo-empty");
+            builder.AddContent(8, S["NoMatches", "No matches"]);
             builder.CloseElement();
         }
 
@@ -105,18 +113,13 @@ public sealed class DxComboBox<TValue> : ComboBoxPrimitive<TValue>
                 css += " dx-select-option-active";
             }
 
-            builder.OpenElement(7, "div");
+            builder.OpenElement(9, "div");
             builder.SetKey(option);
-            builder.AddAttribute(8, "id", OptionId(index));
-            builder.AddAttribute(9, "role", "option");
-            builder.AddAttribute(10, "class", css);
+            builder.AddAttribute(10, "id", OptionId(index));
+            builder.AddAttribute(11, "role", "option");
+            builder.AddAttribute(12, "class", css);
             if (!option.Disabled)
             {
-                // preventDefault on mousedown keeps focus in the input (no blur, panel stays
-                // open); selection itself runs on click — the up-event — so a press that moves
-                // off the option before release is cancelled (WCAG 2.5.2 Pointer Cancellation).
-                builder.AddAttribute(11, "onmousedown", EventCallback.Factory.Create(this, () => { }));
-                builder.AddEventPreventDefaultAttribute(12, "onmousedown", true);
                 builder.AddAttribute(13, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
             }
 

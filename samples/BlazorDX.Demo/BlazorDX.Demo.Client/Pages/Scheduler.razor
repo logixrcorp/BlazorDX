@@ -3,13 +3,14 @@
 @using BlazorDX.Components
 @using BlazorDX.Primitives.Scheduling
 
-<PageTitle>Scheduler</PageTitle>
+<PageMeta Title="Blazor scheduler demo"
+          Description="DxScheduler shows events in week, month and day views, with recurrence and drag to move or create events." />
 
 <h1>BlazorDX Scheduler</h1>
 
 <p class="dx-demo-meta">
-    Week, Month, and Day views. Switch with the Week / Month / Day control (it is
-    keyboard-accessible — arrow keys move between views). Inside a view, the grid
+    Week, Month, and Day views. Switch with the Week / Month / Day control, where the
+    arrow keys move between views. Inside a view, the grid
     takes focus and arrow keys move a roving active cell (Home/End jump to the row
     edges, Ctrl+Home/End to the corners; PageUp/PageDown move by a week in Month
     view or to the first/last hour in a time view). Events are buttons whose names include
@@ -21,7 +22,7 @@
     <strong>Drag editing (time views).</strong> Drag an event block to move it to another
     day or time; drag across empty grid to create a new event. The pointer snaps to the
     half-hour and the grid auto-scrolls near its edges. Dragging is a progressive
-    enhancement — keyboard navigation and click-to-select work without it. The recurring
+    enhancement, and keyboard navigation and click-to-select work without it. The recurring
     standup is generated from a repeat rule, so its occurrences aren't individually
     draggable. Last action: <strong>@lastAction</strong>.
 </p>
@@ -83,7 +84,7 @@
             new SchedulerEvent("Design review", monday.AddDays(1).AddHours(11), monday.AddDays(1).AddHours(12.5), "#16a34a", "Confirmed"),
             new SchedulerEvent("1:1", monday.AddDays(2).AddHours(14), monday.AddDays(2).AddHours(15), Category: "Meeting"),
             new SchedulerEvent("Release", monday.AddDays(3).AddHours(10), monday.AddDays(3).AddHours(13), "#d97706", "Tentative"),
-            new SchedulerEvent("Retro", monday.AddDays(4).AddHours(16), monday.AddDays(4).AddHours(17), "#7c3aed", "Confirmed"),
+            new SchedulerEvent("Retro", monday.AddDays(4).AddHours(16), monday.AddDays(4).AddHours(17), "#16a34a", "Confirmed"),
             // Multi-day span (shows in every Month cell it touches; Tue–Thu).
             new SchedulerEvent("Offsite", monday.AddDays(1).AddHours(9), monday.AddDays(3).AddHours(17), "#0891b2", "Travel"),
             // Crosses midnight (renders a block on both the Wed and Thu columns).

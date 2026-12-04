@@ -1,29 +1,61 @@
 @page "/dialog"
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
+@using BlazorDX.Primitives.Overlays
 
-<PageTitle>Dialog</PageTitle>
+<PageMeta Title="Blazor modal dialog demo"
+          Description="DxDialog traps focus, locks page scroll, closes on Escape or a backdrop click, and animates its exit before it unmounts." />
 
 <h1>BlazorDX Dialog</h1>
 
 <p class="dx-demo-meta">
-    Intercepted-unmount exit animation (PresenceBoundary), focus trap, scroll lock,
-    and Escape / click-outside dismissal — a Tier 1 overlay primitive under a styled
-    Tier 2 panel. Try Tab (focus stays inside), Escape, or clicking the backdrop.
+    A Tier 1 overlay primitive under a styled Tier 2 panel. It has an exit animation that holds
+    off the unmount (PresenceBoundary), a focus trap, scroll lock, and dismissal by Escape or a
+    click outside. Try Tab (focus stays inside), Escape, or clicking the backdrop.
 </p>
 
-<button class="dx-demo-button" @onclick="() => isOpen = true">Open dialog</button>
+<button class="dx-btn dx-btn-primary" @onclick="() => isOpen = true">Open dialog</button>
 
 <DxDialog @bind-Open="isOpen" AriaLabel="Delete project confirmation">
     <h2 style="margin-top:0">Delete project?</h2>
     <p>This panel is rendered by the headless DialogPrimitive. It animates in and out,
        traps focus, and locks page scroll while open.</p>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px">
-        <button class="dx-demo-button" style="background:#64748b" @onclick="() => isOpen = false">Cancel</button>
-        <button class="dx-demo-button" style="background:#dc2626" @onclick="() => isOpen = false">Delete</button>
+        <button class="dx-btn dx-btn-secondary" @onclick="() => isOpen = false">Cancel</button>
+        <button class="dx-btn dx-btn-danger" @onclick="() => isOpen = false">Delete</button>
+    </div>
+</DxDialog>
+
+<h2>A form in a dialog</h2>
+
+<p class="dx-demo-meta">
+    Escape on the open select or calendar closes only that popup and returns focus to its trigger;
+    the dialog stays open.
+</p>
+
+<button class="dx-btn dx-btn-primary" @onclick="() => editOpen = true">Edit project</button>
+
+<DxDialog @bind-Open="editOpen" AriaLabel="Edit project">
+    <h2 style="margin-top:0">Edit project</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <DxSelect TValue="string" Items="owners" @bind-Value="owner" Placeholder="Choose an owner..." />
+        <DxDatePicker @bind-Value="due" />
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:18px">
+        <button class="dx-btn dx-btn-primary" @onclick="() => editOpen = false">Done</button>
     </div>
 </DxDialog>
 
 @code {
     private bool isOpen;
+    private bool editOpen;
+    private string? owner;
+    private DateOnly? due;
+
+    private readonly IReadOnlyList<ListOption<string>> owners =
+    [
+        new ListOption<string>("ADA", "Ada"),
+        new ListOption<string>("GRACE", "Grace"),
+        new ListOption<string>("LINUS", "Linus"),
+    ];
 }

@@ -48,6 +48,15 @@
   <data name="ChordDiagramLabel" xml:space="preserve">
     <value>Chord-Diagramm mit {0} Knoten und {1} Flüssen</value>
   </data>
+  <data name="ComboChartLabel" xml:space="preserve">
+    <value>Kombidiagramm, {0} Balkenreihen und {1} Linienreihen über {2} Kategorien</value>
+  </data>
+  <data name="ComboChartSecondAxisLabel" xml:space="preserve">
+    <value>Kombidiagramm, {0} Balkenreihen und {1} Linienreihen auf einer zweiten Achse, über {2} Kategorien</value>
+  </data>
+  <data name="ComboSecondAxisSeries" xml:space="preserve">
+    <value>{0} (zweite Achse)</value>
+  </data>
   <data name="FunnelChartLabel" xml:space="preserve">
     <value>Trichterdiagramm mit {0} Stufen</value>
   </data>
@@ -69,6 +78,15 @@
   <data name="HistogramLabel" xml:space="preserve">
     <value>Histogramm mit {0} Klassen</value>
   </data>
+  <data name="LinearGaugeLabel" xml:space="preserve">
+    <value>Lineare Messanzeige</value>
+  </data>
+  <data name="LineChartSeriesLabel" xml:space="preserve">
+    <value>Liniendiagramm, {0} Reihen, {1} ausgedünnte Punkte</value>
+  </data>
+  <data name="LineChartSeriesZoomedLabel" xml:space="preserve">
+    <value>Liniendiagramm, {0} Reihen, {1} ausgedünnte Punkte, vergrößert</value>
+  </data>
   <data name="NetworkGraphLabel" xml:space="preserve">
     <value>Netzwerkgraph mit {0} Knoten und {1} Kanten</value>
   </data>
@@ -83,6 +101,9 @@
   </data>
   <data name="RadarChartLabel" xml:space="preserve">
     <value>Netzdiagramm mit {0} Reihen über {1} Achsen</value>
+  </data>
+  <data name="RadialGaugeLabel" xml:space="preserve">
+    <value>Runde Messanzeige</value>
   </data>
   <data name="ResetZoom" xml:space="preserve">
     <value>Zoom zurücksetzen</value>
@@ -116,5 +137,32 @@
   </data>
   <data name="ZoomStatusXY" xml:space="preserve">
     <value>Zoom auf X {0}–{1}, Y {2}–{3}</value>
+  </data>
+  <data name="NothingSelected" xml:space="preserve">
+    <value>Nichts ausgewählt</value>
+  </data>
+  <data name="SelectedMarks" xml:space="preserve">
+    <value>Ausgewählt: {0}</value>
+  </data>
+  <data name="PercentStackedBarChartLabel" xml:space="preserve">
+    <value>Gestapeltes 100-%-Balkendiagramm, {0} Reihen über {1} Kategorien</value>
+  </data>
+  <data name="AreaChartStackedLabel" xml:space="preserve">
+    <value>Gestapeltes Flächendiagramm, {0} Reihen, {1} ausgedünnte Punkte</value>
+  </data>
+  <data name="AreaChartStackedZoomedLabel" xml:space="preserve">
+    <value>Gestapeltes Flächendiagramm, {0} Reihen, {1} ausgedünnte Punkte, vergrößert</value>
+  </data>
+  <data name="AreaChartPercentLabel" xml:space="preserve">
+    <value>Gestapeltes 100-%-Flächendiagramm, {0} Reihen, {1} ausgedünnte Punkte</value>
+  </data>
+  <data name="AreaChartPercentZoomedLabel" xml:space="preserve">
+    <value>Gestapeltes 100-%-Flächendiagramm, {0} Reihen, {1} ausgedünnte Punkte, vergrößert</value>
+  </data>
+  <data name="NothingHighlighted" xml:space="preserve">
+    <value>Nichts hervorgehoben</value>
+  </data>
+  <data name="HighlightedMarks" xml:space="preserve">
+    <value>Hervorgehoben: {0}</value>
   </data>
 </root>

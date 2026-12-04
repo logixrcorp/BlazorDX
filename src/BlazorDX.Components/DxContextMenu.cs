@@ -45,7 +45,6 @@ public sealed class DxContextMenu : ContextMenuPrimitive
         builder.AddAttribute(3, "role", "menu");
         builder.AddAttribute(4, "style", $"position:fixed;left:{left}px;top:{top}px;");
         builder.AddAttribute(5, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnPanelKeyDownAsync));
-        builder.AddEventPreventDefaultAttribute(6, "onkeydown", true);
 
         for (int index = 0; index < Items.Count; index++)
         {
@@ -58,6 +57,7 @@ public sealed class DxContextMenu : ContextMenuPrimitive
             builder.AddAttribute(9, "role", "menuitem");
             builder.AddAttribute(10, "class", item.Disabled ? "dx-menu-item dx-menu-item-disabled" : "dx-menu-item");
             builder.AddAttribute(11, "tabindex", IsActive(index) ? "0" : "-1");
+            builder.AddAttribute(101, "data-dx-nav-keys", string.Empty);   // as DxMenu's items
             builder.AddAttribute(12, "disabled", item.Disabled);
             if (!item.Disabled)
             {

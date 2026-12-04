@@ -36,7 +36,20 @@ public sealed class DxHeatmap : ComponentBase
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
 
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate;
+    /// <inheritdoc cref="DxBarChart.Highlight"/>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.Selected"/>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    private readonly ChartTip<ChartPoint> tip;
+
+    public DxHeatmap() => tip = new(selection, $"{chartId}-tip");
+
+    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     protected override void OnParametersSet() => selection.ClampTo(Points.Count);
 
@@ -86,7 +99,8 @@ public sealed class DxHeatmap : ComponentBase
             }
 
             builder.AddAttribute(9, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddEventPreventDefaultAttribute(10, "onkeydown", true);
+            builder.AddAttribute(10, "data-dx-nav-keys", string.Empty);
+            tip.Focus(builder, 11, this);
         }
 
         if (rows.Count > 0 && cols.Count > 0)
@@ -95,6 +109,8 @@ public sealed class DxHeatmap : ComponentBase
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, PointId(selection.TipIndex), TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight, ChartSeries.NameOf(Points));
         builder.CloseElement();
     }
 
@@ -134,9 +150,10 @@ public sealed class DxHeatmap : ComponentBase
             double x = rowLabelW + (c * cellW);
             double y = colLabelH + (r * cellH);
             double opacity = 0.12 + ((point.Y - min) / span * 0.88);
-            string label = $"{rows[r]} / {cols[c]}: {Num(point.Y)}";
+            string label = $"{rows[r]} / {cols[c]}: {ChartSeries.Num(point.Y)}";
+            bool titled = true;
 
-            string css = "dx-heatmap-cell dx-chart-drawin";
+            string css = "dx-heatmap-cell dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(point), point.Series);
             if (interactive && selection.IsActive(i))
             {
                 css += " dx-chart-mark-active";
@@ -162,20 +179,27 @@ public sealed class DxHeatmap : ComponentBase
             {
                 int captured = i;
                 builder.AddAttribute(39, "id", PointId(i));
+                builder.AddAttribute(140, "role", "button");
                 builder.AddAttribute(40, "aria-label", label);
+                ChartSeries.Pressed(builder, 240, Selected, ChartSeries.Key(point), point.Series);
                 builder.AddAttribute(41, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
                 builder.AddAttribute(42, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
                 builder.AddAttribute(43, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
+                titled = tip.Mark(builder, 143, i, point, label, TooltipTemplate is not null);
             }
 
-            builder.OpenElement(44, "title");
-            builder.AddContent(45, label);
-            builder.CloseElement();
+            if (titled)
+            {
+                builder.OpenElement(44, "title");
+                builder.AddContent(45, label);
+                builder.CloseElement();
+            }
+
             builder.CloseElement();
 
             if (ShowValues)
             {
-                Text(builder, x + (cellW / 2), y + (cellH / 2) + 3, "dx-heatmap-cell-value", Num(point.Y), "middle");
+                Text(builder, x + (cellW / 2), y + (cellH / 2) + 3, "dx-heatmap-cell-value", ChartSeries.Num(point.Y), "middle");
             }
         }
     }
@@ -194,15 +218,13 @@ public sealed class DxHeatmap : ComponentBase
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static string Num(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
-
     // ---- Interaction ----
 
     private string PointId(int index) => $"{chartId}-p{index}";
 
     private async Task OnKeyDownAsync(KeyboardEventArgs args)
     {
-        if (selection.MoveActive(args.Key, Points.Count))
+        if (tip.Escape(args) || selection.MoveActive(args.Key, Points.Count))
         {
             StateHasChanged();
             return;

@@ -23,7 +23,7 @@ namespace BlazorDX.Components.Tests;
 /// a nullable parameter.
 /// </para>
 /// </remarks>
-public sealed class FrenchRenderingTests : TestContext
+public sealed class FrenchRenderingTests : AsyncBunitContext
 {
     public FrenchRenderingTests()
     {
@@ -36,7 +36,7 @@ public sealed class FrenchRenderingTests : TestContext
     {
         using CultureScope _ = CultureScope.For("fr-FR");
 
-        IRenderedComponent<DxSpinner> spinner = RenderComponent<DxSpinner>();
+        IRenderedComponent<DxSpinner> spinner = Render<DxSpinner>();
 
         Assert.Equal("Chargement", spinner.Find("[aria-label]").GetAttribute("aria-label"));
     }
@@ -48,7 +48,7 @@ public sealed class FrenchRenderingTests : TestContext
         // so it is packaged and resolved by a different path than DxSpinner's.
         using CultureScope _ = CultureScope.For("fr-FR");
 
-        IRenderedComponent<DxSparkline> spark = RenderComponent<DxSparkline>(p => p
+        IRenderedComponent<DxSparkline> spark = Render<DxSparkline>(p => p
             .Add(c => c.Points, [new ChartPoint(X: 1, Y: 1), new ChartPoint(X: 2, Y: 2)]));
 
         Assert.Contains("Graphique sparkline de 2 points", spark.Markup);
@@ -61,7 +61,7 @@ public sealed class FrenchRenderingTests : TestContext
         // the {0} and "Graphique en secteurs avec parts" is still fluent French.
         using CultureScope _ = CultureScope.For("fr-FR");
 
-        IRenderedComponent<DxPieChart> pie = RenderComponent<DxPieChart>(p => p
+        IRenderedComponent<DxPieChart> pie = Render<DxPieChart>(p => p
             .Add(c => c.Points, [
                 new ChartPoint(X: 1, Y: 1, Category: "A"),
                 new ChartPoint(X: 2, Y: 2, Category: "B"),
@@ -77,7 +77,7 @@ public sealed class FrenchRenderingTests : TestContext
         // The nullable-[Parameter] pattern: nothing supplied, so the localized default is used.
         using CultureScope _ = CultureScope.For("fr-FR");
 
-        IRenderedComponent<DxSkipLink> link = RenderComponent<DxSkipLink>();
+        IRenderedComponent<DxSkipLink> link = Render<DxSkipLink>();
 
         Assert.Contains("Aller au contenu principal", link.Markup);
     }
@@ -95,7 +95,7 @@ public sealed class FrenchRenderingTests : TestContext
         // the library genuinely does not translate.
         using CultureScope _ = CultureScope.For("ja-JP");
 
-        IRenderedComponent<DxSpinner> spinner = RenderComponent<DxSpinner>();
+        IRenderedComponent<DxSpinner> spinner = Render<DxSpinner>();
 
         Assert.Equal("Loading", spinner.Find("[aria-label]").GetAttribute("aria-label"));
     }

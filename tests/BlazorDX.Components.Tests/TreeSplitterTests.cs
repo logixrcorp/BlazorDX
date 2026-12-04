@@ -7,7 +7,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>TreeView (expand/collapse/select) and Splitter (resizable panes).</summary>
-public sealed class TreeSplitterTests : TestContext
+public sealed class TreeSplitterTests : AsyncBunitContext
 {
     private static List<TreeNode> SampleTree() =>
     [
@@ -18,7 +18,7 @@ public sealed class TreeSplitterTests : TestContext
     [Fact]
     public void TreeView_collapsed_shows_only_roots_then_expands_on_twisty_click()
     {
-        IRenderedComponent<DxTreeView> tree = RenderComponent<DxTreeView>(p => p
+        IRenderedComponent<DxTreeView> tree = Render<DxTreeView>(p => p
             .Add(t => t.Items, SampleTree()));
 
         Assert.Equal(2, tree.FindAll("[role=treeitem]").Count);   // src, docs
@@ -31,7 +31,7 @@ public sealed class TreeSplitterTests : TestContext
     [Fact]
     public void TreeView_initially_expanded_shows_every_node()
     {
-        IRenderedComponent<DxTreeView> tree = RenderComponent<DxTreeView>(p => p
+        IRenderedComponent<DxTreeView> tree = Render<DxTreeView>(p => p
             .Add(t => t.Items, SampleTree())
             .Add(t => t.InitiallyExpanded, true));
 
@@ -42,7 +42,7 @@ public sealed class TreeSplitterTests : TestContext
     public void TreeView_clicking_a_row_selects_it()
     {
         TreeNode? selected = null;
-        IRenderedComponent<DxTreeView> tree = RenderComponent<DxTreeView>(p => p
+        IRenderedComponent<DxTreeView> tree = Render<DxTreeView>(p => p
             .Add(t => t.Items, SampleTree())
             .Add(t => t.SelectedChanged, EventCallback.Factory.Create<TreeNode>(this, n => selected = n)));
 
@@ -52,14 +52,14 @@ public sealed class TreeSplitterTests : TestContext
 
         // Selected is a controlled parameter (consumers use @bind-Selected); push the
         // bound value back, as the framework would, and the row shows as selected.
-        tree.SetParametersAndRender(p => p.Add(t => t.Selected, selected));
+        tree.Render(p => p.Add(t => t.Selected, selected));
         Assert.Single(tree.FindAll(".dx-tree-selected"));
     }
 
     [Fact]
     public void Splitter_sizes_the_first_pane_and_exposes_a_separator()
     {
-        IRenderedComponent<DxSplitter> splitter = RenderComponent<DxSplitter>(p => p
+        IRenderedComponent<DxSplitter> splitter = Render<DxSplitter>(p => p
             .Add(s => s.InitialSize, 200.0)
             .Add(s => s.First, "left")
             .Add(s => s.Second, "right"));
@@ -73,7 +73,7 @@ public sealed class TreeSplitterTests : TestContext
     [Fact]
     public void Splitter_arrow_keys_resize_and_drag_shows_the_overlay()
     {
-        IRenderedComponent<DxSplitter> splitter = RenderComponent<DxSplitter>(p => p
+        IRenderedComponent<DxSplitter> splitter = Render<DxSplitter>(p => p
             .Add(s => s.InitialSize, 200.0)
             .Add(s => s.Step, 16.0)
             .Add(s => s.First, "left")

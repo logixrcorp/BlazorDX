@@ -4,22 +4,20 @@
    can lift, backed by matching FAQPage + HowTo + BreadcrumbList JSON-LD. Static SSR so the
    structured data and answers are in the initial HTML for crawlers. *@
 
-<PageTitle>BlazorDX FAQ — what it is, license, AOT, accessibility</PageTitle>
-
-<HeadContent>
-    <meta name="description" content="Answers about BlazorDX: what it is, the MIT license, beta status, Native AOT / trimming support, accessibility, how it compares to MudBlazor/Radzen/Telerik, and how to install it." />
-    <link rel="canonical" href="https://blazordx.com/faq" />
+<PageMeta Title="Frequently asked questions about BlazorDX"
+          Description="Answers on the BlazorDX license, beta status, trimming and AOT, accessibility, other Blazor libraries and how to install it.">
     <script type="application/ld+json">
     {
       "@@context": "https://schema.org",
       "@@type": "FAQPage",
       "mainEntity": [
-        {"@@type":"Question","name":"What is BlazorDX?","acceptedAnswer":{"@@type":"Answer","text":"BlazorDX is a secure-by-default, headless, AOT-safe Blazor component system for .NET 10. It uses C# source generators for zero runtime reflection, a Rust-to-WebAssembly tier for heavy compute, and a thin TypeScript DOM bridge. It is MIT-licensed and currently in beta."}},
-        {"@@type":"Question","name":"Is BlazorDX free? What license does it use?","acceptedAnswer":{"@@type":"Answer","text":"Yes. BlazorDX is free and open source under the MIT license, including the full component library, source generators, Rust compute, and tooling. There are no license keys and no paid tiers gating the code; optional commercial support is available separately."}},
+        {"@@type":"Question","name":"What is BlazorDX?","acceptedAnswer":{"@@type":"Answer","text":"BlazorDX is a headless Blazor component library for .NET 10 with 150+ components. Grid and form binding come from C# source generators, so the library's own code uses no reflection. In the browser, the grid's numeric column sorts and totals run in Rust compiled to WebAssembly. It is MIT-licensed and in beta."}},
+        {"@@type":"Question","name":"Is BlazorDX free? What license does it use?","acceptedAnswer":{"@@type":"Answer","text":"Yes. BlazorDX is free and open source under the MIT license, including the component library, the source generators, the Rust compute code and the tooling. There are no license keys and no paid editions. Commercial support is available by arrangement."}},
         {"@@type":"Question","name":"Is BlazorDX production-ready?","acceptedAnswer":{"@@type":"Answer","text":"Not yet. BlazorDX is a beta, built with substantial AI assistance and only lightly tested. It is published for evaluation and feedback and is not recommended for production workloads."}},
-        {"@@type":"Question","name":"Does BlazorDX support Native AOT and IL trimming?","acceptedAnswer":{"@@type":"Answer","text":"Yes. BlazorDX is designed to be AOT-safe and trim-clean: binding and serialization are source-generated rather than reflection-based, and a Release publish trims the WebAssembly client with zero IL trim warnings."}},
-        {"@@type":"Question","name":"Is BlazorDX accessible?","acceptedAnswer":{"@@type":"Answer","text":"Accessibility is built in. Tier-1 primitives own WAI-ARIA roles, keyboard navigation, focus management, and roving tabindex, and automated axe-core checks run in CI across Chromium, Firefox, and WebKit. A formal screen-reader audit and WCAG/VPAT statement are still on the roadmap."}},
-        {"@@type":"Question","name":"How is BlazorDX different from MudBlazor, Radzen, Telerik, or Syncfusion?","acceptedAnswer":{"@@type":"Answer","text":"BlazorDX is headless and two-tier: behavior and accessibility live in unstyled primitives, and styling is layered on through CSS variables. It avoids runtime reflection so it survives Native AOT and full trimming, and it bans cross-user singleton UI state by analyzer. It prioritizes auditability and a small AOT-safe core over raw component count."}},
+        {"@@type":"Question","name":"Does BlazorDX support trimming and WebAssembly AOT?","acceptedAnswer":{"@@type":"Answer","text":"The library projects set IsTrimmable and IsAotCompatible and build with warnings as errors, so a trim or AOT analyzer warning fails their build. CI publishes this demo with WebAssembly AOT and checks that its home page renders. Blazor WebAssembly uses WebAssembly AOT, and Native AOT does not apply to it. The Blazor WebAssembly SDK hides trim warnings when an app publishes, unless the app sets SuppressTrimAnalysisWarnings to false."}},
+        {"@@type":"Question","name":"Is BlazorDX accessible?","acceptedAnswer":{"@@type":"Answer","text":"Partly verified. The primitives handle keyboard operation, focus and WAI-ARIA roles. CI runs axe-core with the WCAG 2.2 A and AA rules on the demo pages in Chromium, Firefox and WebKit, and any serious or critical finding fails the build. Automated checks find only part of what WCAG asks. No one has audited BlazorDX with a screen reader yet, and there is no VPAT."}},
+        {"@@type":"Question","name":"How is BlazorDX different from MudBlazor, Radzen, Telerik, or Syncfusion?","acceptedAnswer":{"@@type":"Answer","text":"BlazorDX is headless and two-tier. Unstyled primitives own behavior and ARIA, and the styled Dx* components on top read CSS variables, so you can restyle them or render your own markup over a primitive. Its Roslyn analyzers fail the build on a .cs file over 1000 lines and on new MarkupString(x) or (MarkupString)x in a .cs file when x is not constant. They do not check .razor markup. A third rule warns on AddSingleton<T>() when the name of T ends in State or Store. It is still a beta, and those 4 libraries are released products."}},
+        {"@@type":"Question","name":"Is BlazorDX related to DevExpress?","acceptedAnswer":{"@@type":"Answer","text":"No. BlazorDX is not affiliated with DevExpress. Some class names are the same in both libraries, such as DxButton and DxScheduler. In a C# file that imports both namespaces, a shared name is ambiguous and the compiler reports error CS0104. A using alias resolves it, for example using DxButton = BlazorDX.Components.DxButton; at the top of the file. In Razor markup, write the full name as the tag, such as BlazorDX.Components.DxButton."}},
         {"@@type":"Question","name":"How do I install BlazorDX?","acceptedAnswer":{"@@type":"Answer","text":"Add the BlazorDX.Components NuGet package, register services with AddBlazorDXCompute in both the server and WebAssembly client Program.cs, and link the component CSS in App.razor. Then mark a row type with the GridRow attribute and the source generator emits a reflection-free grid accessor."}},
         {"@@type":"Question","name":"Can AI assistants generate BlazorDX code?","acceptedAnswer":{"@@type":"Answer","text":"Yes. BlazorDX ships an LLM context guide, a single Markdown file at /blazordx-llms.md, describing the rules, source-generator patterns, and component usage an assistant needs to generate correct code. Forms also project into Model Context Protocol tools an assistant can call."}}
       ]
@@ -48,19 +46,18 @@
       ]
     }
     </script>
-</HeadContent>
+</PageMeta>
 
-<section class="dx-section" style="max-width:760px; margin:0 auto">
-    <h1>BlazorDX — frequently asked questions</h1>
-    <p class="dx-section-sub">Straight answers about the component system, its license, AOT/trimming, accessibility, and how it compares.</p>
+<section class="dx-section">
+    <h1>BlazorDX frequently asked questions</h1>
 
     @foreach (Qa qa in Faqs)
     {
-        <h2 style="font-size:18px; margin:26px 0 6px">@qa.Q</h2>
-        <p style="margin:0; color:#334155; line-height:1.6">@qa.A</p>
+        <h2>@qa.Q</h2>
+        <p>@qa.A</p>
     }
 
-    <p class="dx-demo-meta" style="margin-top:32px">
+    <p class="dx-demo-meta">
         More: the <a href="/docs">documentation</a>, the live <a href="/app">TicketDesk demo</a>,
         and the AI context guide at <a href="/blazordx-llms.md" download>/blazordx-llms.md</a>.
     </p>
@@ -72,12 +69,13 @@
     // Kept identical to the FAQPage JSON-LD above (visible content must match the schema).
     private static readonly Qa[] Faqs =
     {
-        new("What is BlazorDX?", "BlazorDX is a secure-by-default, headless, AOT-safe Blazor component system for .NET 10. It uses C# source generators for zero runtime reflection, a Rust-to-WebAssembly tier for heavy compute, and a thin TypeScript DOM bridge. It is MIT-licensed and currently in beta."),
-        new("Is BlazorDX free? What license does it use?", "Yes. BlazorDX is free and open source under the MIT license, including the full component library, source generators, Rust compute, and tooling. There are no license keys and no paid tiers gating the code; optional commercial support is available separately."),
+        new("What is BlazorDX?", "BlazorDX is a headless Blazor component library for .NET 10 with 150+ components. Grid and form binding come from C# source generators, so the library's own code uses no reflection. In the browser, the grid's numeric column sorts and totals run in Rust compiled to WebAssembly. It is MIT-licensed and in beta."),
+        new("Is BlazorDX free? What license does it use?", "Yes. BlazorDX is free and open source under the MIT license, including the component library, the source generators, the Rust compute code and the tooling. There are no license keys and no paid editions. Commercial support is available by arrangement."),
         new("Is BlazorDX production-ready?", "Not yet. BlazorDX is a beta, built with substantial AI assistance and only lightly tested. It is published for evaluation and feedback and is not recommended for production workloads."),
-        new("Does BlazorDX support Native AOT and IL trimming?", "Yes. BlazorDX is designed to be AOT-safe and trim-clean: binding and serialization are source-generated rather than reflection-based, and a Release publish trims the WebAssembly client with zero IL trim warnings."),
-        new("Is BlazorDX accessible?", "Accessibility is built in. Tier-1 primitives own WAI-ARIA roles, keyboard navigation, focus management, and roving tabindex, and automated axe-core checks run in CI across Chromium, Firefox, and WebKit. A formal screen-reader audit and WCAG/VPAT statement are still on the roadmap."),
-        new("How is BlazorDX different from MudBlazor, Radzen, Telerik, or Syncfusion?", "BlazorDX is headless and two-tier: behavior and accessibility live in unstyled primitives, and styling is layered on through CSS variables. It avoids runtime reflection so it survives Native AOT and full trimming, and it bans cross-user singleton UI state by analyzer. It prioritizes auditability and a small AOT-safe core over raw component count."),
+        new("Does BlazorDX support trimming and WebAssembly AOT?", "The library projects set IsTrimmable and IsAotCompatible and build with warnings as errors, so a trim or AOT analyzer warning fails their build. CI publishes this demo with WebAssembly AOT and checks that its home page renders. Blazor WebAssembly uses WebAssembly AOT, and Native AOT does not apply to it. The Blazor WebAssembly SDK hides trim warnings when an app publishes, unless the app sets SuppressTrimAnalysisWarnings to false."),
+        new("Is BlazorDX accessible?", "Partly verified. The primitives handle keyboard operation, focus and WAI-ARIA roles. CI runs axe-core with the WCAG 2.2 A and AA rules on the demo pages in Chromium, Firefox and WebKit, and any serious or critical finding fails the build. Automated checks find only part of what WCAG asks. No one has audited BlazorDX with a screen reader yet, and there is no VPAT."),
+        new("How is BlazorDX different from MudBlazor, Radzen, Telerik, or Syncfusion?", "BlazorDX is headless and two-tier. Unstyled primitives own behavior and ARIA, and the styled Dx* components on top read CSS variables, so you can restyle them or render your own markup over a primitive. Its Roslyn analyzers fail the build on a .cs file over 1000 lines and on new MarkupString(x) or (MarkupString)x in a .cs file when x is not constant. They do not check .razor markup. A third rule warns on AddSingleton<T>() when the name of T ends in State or Store. It is still a beta, and those 4 libraries are released products."),
+        new("Is BlazorDX related to DevExpress?", "No. BlazorDX is not affiliated with DevExpress. Some class names are the same in both libraries, such as DxButton and DxScheduler. In a C# file that imports both namespaces, a shared name is ambiguous and the compiler reports error CS0104. A using alias resolves it, for example using DxButton = BlazorDX.Components.DxButton; at the top of the file. In Razor markup, write the full name as the tag, such as BlazorDX.Components.DxButton."),
         new("How do I install BlazorDX?", "Add the BlazorDX.Components NuGet package, register services with AddBlazorDXCompute in both the server and WebAssembly client Program.cs, and link the component CSS in App.razor. Then mark a row type with the GridRow attribute and the source generator emits a reflection-free grid accessor."),
         new("Can AI assistants generate BlazorDX code?", "Yes. BlazorDX ships an LLM context guide, a single Markdown file at /blazordx-llms.md, describing the rules, source-generator patterns, and component usage an assistant needs to generate correct code. Forms also project into Model Context Protocol tools an assistant can call."),
     };

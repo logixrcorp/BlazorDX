@@ -6,7 +6,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>The visual query builder edits its bound tree in place.</summary>
-public sealed class DxQueryBuilderTests : TestContext
+public sealed class DxQueryBuilderTests : AsyncBunitContext
 {
     private static IReadOnlyList<QueryField> Fields() =>
     [
@@ -15,7 +15,7 @@ public sealed class DxQueryBuilderTests : TestContext
     ];
 
     private IRenderedComponent<DxQueryBuilder> Render(QueryGroup root) =>
-        RenderComponent<DxQueryBuilder>(parameters => parameters
+        Render<DxQueryBuilder>(parameters => parameters
             .Add(q => q.Fields, Fields())
             .Add(q => q.Root, root));
 

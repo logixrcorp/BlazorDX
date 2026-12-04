@@ -11,7 +11,7 @@ namespace BlazorDX.Integrations.PowerBI.Tests;
 /// browser-bound config (embed URL + embed token) once it has one, and is a clean
 /// no-op off browser where the <see cref="NullPowerBiInterop"/> is used.
 /// </summary>
-public sealed class DxPowerBiReportTests : TestContext
+public sealed class DxPowerBiReportTests : BunitContext
 {
     private sealed class RecordingInterop : IPowerBiInterop
     {
@@ -45,7 +45,7 @@ public sealed class DxPowerBiReportTests : TestContext
     {
         Services.AddScoped<IPowerBiInterop>(_ => new RecordingInterop());
 
-        IRenderedComponent<DxPowerBiReport> cut = RenderComponent<DxPowerBiReport>(p => p
+        IRenderedComponent<DxPowerBiReport> cut = Render<DxPowerBiReport>(p => p
             .Add(c => c.EmbedConfig, SampleConfig)
             .Add(c => c.Label, "Quarterly Revenue"));
 
@@ -61,7 +61,7 @@ public sealed class DxPowerBiReportTests : TestContext
     {
         Services.AddScoped<IPowerBiInterop>(_ => new RecordingInterop());
 
-        IRenderedComponent<DxPowerBiReport> cut = RenderComponent<DxPowerBiReport>(p => p
+        IRenderedComponent<DxPowerBiReport> cut = Render<DxPowerBiReport>(p => p
             .Add(c => c.EmbedConfig, SampleConfig)
             .Add(c => c.Label, "   "));
 
@@ -75,7 +75,7 @@ public sealed class DxPowerBiReportTests : TestContext
         // loading state, so we can observe it.
         Services.AddScoped<IPowerBiInterop>(_ => new StallingInterop());
 
-        IRenderedComponent<DxPowerBiReport> cut = RenderComponent<DxPowerBiReport>(p => p
+        IRenderedComponent<DxPowerBiReport> cut = Render<DxPowerBiReport>(p => p
             .Add(c => c.EmbedConfig, SampleConfig));
 
         var loading = cut.Find(".dx-powerbi-loading");
@@ -87,8 +87,59 @@ public sealed class DxPowerBiReportTests : TestContext
     private sealed class StallingInterop : IPowerBiInterop
     {
         private readonly TaskCompletionSource _never = new();
+        public int Embeds { get; private set; }
         public ValueTask EnsureLoadedAsync() => ValueTask.CompletedTask;
-        public ValueTask EmbedAsync(string elementId, string configJson) => new(_never.Task);
+        public ValueTask EmbedAsync(string elementId, string configJson)
+        {
+            Embeds++;
+            return new(_never.Task);
+        }
+
+        public ValueTask UnmountAsync(string elementId) => ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public void A_render_while_the_report_loads_does_not_embed_it_a_second_time()
+    {
+        // EmbedAsync stays pending until the report renders; a render meanwhile must not start another.
+        var interop = new StallingInterop();
+        Services.AddScoped<IPowerBiInterop>(_ => interop);
+
+        IRenderedComponent<DxPowerBiReport> cut = Render<DxPowerBiReport>(p => p.Add(c => c.EmbedConfig, SampleConfig));
+        cut.Render(p => p.Add(c => c.Label, "Quarterly Revenue"));
+
+        Assert.Equal(1, interop.Embeds);
+    }
+
+    [Fact]
+    public void Loading_text_clears_once_the_report_has_rendered()
+    {
+        // EmbedAsync completes when the wrapper sees the report's "rendered" event. The loading
+        // text used to stay above the report because nothing re-rendered after it.
+        Services.AddScoped<IPowerBiInterop>(_ => new RecordingInterop());
+
+        IRenderedComponent<DxPowerBiReport> cut = Render<DxPowerBiReport>(p => p.Add(c => c.EmbedConfig, SampleConfig));
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".dx-powerbi-loading")));
+        Assert.Empty(cut.FindAll(".dx-powerbi-error"));
+    }
+
+    [Fact]
+    public void A_report_that_fails_to_load_replaces_the_loading_text_with_an_alert()
+    {
+        Services.AddScoped<IPowerBiInterop>(_ => new FailingInterop());
+
+        IRenderedComponent<DxPowerBiReport> cut = Render<DxPowerBiReport>(p => p.Add(c => c.EmbedConfig, SampleConfig));
+
+        cut.WaitForAssertion(() => Assert.Equal("alert", cut.Find(".dx-powerbi-error").GetAttribute("role")));
+        Assert.Empty(cut.FindAll(".dx-powerbi-loading"));
+    }
+
+    private sealed class FailingInterop : IPowerBiInterop
+    {
+        public ValueTask EnsureLoadedAsync() => ValueTask.CompletedTask;
+        public ValueTask EmbedAsync(string elementId, string configJson) =>
+            ValueTask.FromException(new InvalidOperationException("the report reported an error while loading."));
         public ValueTask UnmountAsync(string elementId) => ValueTask.CompletedTask;
     }
 
@@ -98,7 +149,7 @@ public sealed class DxPowerBiReportTests : TestContext
         var interop = new RecordingInterop();
         Services.AddScoped<IPowerBiInterop>(_ => interop);
 
-        RenderComponent<DxPowerBiReport>(p => p.Add(c => c.EmbedConfig, SampleConfig));
+        Render<DxPowerBiReport>(p => p.Add(c => c.EmbedConfig, SampleConfig));
 
         var embed = Assert.Single(interop.Embeds);
         // The embed token + URL (browser-bound by design) reached the wrapper.
@@ -116,7 +167,7 @@ public sealed class DxPowerBiReportTests : TestContext
         // be silent no-ops.
         Services.AddScoped<IPowerBiInterop, NullPowerBiInterop>();
 
-        IRenderedComponent<DxPowerBiReport> cut = RenderComponent<DxPowerBiReport>(p => p
+        IRenderedComponent<DxPowerBiReport> cut = Render<DxPowerBiReport>(p => p
             .Add(c => c.EmbedConfig, SampleConfig));
 
         // Container still renders so the SSR markup is sound.
@@ -131,7 +182,7 @@ public sealed class DxPowerBiReportTests : TestContext
         var interop = new RecordingInterop();
         Services.AddScoped<IPowerBiInterop>(_ => interop);
 
-        IRenderedComponent<DxPowerBiReport> cut = RenderComponent<DxPowerBiReport>(p => p
+        IRenderedComponent<DxPowerBiReport> cut = Render<DxPowerBiReport>(p => p
             .Add(c => c.EmbedConfig, SampleConfig));
         string id = cut.Find(".dx-powerbi-frame").GetAttribute("id")!;
 

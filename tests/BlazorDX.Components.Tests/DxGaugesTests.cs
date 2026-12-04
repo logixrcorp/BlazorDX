@@ -1,16 +1,18 @@
 using BlazorDX.Components;
 using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Xunit;
 
 namespace BlazorDX.Components.Tests;
 
-/// <summary>Sparkline and gauge rendering (pure SVG, no services).</summary>
-public sealed class DxGaugesTests : TestContext
+/// <summary>Sparkline and gauge rendering (pure SVG; services only for the localized default names).</summary>
+public sealed class DxGaugesTests : AsyncBunitContext
 {
     [Fact]
     public void Sparkline_line_renders_a_polyline_with_a_point_per_value()
     {
-        IRenderedComponent<DxSparkline> spark = RenderComponent<DxSparkline>(parameters => parameters
+        IRenderedComponent<DxSparkline> spark = Render<DxSparkline>(parameters => parameters
             .Add(s => s.Points, new[] { new ChartPoint(Y: 1), new ChartPoint(Y: 3), new ChartPoint(Y: 2), new ChartPoint(Y: 5) }));
 
         string[] points = spark.Find("polyline").GetAttribute("points")!
@@ -21,7 +23,7 @@ public sealed class DxGaugesTests : TestContext
     [Fact]
     public void Sparkline_bar_renders_a_rect_per_value()
     {
-        IRenderedComponent<DxSparkline> spark = RenderComponent<DxSparkline>(parameters => parameters
+        IRenderedComponent<DxSparkline> spark = Render<DxSparkline>(parameters => parameters
             .Add(s => s.Points, new[] { new ChartPoint(Y: 1), new ChartPoint(Y: 3), new ChartPoint(Y: 2) })
             .Add(s => s.Variant, "bar"));
 
@@ -31,7 +33,7 @@ public sealed class DxGaugesTests : TestContext
     [Fact]
     public void RadialGauge_reports_meter_semantics()
     {
-        IRenderedComponent<DxRadialGauge> gauge = RenderComponent<DxRadialGauge>(parameters => parameters
+        IRenderedComponent<DxRadialGauge> gauge = Render<DxRadialGauge>(parameters => parameters
             .Add(g => g.Value, 72)
             .Add(g => g.Label, "CPU"));
 
@@ -48,7 +50,7 @@ public sealed class DxGaugesTests : TestContext
     [Fact]
     public void RadialGauge_at_minimum_draws_no_value_arc()
     {
-        IRenderedComponent<DxRadialGauge> gauge = RenderComponent<DxRadialGauge>(parameters => parameters
+        IRenderedComponent<DxRadialGauge> gauge = Render<DxRadialGauge>(parameters => parameters
             .Add(g => g.Value, 0));
 
         Assert.Empty(gauge.FindAll(".dx-gauge-value"));   // zero-length arc is omitted
@@ -57,9 +59,9 @@ public sealed class DxGaugesTests : TestContext
     [Fact]
     public void LinearGauge_fill_width_scales_with_value()
     {
-        IRenderedComponent<DxLinearGauge> half = RenderComponent<DxLinearGauge>(parameters => parameters
+        IRenderedComponent<DxLinearGauge> half = Render<DxLinearGauge>(parameters => parameters
             .Add(g => g.Value, 50).Add(g => g.Width, 200));
-        IRenderedComponent<DxLinearGauge> full = RenderComponent<DxLinearGauge>(parameters => parameters
+        IRenderedComponent<DxLinearGauge> full = Render<DxLinearGauge>(parameters => parameters
             .Add(g => g.Value, 100).Add(g => g.Width, 200));
 
         double halfW = double.Parse(half.Find(".dx-gauge-fill").GetAttribute("width")!,
@@ -80,7 +82,7 @@ public sealed class DxGaugesTests : TestContext
             new GaugeZone(80, "#d97706"),
             new GaugeZone(100, "#dc2626"),
         ];
-        IRenderedComponent<DxLinearGauge> gauge = RenderComponent<DxLinearGauge>(parameters => parameters
+        IRenderedComponent<DxLinearGauge> gauge = Render<DxLinearGauge>(parameters => parameters
             .Add(g => g.Value, 95)
             .Add(g => g.Zones, zones));
 
@@ -91,12 +93,29 @@ public sealed class DxGaugesTests : TestContext
     [Fact]
     public void LinearGauge_reports_meter_semantics()
     {
-        IRenderedComponent<DxLinearGauge> gauge = RenderComponent<DxLinearGauge>(parameters => parameters
+        IRenderedComponent<DxLinearGauge> gauge = Render<DxLinearGauge>(parameters => parameters
             .Add(g => g.Value, 30)
             .Add(g => g.AriaLabel, "Memory"));
 
         var svg = gauge.Find("[role=meter]");
         Assert.Equal("30", svg.GetAttribute("aria-valuenow"));
         Assert.Equal("Memory", svg.GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void A_gauge_without_a_name_gets_a_default_one()
+    {
+        // A meter must have an accessible name (axe aria-meter-name).
+        Assert.Equal("Linear gauge", Render<DxLinearGauge>(p => p.Add(g => g.Value, 30)).Find("[role=meter]").GetAttribute("aria-label"));
+        Assert.Equal("Radial gauge", Render<DxRadialGauge>(p => p.Add(g => g.Value, 30)).Find("[role=meter]").GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void The_default_gauge_names_are_localized()
+    {
+        Services.AddSingleton<IStringLocalizer<DxChartResources>>(new FakeStringLocalizer<DxChartResources>());
+
+        Assert.Equal("§§LINEARGAUGELABEL§§", Render<DxLinearGauge>(p => p.Add(g => g.Value, 30)).Find("[role=meter]").GetAttribute("aria-label"));
+        Assert.Equal("§§RADIALGAUGELABEL§§", Render<DxRadialGauge>(p => p.Add(g => g.Value, 30)).Find("[role=meter]").GetAttribute("aria-label"));
     }
 }

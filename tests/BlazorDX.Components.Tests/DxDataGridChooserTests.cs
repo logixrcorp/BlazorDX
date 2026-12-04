@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Column chooser: toggling visibility hides columns everywhere.</summary>
-public sealed class DxDataGridChooserTests : TestContext
+public sealed class DxDataGridChooserTests : AsyncBunitContext
 {
     public DxDataGridChooserTests()
     {
@@ -23,7 +23,7 @@ public sealed class DxDataGridChooserTests : TestContext
     ];
 
     private IRenderedComponent<DxDataGrid<WidgetRow>> Render() =>
-        RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.ShowColumnChooser, true));
@@ -105,7 +105,7 @@ public sealed class DxDataGridChooserTests : TestContext
         var dom = new CaptureDom(content => csv = content);
         Services.AddScoped<IGridDomInterop>(_ => dom);
 
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.ShowColumnChooser, true)

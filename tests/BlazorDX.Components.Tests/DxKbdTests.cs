@@ -7,12 +7,12 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Rendering of the &lt;kbd&gt; key-cap component: splitting, prettifying, a11y label.</summary>
-public sealed class DxKbdTests : TestContext
+public sealed class DxKbdTests : AsyncBunitContext
 {
     [Fact]
     public void Splits_the_combo_into_one_kbd_per_key()
     {
-        IRenderedComponent<DxKbd> kbd = RenderComponent<DxKbd>(p => p.Add(c => c.Combo, "Ctrl+Shift+P"));
+        IRenderedComponent<DxKbd> kbd = Render<DxKbd>(p => p.Add(c => c.Combo, "Ctrl+Shift+P"));
 
         var keys = kbd.FindAll("kbd.dx-kbd");
         Assert.Equal(3, keys.Count);
@@ -25,7 +25,7 @@ public sealed class DxKbdTests : TestContext
     [Fact]
     public void Prettifies_special_keys()
     {
-        IRenderedComponent<DxKbd> kbd = RenderComponent<DxKbd>(p => p.Add(c => c.Combo, "Cmd+ArrowUp"));
+        IRenderedComponent<DxKbd> kbd = Render<DxKbd>(p => p.Add(c => c.Combo, "Cmd+ArrowUp"));
 
         var keys = kbd.FindAll("kbd.dx-kbd");
         Assert.Equal("⌘", keys[0].TextContent);
@@ -35,7 +35,7 @@ public sealed class DxKbdTests : TestContext
     [Fact]
     public void Exposes_a_spoken_aria_label()
     {
-        IRenderedComponent<DxKbd> kbd = RenderComponent<DxKbd>(p => p.Add(c => c.Combo, "Ctrl+ArrowLeft"));
+        IRenderedComponent<DxKbd> kbd = Render<DxKbd>(p => p.Add(c => c.Combo, "Ctrl+ArrowLeft"));
 
         Assert.Equal("Control plus Left arrow", kbd.Find(".dx-kbd-combo").GetAttribute("aria-label"));
     }
@@ -43,7 +43,7 @@ public sealed class DxKbdTests : TestContext
     [Fact]
     public void Empty_combo_renders_no_keys()
     {
-        IRenderedComponent<DxKbd> kbd = RenderComponent<DxKbd>(p => p.Add(c => c.Combo, ""));
+        IRenderedComponent<DxKbd> kbd = Render<DxKbd>(p => p.Add(c => c.Combo, ""));
 
         Assert.Empty(kbd.FindAll("kbd"));
     }
@@ -57,7 +57,7 @@ public sealed class DxKbdTests : TestContext
         // arms rather than at AddContent/AddAttribute call sites.
         Services.AddSingleton<IStringLocalizer<DxKbd>>(new FakeStringLocalizer<DxKbd>());
 
-        IRenderedComponent<DxKbd> kbd = RenderComponent<DxKbd>(p => p.Add(c => c.Combo, "Ctrl"));
+        IRenderedComponent<DxKbd> kbd = Render<DxKbd>(p => p.Add(c => c.Combo, "Ctrl"));
 
         Assert.Contains("§§KEYCAPCONTROL§§", kbd.Markup);
         // The spoken form is a separate key: a screen reader must not be given the abbreviation.
@@ -70,7 +70,7 @@ public sealed class DxKbdTests : TestContext
         // The real factory, so this proves DxKbd.resx's own values round-trip.
         Services.AddLocalization();
 
-        IRenderedComponent<DxKbd> kbd = RenderComponent<DxKbd>(p => p.Add(c => c.Combo, "Ctrl+Shift"));
+        IRenderedComponent<DxKbd> kbd = Render<DxKbd>(p => p.Add(c => c.Combo, "Ctrl+Shift"));
 
         Assert.Equal("Ctrl", kbd.FindAll("kbd.dx-kbd")[0].TextContent);
         Assert.Equal("Control plus Shift", kbd.Find(".dx-kbd-combo").GetAttribute("aria-label"));

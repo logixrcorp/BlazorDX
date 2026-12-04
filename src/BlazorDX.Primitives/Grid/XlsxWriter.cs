@@ -16,7 +16,7 @@ namespace BlazorDX.Primitives.Grid;
 /// an invariant number (so "10" becomes a real numeric cell while "007" stays
 /// text). The first row is rendered bold via a single styled cell format.
 /// </remarks>
-internal static class XlsxWriter
+public static class XlsxWriter
 {
     private const string SpreadsheetMl =
         "http://schemas.openxmlformats.org/spreadsheetml/2006/main";

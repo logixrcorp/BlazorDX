@@ -1,0 +1,206 @@
+/* rtl-clean — logical properties only. The SVG itself is never mirrored under dir="rtl":
+   east stays to the right, so its coordinates are geographic, not inline-direction. */
+
+/* DxMap / DxTileMap. Five value classes mix the accent into the surface, so a theme (and dark
+   mode) recolours the whole scale. Colour is never the only signal: every value is also text,
+   and "no data" is a dashed border as well as a neutral fill. */
+.dx-map {
+  max-inline-size: 100%;
+  color: var(--dx-text, #0f172a);
+}
+
+.dx-map-c0 { --dx-map-fill: color-mix(in srgb, var(--dx-accent, #2563eb) 12%, var(--dx-surface, #ffffff)); }
+.dx-map-c1 { --dx-map-fill: color-mix(in srgb, var(--dx-accent, #2563eb) 32%, var(--dx-surface, #ffffff)); }
+.dx-map-c2 { --dx-map-fill: color-mix(in srgb, var(--dx-accent, #2563eb) 52%, var(--dx-surface, #ffffff)); }
+.dx-map-c3 { --dx-map-fill: color-mix(in srgb, var(--dx-accent, #2563eb) 76%, var(--dx-surface, #ffffff)); }
+.dx-map-c4 { --dx-map-fill: var(--dx-accent, #2563eb); }
+.dx-map-none { --dx-map-fill: var(--dx-surface-alt, #f8fafc); }
+
+.dx-map-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border: 1px solid var(--dx-border, #e2e8f0);
+  border-radius: var(--dx-radius, 8px);
+  background: var(--dx-surface, #ffffff);
+}
+.dx-map-svg:focus-visible {
+  outline: 2px solid var(--dx-accent, #2563eb);
+  outline-offset: 2px;
+}
+
+/* Borders stay visible at every fill: the muted text colour holds 3:1 against the surface. */
+.dx-map-region,
+.dx-map-tile {
+  fill: var(--dx-map-fill);
+  stroke: var(--dx-text-muted, #475569);
+  stroke-width: 0.75;
+  stroke-linejoin: round;
+  cursor: pointer;
+}
+.dx-map-region.dx-map-none,
+.dx-map-tile.dx-map-none {
+  stroke-dasharray: 3 2;
+}
+.dx-map-point {
+  fill: var(--dx-accent, #2563eb);
+  fill-opacity: 0.55;
+  stroke: var(--dx-surface, #ffffff);
+  stroke-width: 1.5;
+  cursor: pointer;
+}
+
+/* Highlight and selection (Highlight / Selected, as the charts'): a mark the highlight leaves out
+   fades, one it or the selection holds is outlined in the text colour, so the two differ by more
+   than colour (WCAG 1.4.1); a tile fades its square, never its text. :where() lets the focus
+   outline below win on the focused mark. */
+:where(.dx-map-region, .dx-map-point).dx-chart-dim,
+:where(.dx-map-tile).dx-chart-dim > rect { opacity: 0.3; }
+:where(.dx-map-region, .dx-map-point, .dx-map-tile).dx-chart-hl {
+  stroke: var(--dx-text, #0f172a);
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+
+/* The focused shape: a thick outline in the text colour, redrawn on top by a <use>. */
+.dx-map-active {
+  stroke: var(--dx-text, #0f172a);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.dx-map-ring {
+  pointer-events: none;
+}
+
+/* GeoProjectionKind.AlbersUsa's frames around Alaska and Hawaii: decoration, as thin as a border. */
+.dx-map-inset {
+  fill: none;
+  stroke: var(--dx-text-muted, #475569);
+  stroke-width: 0.75;
+}
+
+/* Tile text sits on a halo of the surface colour, so it keeps its contrast on every fill. It
+   overrides the stroke and fill the tile group hands down to its rect. */
+.dx-map-tile-code,
+.dx-map-tile-value {
+  fill: var(--dx-text, #0f172a);
+  paint-order: stroke;
+  stroke: var(--dx-surface, #ffffff);
+  stroke-width: 3px;
+  stroke-dasharray: none;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.dx-map-tile-code { font-size: 14px; font-weight: 600; }
+.dx-map-tile-value { font-size: 10px; direction: ltr; } /* "-2.5", not "2.5-", under RTL */
+
+.dx-map-status {
+  min-block-size: 1.5em;
+  margin-block: 6px 0;
+  font-size: 14px;
+}
+
+.dx-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.dx-map-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dx-map-swatch {
+  inline-size: 18px;
+  block-size: 12px;
+  background: var(--dx-map-fill);
+  border: 1px solid var(--dx-text-muted, #475569);
+}
+.dx-map-swatch.dx-map-none {
+  border-style: dashed;
+}
+
+.dx-map-data {
+  margin-block-start: 8px;
+  font-size: 13px;
+}
+.dx-map-data summary {
+  padding-block: 4px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dx-map-table {
+  border-collapse: collapse;
+  margin-block: 6px 10px;
+}
+.dx-map-table caption {
+  text-align: start;
+  font-weight: 600;
+  padding-block-end: 4px;
+}
+.dx-map-table th,
+.dx-map-table td {
+  padding: 3px 10px;
+  border-block-end: 1px solid var(--dx-border, #e2e8f0);
+  text-align: start;
+}
+.dx-map-table td {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* DxMap Zoomable. Lines keep their width on screen at any zoom, as the bubbles keep their size.
+   A custom property, as vector-effect is not inherited: the focus ring's copy of a shape, in its
+   <use>'s shadow tree, matches no selector through the map's classes but inherits through it. A
+   zoomed map takes a touch drag as a pan; at full view it leaves it to the page's scroll. */
+.dx-map-zoomable {
+  --dx-map-stroke-effect: non-scaling-stroke;
+}
+.dx-map-region,
+.dx-map-point,
+.dx-map-inset {
+  vector-effect: var(--dx-map-stroke-effect, none);
+}
+.dx-map-zoomed .dx-map-svg {
+  touch-action: none;
+}
+
+/* The zoom bar: every button at least 24 x 24 px (WCAG 2.5.8), and the level as text. */
+.dx-map-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 6px;
+  font-size: 13px;
+}
+.dx-map-zoom-btn {
+  min-inline-size: 28px;
+  min-block-size: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--dx-text-muted, #475569);
+  border-radius: 4px;
+  background: var(--dx-surface, #ffffff);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.dx-map-zoom-btn:hover {
+  background: var(--dx-surface-alt, #f8fafc);
+}
+.dx-map-zoom-btn:focus-visible {
+  outline: 2px solid var(--dx-accent, #2563eb);
+  outline-offset: 1px;
+}
+.dx-map-zoom-symbol {
+  padding-inline: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+.dx-map-zoom-level {
+  font-variant-numeric: tabular-nums;
+}

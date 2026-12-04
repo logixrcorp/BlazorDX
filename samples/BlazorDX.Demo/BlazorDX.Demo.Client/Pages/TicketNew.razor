@@ -1,64 +1,54 @@
 @page "/app/new"
-@layout TicketDeskLayout
 @rendermode InteractiveWebAssembly
 @inject TicketStore Store
 @inject NavigationManager Nav
 @inject ToastService Toasts
 
-<PageTitle>Service Desk — New record</PageTitle>
+<PageMeta Title="New TicketDesk record"
+          Description="A TicketDesk record form rendered and validated from one [DxFormModel], which is also an AI tool. Priority comes from impact and urgency." />
 
-<div class="td-head">
-    <div>
-        <h1>New record</h1>
-        <p>One <code>[DxFormModel]</code> renders this form, validates it, and is the <code>open_record</code> MCP/AI tool. Priority is <strong>derived</strong> from Impact × Urgency — see the matrix.</p>
-    </div>
-</div>
+<TicketDeskNav />
+<h1>New record</h1>
+<p class="dx-demo-meta">One <code>[DxFormModel]</code> class renders this form, validates it, and describes it as an AI tool named <code>open_record</code>. Priority is <strong>derived</strong> from Impact × Urgency, as the matrix shows.</p>
 
-<div class="td-detail">
-    <div class="td-detail-main" style="max-width:640px">
-        <div class="td-card">
-            <DxForm TModel="NewTicket" Model="model" Descriptor="descriptor" ValidateOnChange="true"
-                    OnValidSubmit="Submit" SubmitText="Create record">
-                <DxFormSection Title="Record">
-                    <DxFormField Name="Type" />
-                    <DxFormField Name="ShortDescription" />
-                    <DxFormField Name="Description" />
-                </DxFormSection>
-                <DxFormSection Title="Prioritization &amp; routing">
-                    <DxFormGrid Columns="2">
-                        <DxFormField Name="Impact" />
-                        <DxFormField Name="Urgency" />
-                        <DxFormField Name="Requester" />
-                        <DxFormField Name="ConfigItem" />
-                    </DxFormGrid>
-                </DxFormSection>
-            </DxForm>
-        </div>
-    </div>
+<div class="app-detail">
+    <DxForm TModel="NewTicket" Model="model" Descriptor="descriptor" ValidateOnChange="true"
+            OnValidSubmit="Submit" SubmitText="Create record">
+        <DxFormSection Title="Record">
+            <DxFormField Name="Type" />
+            <DxFormField Name="ShortDescription" />
+            <DxFormField Name="Description" />
+        </DxFormSection>
+        <DxFormSection Title="Prioritization &amp; routing">
+            <DxFormGrid Columns="2">
+                <DxFormField Name="Impact" />
+                <DxFormField Name="Urgency" />
+                <DxFormField Name="Requester" />
+                <DxFormField Name="ConfigItem" />
+            </DxFormGrid>
+        </DxFormSection>
+    </DxForm>
 
-    <aside class="td-side">
-        <div class="td-card">
-            <h2>Priority matrix</h2>
-            <table class="td-matrix-table">
-                <thead>
-                    <tr><th></th><th>U: High</th><th>Med</th><th>Low</th></tr>
-                </thead>
-                <tbody>
-                    @foreach (Impact imp in new[] { Impact.High, Impact.Medium, Impact.Low })
-                    {
-                        <tr>
-                            <th>I: @imp</th>
-                            @foreach (Urgency urg in new[] { Urgency.High, Urgency.Medium, Urgency.Low })
-                            {
-                                Priority p = PriorityMatrix.Compute(imp, urg);
-                                <td><span class="@ItilUi.PriorityClass(p)">P@((int)p)</span></td>
-                            }
-                        </tr>
-                    }
-                </tbody>
-            </table>
-            <p class="dx-demo-meta" style="margin-top:10px">SLA targets follow the resulting priority (P1 = 4 h to resolve … P5 = 120 h).</p>
-        </div>
+    <aside>
+        <h2>Priority matrix</h2>
+        <table class="dx-docs-api">
+            <thead>
+                <tr><th>Impact</th><th>High urgency</th><th>Medium</th><th>Low</th></tr>
+            </thead>
+            <tbody>
+                @foreach (Impact imp in new[] { Impact.High, Impact.Medium, Impact.Low })
+                {
+                    <tr>
+                        <th scope="row">@imp</th>
+                        @foreach (Urgency urg in new[] { Urgency.High, Urgency.Medium, Urgency.Low })
+                        {
+                            <td>P@((int)PriorityMatrix.Compute(imp, urg))</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="dx-demo-meta">SLA targets follow the priority: a P1 has 4 hours to resolve and a P5 has 120.</p>
     </aside>
 </div>
 

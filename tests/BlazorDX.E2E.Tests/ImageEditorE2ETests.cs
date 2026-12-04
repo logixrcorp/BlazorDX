@@ -23,22 +23,29 @@ public sealed class ImageEditorE2ETests(PlaywrightFixture fx)
         IPage page = await fx.NewPageAsync();
         await page.GotoInteractiveAsync($"{fx.BaseUrl}/imageeditor", "canvas.dx-imgedit-canvas");
 
-        // Wait until the sample image has actually painted (non-zero canvas).
-        await page.WaitForFunctionAsync(
-            "() => { const c = document.querySelector('canvas.dx-imgedit-canvas'); return c && c.width > 0; }",
-            null, new PageWaitForFunctionOptions { Timeout = 30_000 });
-
-        bool isGray = await page.EvaluateAsync<bool>("""
-            async () => {
-              const btns = [...document.querySelectorAll('.dx-imgedit-btn')];
-              btns.find(b => b.textContent.trim() === 'Grayscale').click();
-              await new Promise(r => setTimeout(r, 400));
+        // Wait until the sample image has actually painted: a blank canvas reads transparent, and
+        // its width is never 0 (DX-5). A click before the load finishes is undone:
+        // the load resets every edit and repaints in colour.
+        await page.WaitForFunctionAsync("""
+            () => {
               const c = document.querySelector('canvas.dx-imgedit-canvas');
-              const p = c.getContext('2d').getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data;
-              return Math.abs(p[0] - p[1]) < 4 && Math.abs(p[1] - p[2]) < 4;   // R≈G≈B → grayscale
+              return !!c && c.getContext('2d').getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data[3] > 0;
+            }
+            """, null, new PageWaitForFunctionOptions { Timeout = 30_000 });
+
+        // Colour before the click, grey after it: a blank or already-grey centre proves nothing.
+        string why = await page.EvaluateAsync<string>("""
+            async () => {
+              const c = document.querySelector('canvas.dx-imgedit-canvas');
+              const px = () => c.getContext('2d').getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data;
+              const gray = p => Math.abs(p[0] - p[1]) < 4 && Math.abs(p[1] - p[2]) < 4;   // R≈G≈B → grayscale
+              if (gray(px())) return "The sample's centre pixel was already grey before Grayscale.";
+              [...document.querySelectorAll('.dx-imgedit-btn')].find(b => b.textContent.trim() === 'Grayscale').click();
+              for (let i = 0; i < 50 && !gray(px()); i++) await new Promise(r => setTimeout(r, 100));
+              return gray(px()) ? "" : "Grayscale did not desaturate the canvas pixels.";
             }
             """);
 
-        Assert.True(isGray, "Grayscale did not desaturate the canvas pixels.");
+        Assert.True(why.Length == 0, why);
     }
 }

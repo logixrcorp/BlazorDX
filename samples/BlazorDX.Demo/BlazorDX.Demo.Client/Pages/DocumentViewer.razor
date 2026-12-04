@@ -2,25 +2,23 @@
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 
-<PageTitle>Document viewer</PageTitle>
+<PageMeta Title="Blazor document viewer demo"
+          Description="DxDocumentViewer shows images with zoom, Markdown, text and code, and PDFs in the browser PDF viewer." />
 
 <h1>BlazorDX Document Viewer</h1>
 
 <p class="dx-demo-meta">
-    One viewer, many formats. <code>DxDocumentViewer</code> dispatches on each
-    document's kind: images render with zoom, Markdown through the safe
-    <code>DxMarkdown</code> renderer, text/code in a <code>&lt;pre&gt;</code>, and
-    PDFs in the browser's native viewer — no bundled PDF engine. Pick a document
-    from the sidebar.
+    <code>DxDocumentViewer</code> picks a renderer from each document's kind. Images
+    render with zoom, Markdown goes through the <code>DxMarkdown</code> renderer, text and
+    code go in a <code>&lt;pre&gt;</code>, and PDFs open in the browser's own viewer, so no
+    PDF engine is bundled. Pick a document from the sidebar.
 </p>
 
 <p class="dx-demo-meta">
-    The PDF and image kinds get a keyboard-accessible action toolbar — Download,
-    Print, and Open-in-new-tab — with labeled controls that meet the 24&times;24
-    target size and show a visible focus ring. The embedded frame carries a
-    <code>title</code> (its accessible name), and an explicit download link sits
-    below the viewer so assistive-technology users — and browsers with no inline
-    PDF plugin — can always get the file.
+    PDFs and images get a toolbar with Download, Print and Open in new tab. Its buttons are
+    labeled, work from the keyboard, are at least 24&times;24 pixels and show a focus ring.
+    The embedded frame's <code>title</code> is its accessible name. A download link below the
+    viewer gets the file to screen-reader users and to browsers that cannot show a PDF inline.
 </p>
 
 <DxDocumentViewer Documents="docs" />
@@ -42,13 +40,12 @@
         new("logo.svg", DocumentKind.Image, "data:image/svg+xml," + Uri.EscapeDataString(
             """
             <svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'>
-              <rect width='320' height='200' fill='#0f172a'/>
-              <circle cx='160' cy='100' r='64' fill='#2563eb'/>
+              <rect width='320' height='200' fill='#1f5c45'/>
               <text x='160' y='108' font-family='sans-serif' font-size='22' font-weight='700' fill='#fff' text-anchor='middle'>BlazorDX</text>
             </svg>
             """)),
         new("README.md", DocumentKind.Markdown,
-            "# BlazorDX\n\nA **headless, AOT-safe** Blazor component system.\n\n- Zero reflection\n- Rust-powered compute\n- 1000-line file cap\n\n[Learn more](/docs)"),
+            "## BlazorDX\n\nA **headless** Blazor component library for .NET 10.\n\n- No reflection in the library's own code\n- Rust for the grid's numeric sorts and totals\n- A 1000-line cap on .cs and .css files\n\n[Learn more](/docs)"),
         new("Program.cs", DocumentKind.Text,
             "var builder = WebApplication.CreateBuilder(args);\nbuilder.Services.AddBlazorDXCompute();\n\nvar app = builder.Build();\napp.MapRazorComponents<App>();\napp.Run();"),
         new("sample.pdf", DocumentKind.Pdf, SamplePdf),

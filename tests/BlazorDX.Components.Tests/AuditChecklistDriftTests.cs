@@ -25,7 +25,7 @@ namespace BlazorDX.Components.Tests;
 /// </remarks>
 public sealed class AuditChecklistDriftTests
 {
-    private static string RepositoryRoot()
+    internal static string RepositoryRoot()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "BlazorDX.slnx")))

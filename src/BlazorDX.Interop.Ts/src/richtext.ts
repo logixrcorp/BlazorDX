@@ -40,6 +40,28 @@ export function promptLink(): string {
 // applying the color (otherwise execCommand has nothing to format).
 let lastEditorRange: Range | null = null;
 
+// The toolbar's toggle commands, whose state at the selection it exposes as aria-pressed.
+const TOGGLES = ["bold", "italic", "underline", "strikeThrough"];
+
+// The toggles the browser reports on at the current selection, comma-separated ("bold,italic").
+// queryCommandState is execCommand's own read side, so it says what a toggle click will undo.
+export function formatState(): string {
+  return TOGGLES.filter((command) => document.queryCommandState(command)).join(",");
+}
+
+// Each surface's subscribeSelection callback. Weak, so a surface that leaves the DOM takes its
+// .NET callback with it.
+const selectionWatchers = new WeakMap<Node, (formats: string) => void>();
+
+// Reports each selection change inside the editor surface to .NET with formatState(), so the
+// toolbar's aria-pressed follows the caret.
+export function subscribeSelection(elementId: string, onChange: (formats: string) => void): void {
+  const el = document.getElementById(elementId);
+  if (el !== null) {
+    selectionWatchers.set(el, onChange);
+  }
+}
+
 document.addEventListener("selectionchange", () => {
   const sel = window.getSelection();
   if (!sel || sel.rangeCount === 0) {
@@ -51,6 +73,7 @@ document.addEventListener("selectionchange", () => {
   while (node) {
     if (node instanceof HTMLElement && node.classList.contains("dx-rte-surface")) {
       lastEditorRange = range.cloneRange();
+      selectionWatchers.get(node)?.(formatState());
       return;
     }
 
@@ -82,7 +105,7 @@ export function getHtml(elementId: string): string {
 export function setHtml(elementId: string, html: string): void {
   const el = document.getElementById(elementId);
   if (el) {
-    el.innerHTML = html;
+    el.innerHTML = html; // nosemgrep: ts-xss-sink -- DxRichTextEditor, its one caller, passes ActiveSanitizer.Sanitize's output
   }
 }
 

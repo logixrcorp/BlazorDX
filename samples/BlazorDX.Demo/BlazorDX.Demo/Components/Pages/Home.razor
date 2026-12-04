@@ -1,765 +1,208 @@
 @page "/"
 @using BlazorDX.Components
-@using BlazorDX.Demo.Components
+@using BlazorDX.Demo.Client.Docs
+@using BlazorDX.Primitives.Grid
+@using System.Text.RegularExpressions
 
-<PageTitle>BlazorDX — headless, AOT-safe Blazor components</PageTitle>
+<PageMeta Title="BlazorDX, headless Blazor components for .NET 10"
+          Description="MIT-licensed Blazor components for .NET 10, in beta. Try the 100,000-row data grid and the Excel and Word viewers in your browser." />
 
-<section class="dx-hero">
-    <div class="dx-hero-inner">
-        <h1>Blazor<span class="dx-accent">DX</span></h1>
-        <p class="dx-hero-tagline">
-            A secure-by-default, <strong>headless</strong>, AOT-safe Blazor component
-            system for .NET&nbsp;10 — C# for the render tree, Rust for heavy compute,
-            TypeScript for the DOM bridge. Restyle anything through CSS variables.
+<section class="dx-intro">
+    <div>
+        <h1>Headless Blazor components for .NET&nbsp;10</h1>
+        <p class="dx-lede">
+            The components come styled, in a light and a dark theme, and CSS variables change the
+            look. Grid and form binding are source-generated. In the browser, the grid's numeric
+            column sorts and totals run in Rust compiled to WebAssembly.
         </p>
-
-        <div class="dx-stats">
-            <span class="dx-stat"><strong>100+</strong> components</span>
-            <span class="dx-stat"><strong>900+</strong> tests green</span>
-            <span class="dx-stat"><strong>0</strong> reflection · trim-clean</span>
-            <span class="dx-stat"><strong>MIT</strong> licensed</span>
-            <span class="dx-stat"><strong>1000-line</strong> file cap, enforced</span>
-        </div>
-
-        <div class="dx-hero-actions">
-            <a class="dx-btn-primary" href="#getting-started">Get started</a>
-            <a class="dx-btn-ghost" href="#catalog">Browse components</a>
-            <a class="dx-btn-ghost" href="/grid">Live DataGrid (100k rows)</a>
-        </div>
-
-        @* These previews are real components rendered during static SSR — pure SVG,
-           no JavaScript and no DI, so they paint instantly on first load. *@
-        <div class="dx-hero-preview">
-            <div class="dx-preview-card">
-                <span class="dx-preview-label">QR</span>
-                <DxQrCode Value="https://github.com" ModuleSize="4" />
-            </div>
-            <div class="dx-preview-card">
-                <span class="dx-preview-label">Bar chart</span>
-                <DxBarChart Points="heroBars" Width="180" Height="92" />
-            </div>
-            <div class="dx-preview-card">
-                <span class="dx-preview-label">Radial gauge</span>
-                <DxRadialGauge Value="72" Size="104" Label="CPU %" />
-            </div>
-            <div class="dx-preview-card">
-                <span class="dx-preview-label">Sparkline</span>
-                <DxSparkline Points="heroSpark" Width="150" Height="46" />
-                <DxRating Value="4" ReadOnly="true" />
-            </div>
-        </div>
+        <p class="dx-demo-meta">MIT licensed, on <a href="https://github.com/logixrcorp/BlazorDX">GitHub</a>. Beta, not for production.</p>
+        <CodeBlock Language="bash" Code="dotnet add package BlazorDX.Components" />
+        <p class="dx-actions">
+            <a class="dx-btn dx-btn-primary" href="#getting-started">Get started</a>
+            <a href="/grid">Live DataGrid (100k rows)</a>
+        </p>
     </div>
-</section>
-
-<section class="dx-section">
-    <h2>Why BlazorDX</h2>
-    <p class="dx-section-sub">Built to beat the incumbents on the dimensions they skip.</p>
-    <div class="dx-pillars">
-        <div class="dx-pillar">
-            <div class="dx-pillar-icon">🛡️</div>
-            <h3>Zero reflection, AOT-safe</h3>
-            <p>Grid binding is source-generated; JSON via contexts; interop via
-               <code>[JSImport]</code>. The whole catalog publishes trim-clean with
-               warnings-as-errors.</p>
-        </div>
-        <div class="dx-pillar">
-            <div class="dx-pillar-icon">🎨</div>
-            <h3>Headless, two-tier</h3>
-            <p>A Tier-1 primitive owns behavior, focus, and WAI-ARIA with no CSS.
-               A Tier-2 <code>Dx*</code> wrapper styles it through CSS variables —
-               no <code>!important</code> fights.</p>
-        </div>
-        <div class="dx-pillar">
-            <div class="dx-pillar-icon">⚙️</div>
-            <h3>C# · Rust · TypeScript</h3>
-            <p>Sort, filter, aggregate, histogram and downsample run in a Rust→wasm
-               kernel (with a managed fallback for SSR). TypeScript handles only what
-               the sandbox can't.</p>
-        </div>
-        <div class="dx-pillar">
-            <div class="dx-pillar-icon">📏</div>
-            <h3>Governed by tooling</h3>
-            <p>A hard 1000-line file cap, a <code>MarkupString</code> ban, and a
-               singleton-UI-state ban are Roslyn analyzers that fail the build — not
-               style guidelines.</p>
-        </div>
-    </div>
-</section>
-
-<section class="dx-section" id="getting-started">
-    <h2>Getting started</h2>
-    <p class="dx-section-sub">Three steps from empty project to a Rust-backed grid.</p>
-    <div class="dx-steps">
-        <div class="dx-step">
-            <div class="dx-step-num">1</div>
-            <div class="dx-step-body">
-                <h3>Add the packages</h3>
-                <p>Pull in the styled components plus the source generator and analyzers.</p>
-                <CodeBlock Language="bash" Code="@InstallCode" />
-            </div>
-        </div>
-        <div class="dx-step">
-            <div class="dx-step-num">2</div>
-            <div class="dx-step-body">
-                <h3>Register services &amp; styles</h3>
-                <p>Wire the interop bridge (browser real / SSR null) in <code>Program.cs</code>
-                   and link the component CSS. Register shared services in <em>both</em>
-                   the server and client projects — WASM pages prerender on the server too.</p>
-                <CodeBlock Language="csharp" Code="@RegisterCode" />
-            </div>
-        </div>
-        <div class="dx-step">
-            <div class="dx-step-num">3</div>
-            <div class="dx-step-body">
-                <h3>Drop in a component</h3>
-                <p>Mark your row type with <code>[GridRow]</code> and the generator emits a
-                   reflection-free accessor. No <code>PropertyInfo</code>, ever.</p>
-                <CodeBlock Language="razor" Code="@UsageCode" />
-            </div>
-        </div>
-    </div>
-</section>
-
-<section class="dx-section" id="catalog">
-    <h2>Component catalog</h2>
-    <p class="dx-section-sub">
-        Every component below ships a live demo and a copy-pasteable example. Click
-        <strong>Show code</strong> on any card, or follow <strong>Demo →</strong> to try it.
-    </p>
-
-    @foreach (Category category in Catalog)
-    {
-        <h3 style="font-size:17px; margin:28px 0 4px">@category.Title</h3>
-        <p class="dx-demo-meta" style="margin:0 0 14px">@category.Blurb</p>
-        <div class="dx-cat-grid">
-            @foreach (Comp comp in category.Items)
+    <nav class="dx-contents" aria-labelledby="contents">
+        <h2 id="contents">150+ components</h2>
+        <ul>
+            @foreach (Group group in Groups)
             {
-                <div class="dx-comp-card">
-                    <div class="dx-comp-head">
-                        <span class="dx-comp-name">@comp.Name</span>
-                        <a class="dx-comp-demo" href="@comp.Href">Demo →</a>
-                    </div>
-                    <p class="dx-comp-summary">@comp.Summary</p>
-                    <details>
-                        <summary>Show code</summary>
-                        <CodeBlock Language="razor" Code="@comp.Code" />
-                    </details>
-                </div>
+                <li><a href="#@group.Id">@group.Title</a> <span>@group.Items.Length</span></li>
             }
+        </ul>
+    </nav>
+    @* The real grid, drawn by the server. It needs WebAssembly to sort or edit, so here it is a picture
+       that links to the page where it runs. *@
+    <figure>
+        <div inert>
+            <DxDataGrid TRow="SalesRepRow" Items="SalesRepRow.Sample()" Accessor="new SalesRepRowGridAccessor()"
+                        ConditionalFormats="formats" RowHeight="34" ViewportHeight="457" />
         </div>
-    }
+        <figcaption>DxDataGrid. <a href="/grid">Sort, filter, group and edit 100,000 rows in the live demo</a></figcaption>
+    </figure>
 </section>
+
+<section class="dx-side">
+    <h2>Theming</h2>
+    <div>
+        <p>The components read shared CSS variables. Pick the value of <code>--dx-accent</code> for this
+           page, or read the <a href="/docs/guide/theming">theming guide</a>.</p>
+        @* app.css holds the 2 other values, so this works without JavaScript. *@
+        <fieldset class="dx-accents" aria-label="--dx-accent">
+            <label><input type="radio" name="accent" checked /> <code>#1f5c45</code></label>
+            <label><input type="radio" name="accent" id="accent-blue" /> <code>#1d4f91</code></label>
+            <label><input type="radio" name="accent" id="accent-brick" /> <code>#8f3a1c</code></label>
+        </fieldset>
+        <div class="dx-figures">
+            <figure>
+                <DxBarChart Points="bars" Width="240" Height="120" />
+                <figcaption><a href="/charts">DxBarChart</a></figcaption>
+            </figure>
+            <figure>
+                <DxSparkline Points="trend" Width="240" Height="120" />
+                <figcaption><a href="/charts">DxSparkline</a></figcaption>
+            </figure>
+            <figure>
+                <DxRadialGauge Value="72" Size="120" Label="CPU %" />
+                <figcaption><a href="/charts">DxRadialGauge</a></figcaption>
+            </figure>
+        </div>
+    </div>
+</section>
+
+<section class="dx-side">
+    <h2>How BlazorDX is built</h2>
+    <div class="dx-notes">
+        <div>
+            <h3>No reflection in the library</h3>
+            <p>Grid and form binding are source-generated, and JSON uses generated serializer
+               contexts. The library projects turn on the trim and AOT analyzers with warnings
+               as errors, so a trim or AOT warning fails their build.</p>
+        </div>
+        <div>
+            <h3>Headless, in 2 tiers</h3>
+            <p>A Tier-1 primitive owns behavior and WAI-ARIA and ships no CSS. A Tier-2
+               <code>Dx*</code> component styles it with stylesheets that read CSS variables,
+               so you restyle it by setting variables.</p>
+        </div>
+        <div>
+            <h3>Rust for the numeric work</h3>
+            <p>In the browser, numeric column sorts, totals, histograms and chart downsampling
+               run in Rust compiled to WebAssembly. Text sorts, multi-column sorts and filters run
+               in C#, as does everything during server prerendering.</p>
+        </div>
+        <div>
+            <h3>Rules the build enforces</h3>
+            <p>Roslyn analyzers fail the build when a <code>.cs</code> file passes 1000 lines or
+               holds <code>new MarkupString(x)</code> or <code>(MarkupString)x</code> with an
+               <code>x</code> that is not constant. They read <code>.cs</code> files only, so
+               <code>.razor</code> markup goes unchecked. A third rule warns on
+               <code>AddSingleton&lt;T&gt;()</code> when the name of <code>T</code> ends in State or
+               Store, and the library builds with warnings as errors.</p>
+        </div>
+    </div>
+</section>
+
+<section class="dx-side" id="getting-started">
+    <h2>Getting started</h2>
+    <div>
+        <p class="dx-demo-meta">From an empty Blazor Web App to a data grid in 3 steps.</p>
+        <div class="dx-step">
+            <div>
+                <h3>1. Add the packages</h3>
+                <p><code>BlazorDX.Components</code> brings the source generator with it.
+                   <code>BlazorDX.Analyzers</code> is optional and runs the same analyzers on your own <code>.cs</code> files.</p>
+            </div>
+            <div>
+                <CodeBlock Language="bash" Code="@BlazorDX.Demo.Client.Pages.DocsHome.Install" />
+            </div>
+        </div>
+        <div class="dx-step">
+            <div>
+                <h3>2. Register services &amp; styles</h3>
+                <p><code>AddBlazorDXCompute</code> registers the grid's compute service (Rust in the
+                   browser, C# on the server) and the browser bridges. Call it in the server and the
+                   client <code>Program.cs</code>, because WebAssembly pages also prerender on the
+                   server. Then link the component CSS.</p>
+            </div>
+            <div>
+                <CodeBlock Language="csharp" Code="@BlazorDX.Demo.Client.Pages.DocsHome.Register" />
+            </div>
+        </div>
+        <div class="dx-step">
+            <div>
+                <h3>3. Drop in a component</h3>
+                <p>Mark your row type with <code>[GridRow]</code>. The source generator writes
+                   <code>PersonGridAccessor</code>, which reads the cells without reflection.</p>
+            </div>
+            <div>
+                <CodeBlock Language="csharp" Code="@BlazorDX.Demo.Client.Pages.DocsHome.Row" />
+                <CodeBlock Language="razor" Code="@BlazorDX.Demo.Client.Pages.DocsHome.Usage" />
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="dx-side" id="catalog">
+    <h2>Component catalog</h2>
+    <p>A name opens the component's docs page. The names under Documents &amp; reporting open a demo.</p>
+</section>
+@foreach (Group group in Groups)
+{
+    <section class="dx-side" id="@group.Id">
+        <h3>@group.Title</h3>
+        <ul class="dx-index">
+            @foreach (Item item in group.Items)
+            {
+                <li>
+                    @* The 2 htmx pages load in full: see MainLayout. *@
+                    <a href="@item.Href" data-enhance-nav="@(item.Href is "/htmx/doc" or "/reports" ? "false" : null)">@item.Name</a>
+                    <span>@item.Summary</span>
+                    @if (item.Demo is not null)
+                    {
+                        <a href="@item.Demo" aria-label="@item.Name demo">demo</a>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}
 
 @code {
-    private readonly IReadOnlyList<ChartPoint> heroBars =
-        [new(Category: "M", Y: 12), new(Category: "T", Y: 18), new(Category: "W", Y: 9), new(Category: "T", Y: 22), new(Category: "F", Y: 16)];
+    private sealed record Item(string Name, string Summary, string Href, string? Demo = null);
 
-    private readonly IReadOnlyList<ChartPoint> heroSpark =
-        [new(Y: 3), new(Y: 7), new(Y: 4), new(Y: 8), new(Y: 6), new(Y: 11), new(Y: 9), new(Y: 14), new(Y: 12), new(Y: 16), new(Y: 13), new(Y: 18)];
+    private sealed record Group(string Title, Item[] Items)
+    {
+        public string Id => Regex.Replace(Title.ToLowerInvariant(), "[^a-z]+", "-");
+    }
 
-    private const string InstallCode = """
-        dotnet add package BlazorDX.Components
-        dotnet add package BlazorDX.SourceGen
-        dotnet add package BlazorDX.Analyzers
-        """;
-
-    private const string RegisterCode = """
-        // Program.cs (server AND client)
-        using BlazorDX.Interop;
-
-        builder.Services.AddBlazorDXInterop();   // browser → real bridges, else null
-        builder.Services.AddScoped<ToastService>();
-
-        // App.razor <head>
-        // <link rel="stylesheet" href="_content/BlazorDX.Components/dx-theme.css" />
-        // <link rel="stylesheet" href="_content/BlazorDX.Components/dx-datagrid.css" />
-        """;
-
-    private const string UsageCode = """
-        @using BlazorDX.Components
-
-        <DxDataGrid TRow="Person" Items="people" Accessor="accessor"
-                    Selectable="true" Filterable="true" ShowExport="true"
-                    KeyboardNavigation="true" />
-
-        @code {
-            // [GridRow] on Person → PersonGridAccessor is source-generated.
-            private readonly PersonGridAccessor accessor = new();
-            private IReadOnlyList<Person> people = Person.Load();
-        }
-        """;
-
-    private record Comp(string Name, string Summary, string Href, string Code);
-
-    private record Category(string Title, string Blurb, Comp[] Items);
-
-    private static readonly Category[] Catalog =
+    // The docs catalog, then the components in the optional packages, which have a demo and no docs page.
+    private static readonly IReadOnlyList<Group> Groups =
     [
-        new("Overlays & popups", "Anchored and modal surfaces sharing one focus/dismiss/positioning engine.",
+        .. ComponentCatalog.Categories.Select(category => new Group(category,
+            [.. ComponentCatalog.InCategory(category)
+                .Select(e => new Item(e.Name.Split('<')[0], FirstClause(e.Summary), $"/docs/{e.Slug}", e.DemoRoute is "/" ? null : e.DemoRoute))
+                .OrderBy(i => i.Name, StringComparer.Ordinal)])),
+        new("Documents & reporting",
         [
-            new("DxDialog", "Modal dialog: focus trap, scroll lock, Esc / click-outside dismiss, exit animation.", "/dialog",
-                """
-                <button @onclick="() => open = true">Delete…</button>
-
-                <DxDialog @bind-Open="open" AriaLabel="Confirm delete">
-                    <h2>Delete project?</h2>
-                    <button @onclick="() => open = false">Cancel</button>
-                </DxDialog>
-
-                @code { private bool open; }
-                """),
-            new("DxSheet", "Edge-anchored offcanvas panel — a DialogPrimitive that slides in.", "/overlays",
-                """
-                <DxSheet @bind-Open="open" Side="right" AriaLabel="Settings">
-                    <h2>Settings</h2>
-                    <button @onclick="() => open = false">Close</button>
-                </DxSheet>
-                """),
-            new("DxPopover", "Anchored popover with collision flip + viewport shift.", "/popover",
-                """
-                <DxPopover @bind-Open="open" Side="bottom" Align="start">
-                    <Trigger><button>Details</button></Trigger>
-                    <ChildContent>Follows the trigger; flips near edges.</ChildContent>
-                </DxPopover>
-                """),
-            new("DxTooltip", "Hover/focus tooltip, anchored and flipping.", "/menu",
-                """
-                <DxTooltip Side="top">
-                    <Trigger><button>Hover me</button></Trigger>
-                    <ChildContent>A helpful hint.</ChildContent>
-                </DxTooltip>
-                """),
-            new("DxMenu", "Click menu with roving-tabindex keyboard nav and ARIA menu roles.", "/menu",
-                """
-                @using BlazorDX.Primitives.Overlays
-
-                <DxMenu @bind-Open="open" Items="items">
-                    <Trigger><button>Actions ▾</button></Trigger>
-                </DxMenu>
-
-                @code {
-                    private bool open;
-                    private IReadOnlyList<MenuItem> items =
-                        [new("Rename", () => {}), new("Delete", () => {})];
-                }
-                """),
-            new("DxContextMenu", "Right-click menu positioned at the cursor.", "/overlays",
-                """
-                <DxContextMenu Items="items">
-                    <div class="dropzone">Right-click here</div>
-                </DxContextMenu>
-                """),
-            new("DxCommandPalette", "⌘K palette: dialog + typeahead filter + run-on-Enter.", "/command",
-                """
-                @using BlazorDX.Primitives.Overlays
-
-                <DxCommandPalette @bind-Open="open" Commands="commands" />
-
-                @code {
-                    private bool open;
-                    private IReadOnlyList<Command> commands =
-                        [new("New file", () => {}, "File")];
-                }
-                """),
-        ]),
-
-        new("Selection & input", "Form controls and pickers — accessible, generic, and bindable.",
-        [
-            new("DxSelect<T>", "Single-select dropdown (positioning + dismiss + roving + selection).", "/select",
-                """
-                @using BlazorDX.Primitives.Overlays
-
-                <DxSelect TValue="string" Items="cities" @bind-Value="city"
-                          Placeholder="Choose a city…" />
-
-                @code {
-                    private string? city;
-                    private IReadOnlyList<ListOption<string>> cities =
-                        [new("ATX", "Austin"), new("BER", "Berlin")];
-                }
-                """),
-            new("DxListbox<T>", "Inline single/multi list, two-way bound to a value set.", "/select",
-                """
-                <DxListbox TValue="string" Items="cities" Multiple="true"
-                           @bind-Values="picked" />
-                """),
-            new("DxComboBox<T>", "Typeahead filter + dropdown (aria-activedescendant pattern).", "/select",
-                """
-                <DxComboBox TValue="string" Items="cities" @bind-Value="city"
-                            Placeholder="Type a city…" />
-                """),
-            new("DxTransferList", "Dual-listbox move-between, composed from two DxListbox.", "/transfer",
-                """
-                <DxTransferList Items="skills" @bind-Value="chosen"
-                                AvailableLabel="Available" SelectedLabel="Chosen" />
-                """),
-            new("DxCheckbox / DxSwitch", "Native-backed boolean inputs with styled visuals.", "/controls",
-                """
-                <DxCheckbox @bind-Value="notify" Label="Email me about updates" />
-                <DxSwitch @bind-Value="dark" Label="Dark mode" />
-                """),
-            new("DxRadioGroup<T>", "Roving-tabindex radio group (arrow keys move + select).", "/controls",
-                """
-                <DxRadioGroup TValue="string" Items="plans" @bind-Value="plan"
-                              AriaLabel="Plan" />
-                """),
-            new("DxTextBox / DxTextArea / DxPassword", "Text inputs; password has a reveal toggle.", "/controls",
-                """
-                <DxTextBox @bind-Value="name" Label="Full name" Immediate="true" />
-                <DxTextArea @bind-Value="notes" Label="Notes" Rows="3" />
-                <DxPassword @bind-Value="secret" Label="Password" />
-                """),
-            new("DxNumeric<T>", "Generic-math numeric + stepper (INumber<T>, no reflection).", "/controls",
-                """
-                <DxNumeric TValue="int" @bind-Value="seats" Label="Seats" Min="1" Max="50" />
-                <DxNumeric TValue="decimal" @bind-Value="price" Step="0.5m" Format="F2" />
-                """),
-            new("DxRating", "Star rating exposed as an ARIA slider.", "/rating",
-                """
-                <DxRating @bind-Value="stars" Max="5" />
-                """),
-            new("DxColorPicker", "Native color input with optional hex readout and preset swatches.", "/controls",
-                """
-                <DxColorPicker @bind-Value="color" Presets="swatches" />
-
-                @code { private string color = "#2563eb"; }
-                """),
-            new("DxMaskedTextBox", "Text input that formats against a mask (0=digit, A=letter, *=alnum).", "/controls",
-                """
-                <DxMaskedTextBox @bind-Value="phone" Mask="(000) 000-0000" Label="Phone" />
-                """),
-            new("DxRangeSlider", "Dual-thumb range — two overlaid native range inputs, clamped so they never cross.", "/controls",
-                """
-                <DxRangeSlider @bind-Low="low" @bind-High="high"
-                               Min="0" Max="1000" Step="50" ShowValue="true" />
-                """),
-            new("DxFileUpload", "Drag-drop upload zone over the native InputFile, with a selected-file list.", "/controls",
-                """
-                <DxFileUpload Accept="image/*,.pdf" OnFilesSelected="OnFiles" />
-
-                @code {
-                    private void OnFiles(IReadOnlyList<IBrowserFile> files) { /* stream them */ }
-                }
-                """),
-            new("DxDatePicker", "Calendar popover with 2-D keyboard navigation.", "/layout",
-                """
-                <DxDatePicker @bind-Value="date" />
-
-                @code { private DateOnly? date; }
-                """),
-            new("DxTimePicker", "Time input backed by the native time picker.", "/pickers",
-                """
-                <DxTimePicker @bind-Value="time" StepSeconds="60" />
-
-                @code { private TimeOnly? time = new(9, 30); }
-                """),
-            new("DxDateRangePicker", "Start/end range composing two DatePickers (kept consistent).", "/pickers",
-                """
-                <DxDateRangePicker @bind-Start="start" @bind-End="end" />
-                """),
-        ]),
-
-        new("Display & elements", "Small building blocks that compose into richer UIs — leaf components, token-themed.",
-        [
-            new("DxButton", "Styled button (primary/secondary/danger/ghost) with attribute splatting.", "/elements",
-                """
-                <DxButton Variant="primary" Text="Save" OnClick="OnSave" />
-                <DxButton Variant="ghost" Disabled="true">Cancel</DxButton>
-                """),
-            new("DxButtonGroup / DxToolbar", "Segmented button group and a role=toolbar container.", "/elements",
-                """
-                <DxToolbar AriaLabel="Formatting">
-                    <DxButtonGroup AriaLabel="Style">
-                        <DxButton Variant="secondary" Text="Bold" />
-                        <DxButton Variant="secondary" Text="Italic" />
-                    </DxButtonGroup>
-                </DxToolbar>
-                """),
-            new("DxSplitButton", "Primary action + a caret menu of secondary actions (composes DxMenu).", "/elements",
-                """
-                @using BlazorDX.Primitives.Overlays
-
-                <DxSplitButton Text="Save" OnClick="OnSave" Items="items" />
-
-                @code {
-                    private IReadOnlyList<MenuItem> items =
-                        [new("Save as draft", () => {}), new("Save a copy", () => {})];
-                }
-                """),
-            new("DxBadge", "Status pill or count badge; six variants, plus a bare status dot.", "/elements",
-                """
-                <DxBadge Variant="success" Text="Active" />
-                <DxBadge Variant="danger" Text="9" />
-                <DxBadge Variant="success" Dot="true" />
-                """),
-            new("DxChip", "Compact tag, optionally dismissible.", "/elements",
-                """
-                <DxChip Text="Rust" Dismissible="true" OnDismiss="() => Remove(tag)" />
-                """),
-            new("DxAvatar", "Circular avatar — image, or initials as a fallback.", "/elements",
-                """
-                <DxAvatar Initials="AL" AltText="Ada Lovelace" />
-                <DxAvatar ImageUrl="/me.png" AltText="Me" Size="48" />
-                """),
-            new("DxCard", "Surface container with optional header and footer regions.", "/elements",
-                """
-                <DxCard>
-                    <Header>Project status</Header>
-                    <ChildContent>Body content.</ChildContent>
-                    <Footer>Updated just now</Footer>
-                </DxCard>
-                """),
-            new("DxSlider", "Numeric slider — native range input, so keyboard + ARIA come free.", "/elements",
-                """
-                <DxSlider @bind-Value="volume" Min="0" Max="11" Step="1" ShowValue="true" />
-
-                @code { private double volume = 7; }
-                """),
-        ]),
-
-        new("Navigation & layout", "Structure, flow, and theming for whole subtrees.",
-        [
-            new("DxTabs", "Roving-tabindex tabs with automatic activation.", "/layout",
-                """
-                @using BlazorDX.Primitives.Navigation
-
-                <DxTabs Items="tabs" @bind-SelectedIndex="tab" />
-
-                @code {
-                    private int tab;
-                    private IReadOnlyList<TabItem> tabs =
-                        [new("Overview", Body), new("Specs", Body)];
-                    private static RenderFragment Body => @<p>Panel content.</p>;
-                }
-                """),
-            new("DxAccordion", "Single/multi expand using the selection-state primitive.", "/layout",
-                """
-                <DxAccordion Items="sections" InitiallyExpanded="0" />
-                """),
-            new("DxBreadcrumbs / DxDivider", "Navigation trail + labelled separators.", "/structure",
-                """
-                @using BlazorDX.Components
-
-                <DxBreadcrumbs Items="crumbs" />
-                <DxDivider Label="Section" />
-
-                @code {
-                    private IReadOnlyList<BreadcrumbItem> crumbs =
-                        [new("Home", "/"), new("Reports", "/reports"), new("Q3")];
-                }
-                """),
-            new("DxDrawer", "Persistent push-layout side panel (the non-modal counterpart to DxSheet).", "/structure",
-                """
-                <DxDrawer @bind-Open="open" Side="left" AriaLabel="Navigation">
-                    <Panel><strong>Menu</strong></Panel>
-                    <ChildContent><p>Content reflows — no overlay, no focus trap.</p></ChildContent>
-                </DxDrawer>
-                """),
-            new("DxTimeline / DxCarousel", "Event timeline + keyboard-navigable slide rotator.", "/structure",
-                """
-                <DxTimeline Items="events" />
-                <DxCarousel @bind-Index="slide" Slides="slides" AriaLabel="Highlights" />
-                """),
-            new("DxTreeView", "Hierarchical tree: expand/collapse, select, ARIA tree + keyboard nav.", "/structure",
-                """
-                <DxTreeView Items="roots" @bind-Selected="node" InitiallyExpanded="true" />
-
-                @code {
-                    private IReadOnlyList<TreeNode> roots =
-                        [new("src", new List<TreeNode> { new("App.cs") })];
-                }
-                """),
-            new("DxSplitter", "Two resizable panes; drag the divider (or Arrow keys) to resize.", "/structure",
-                """
-                <DxSplitter InitialSize="240" Orientation="horizontal">
-                    <First>Navigator</First>
-                    <Second>Editor</Second>
-                </DxSplitter>
-                """),
-            new("DxPager", "Pagination with windowed page numbers and ellipses.", "/paging",
-                """
-                <DxPager TotalItems="247" PageSize="10" @bind-Page="page" />
-
-                @code { private int page = 1; }
-                """),
-            new("DxStepper", "Wizard / multi-step flow with done/current/upcoming states.", "/wizard",
-                """
-                <DxStepper Steps="steps" @bind-Current="current" />
-                """),
-            new("DxTileLayout", "Reorderable dashboard tiles (drag + Alt+Arrow keyboard).", "/tiles",
-                """
-                <DxTileLayout Tiles="tiles" OrderChanged="OnReorder" />
-                """),
-            new("DxKanban", "Board of draggable cards across columns; drag + keyboard move.", "/kanban",
-                """
-                <DxKanban Columns="columns" OnChange="StateHasChanged" />
-
-                @code {
-                    private IReadOnlyList<KanbanColumn> columns =
-                        [new("To do", new[] { new KanbanCard("Task A") }), new("Done")];
-                }
-                """),
-            new("DxSortableList", "Drag/keyboard reorderable list, two-way bound.", "/sortable",
-                """
-                <DxSortableList @bind-Items="tasks" />
-
-                @code {
-                    private IReadOnlyList<string> tasks = ["Draft", "Review", "Ship"];
-                }
-                """),
-            new("DxVirtualize<T>", "Generalized windowing — only visible items in the DOM.", "/virtualize",
-                """
-                <DxVirtualize Items="names" ItemHeight="34" ViewportHeight="408">
-                    <div class="row">@context</div>
-                </DxVirtualize>
-                """),
-            new("DxThemeProvider", "Token theming (light/dark + accent) for a subtree.", "/theme",
-                """
-                <DxThemeProvider Theme="dark" Accent="#16a34a">
-                    @* every BlazorDX component below picks up the tokens *@
-                </DxThemeProvider>
-                """),
-        ]),
-
-        new("Data grids", "Virtualized, zero-reflection tables backed by Rust kernels.",
-        [
-            new("DxDataGrid<TRow>", "Sort, filter, group, aggregate, select, inline-edit, reorder, resize, pin — all zero-reflection.", "/grid",
-                """
-                @using BlazorDX.Components
-
-                <DxDataGrid TRow="Person" Items="people" Accessor="accessor"
-                            Selectable="true" Filterable="true" ShowExport="true"
-                            PinnedColumns="1" KeyboardNavigation="true" />
-
-                @code {
-                    // [GridRow] on Person generates PersonGridAccessor (no reflection).
-                    private readonly PersonGridAccessor accessor = new();
-                    private IReadOnlyList<Person> people = Person.Load();
-                }
-                """),
-            new("IGridDataSource<TRow>", "Server-side binding: the grid fetches only the visible window and pushes sort/filter to your backend.", "/remote",
-                """
-                <DxDataGrid TRow="Person" Accessor="accessor" DataSource="source" Filterable="true" />
-
-                @code {
-                    // Implement GetRowsAsync(request) → page + total; the grid holds no rows.
-                    private IGridDataSource<Person> source = new MyApiSource();
-                }
-                """),
-            new("DxTreeGrid<TRow>", "Hierarchical tree-table; flattened + virtualized, shared accessor.", "/tree",
-                """
-                <DxTreeGrid TRow="Node" Items="roots" Accessor="accessor"
-                            ChildrenSelector="@(n => n.Children)"
-                            InitiallyExpanded="true" />
-                """),
-            new("DxPivotGrid<TRow>", "Cross-tab reusing the Rust aggregation kernels.", "/pivot",
-                """
-                @using BlazorDX.Compute
-
-                <DxPivotGrid TRow="Sale" Items="sales" Accessor="accessor"
-                             RowField="0" ColumnField="1" ValueField="2"
-                             Aggregate="GridAggregateKind.Sum" />
-                """),
-        ]),
-
-        new("Data visualization", "Pure-SVG charts; the heavy ones downsample/bin in Rust.",
-        [
-            new("DxLineChart / DxAreaChart", "Series charts, LTTB-downsampled by Rust/wasm.", "/charts",
-                """
-                <DxLineChart Points="series" Threshold="400" Width="720" Height="240" />
-                <DxAreaChart Points="series" Threshold="300" />
-                """),
-            new("DxBarChart / DxPieChart", "Categorical bars (V/H) and pie/donut with legend.", "/charts",
-                """
-                <DxBarChart Points="bars" />
-                <DxPieChart Points="bars" Donut="true" />
-
-                @code {
-                    private IReadOnlyList<ChartPoint> bars =
-                        [new(Category: "Mon", Y: 12), new(Category: "Tue", Y: 18), new(Category: "Wed", Y: 9)];
-                }
-                """),
-            new("DxHistogram", "Bins values via the Rust histogram kernel.", "/charts",
-                """
-                <DxHistogram Values="samples" Bins="16" />
-                """),
-            new("DxSparkline", "Inline line/bar trend, no axes.", "/charts",
-                """
-                <DxSparkline Points="trend" Variant="line" />
-                <DxSparkline Points="trend" Variant="bar" />
-                """),
-            new("DxRadialGauge / DxLinearGauge", "270° arc meter and zoned bar meter.", "/charts",
-                """
-                <DxRadialGauge Value="72" Label="CPU %" />
-                <DxLinearGauge Value="72" Zones="zones" AriaLabel="Disk" />
-
-                @code {
-                    private IReadOnlyList<GaugeZone> zones =
-                        [new(50, "#16a34a"), new(80, "#d97706"), new(100, "#dc2626")];
-                }
-                """),
-            new("DxScatterChart / DxStackedBarChart", "XY scatter and stacked/grouped series bars — one shared ChartPoint model.", "/charts",
-                """
-                <DxScatterChart Points="points" Width="720" Height="260" />
-                <DxStackedBarChart Categories="quarters" Points="points" />
-
-                @code {
-                    // Points" Series groups it into a named series; Category places it on the axis.
-                    private IReadOnlyList<ChartPoint> points =
-                        [new(Category: "Q1", Y: 18, Series: "Direct"), new(Category: "Q2", Y: 24, Series: "Direct"),
-                         new(Category: "Q1", Y: 12, Series: "Search"), new(Category: "Q2", Y: 16, Series: "Search")];
-                }
-                """),
-            new("DxRadarChart / DxFunnelChart / DxCandlestickChart", "Spider chart, conversion funnel, and OHLC candlesticks — all pure SVG.", "/charts",
-                """
-                <DxRadarChart Axes="axes" Points="points" />
-                <DxFunnelChart Points="stages" />
-                <DxCandlestickChart Points="candles" />
-
-                @code {
-                    // Y/Y2/Y3/Y4 = Open/High/Low/Close.
-                    private IReadOnlyList<ChartPoint> candles =
-                        [new(Category: "Mon", Y: 100, Y2: 112, Y3: 96, Y4: 108),
-                         new(Category: "Tue", Y: 108, Y2: 114, Y3: 103, Y4: 105)];
-                }
-                """),
-        ]),
-
-        new("Scheduling", "Time-grid surfaces sharing the date-layout primitives.",
-        [
-            new("DxScheduler", "Week calendar with time-positioned event blocks.", "/scheduler",
-                """
-                <DxScheduler Events="events" @bind-WeekStart="week"
-                             StartHour="8" EndHour="18" OnEventSelected="OnSelect" />
-                """),
-            new("DxGantt", "Task timeline bars with progress fills.", "/gantt",
-                """
-                @using BlazorDX.Primitives.Scheduling
-
-                <DxGantt Tasks="tasks" />
-
-                @code {
-                    private IReadOnlyList<GanttTask> tasks =
-                        [new("Research", start, start.AddDays(4), 1.0)];
-                }
-                """),
-        ]),
-
-        new("Editors, files & AI", "Rich input surfaces — safe by construction.",
-        [
-            new("DxMarkdown / DxMarkdownEditor", "Encode-then-format renderer + live split editor.", "/markdown",
-                """
-                <DxMarkdownEditor @bind-Value="text" Rows="16" />
-                <DxMarkdown Value="readme" />
-                """),
-            new("DxRichTextEditor", "WYSIWYG over contentEditable, routed through an injected sanitizer.", "/richtext",
-                """
-                @* BlazorDX ships no parser — you supply a vetted HtmlSanitizer. *@
-                <DxRichTextEditor @bind-Value="html" Sanitizer="sanitizer"
-                                  AriaLabel="Document body" />
-                """),
-            new("DxChat", "AI chat surface; assistant turns render via DxMarkdown.", "/chat",
-                """
-                @using BlazorDX.Primitives.Chat
-
-                <DxChat Messages="messages" Busy="busy" OnSend="OnSend" />
-
-                @code {
-                    private List<ChatMessage> messages =
-                        [new(ChatRole.Assistant, "Hi! Ask me anything.")];
-                }
-                """),
-            new("DxFileManager", "Two-pane folder tree + contents with a breadcrumb.", "/files",
-                """
-                <DxFileManager Roots="roots" OnFileOpen="OnOpen" />
-                """),
-            new("DxQueryBuilder", "Visual, nestable predicate tree (AND/OR groups).", "/query",
-                """
-                <DxQueryBuilder Fields="fields" Root="query" OnChange="StateHasChanged" />
-                """),
-        ]),
-
-        new("Documents & reporting", "Open, edit, and embed real document formats. Heavy parsers live in opt-in packages; report credentials stay server-side.",
-        [
-            new("DxDocumentViewer", "Native-embed viewer for PDF and other browser-renderable documents — a toolbar + iframe shell, no parser.", "/docviewer",
-                """
-                <DxDocumentViewer Documents="docs" />
-
-                @code {
-                    private readonly IReadOnlyList<ViewerDocument> docs =
-                        [new("Q3 report.pdf", DocumentKind.Pdf, "/files/q3.pdf")];
-                }
-                """),
-            new("DxSpreadsheetViewer", "Excel (.xlsx) viewer/editor with a live formula recalc graph — hand-rolled OOXML, no external NuGet deps.", "/excel",
-                """
-                @* read-only *@
-                <DxSpreadsheetViewer Workbook="workbook" />
-
-                @* editable: cell edits recalculate the dependency graph *@
-                <DxSpreadsheetViewer Workbook="workbook" Editable="true" />
-
-                @code { private readonly Workbook workbook = XlsxReader.Read(bytes); }
-                """),
-            new("DxWordViewer / DxWordEditor", "Word (.docx) viewer and editor over a sanitized OOXML↔HTML round-trip.", "/word",
-                """
-                <DxWordViewer Document="document" Label="Quarterly report" />
-                <DxWordEditor @bind-Document="document" Sanitizer="sanitizer" />
-
-                @code { private WordDocument document = DocxReader.Read(bytes); }
-                """),
-            new("DxReportViewer (SSRS)", "Server-side SSRS rendering via Microsoft's own URL-access engine, delivered over HTMX — parameter forms + fragment swaps, no WASM payload.", "/reports",
-                """
-                <DxReportViewer Report="/Sales/Quarterly" Format="ReportFormat.Html"
-                                Values="parameters" />
-                """),
-            new("DxPowerBiReport", "Lazy-loaded wrapper over Microsoft's powerbi-client SDK — the embed token is minted server-side and fetched from your endpoint, so AAD credentials never reach the browser.", "/powerbi",
-                """
-                <DxPowerBiReport ConfigEndpoint="/powerbi/embedconfig" />
-                """),
-            new("DxHtmxDocumentViewer", "Static-SSR, read-only document viewer (PDF / Excel / Word) with a no-JS href fallback — zero circuit, zero WASM.", "/htmx/doc",
-                """
-                <DxHtmxDocumentViewer Kind="HtmxDocumentKind.Excel" Source="/files/book.xlsx" />
-                """),
-        ]),
-
-        new("Feedback", "Status, loading, and notification surfaces.",
-        [
-            new("DxToastHost + ToastService", "Scoped toast notifications.", "/feedback",
-                """
-                @inject ToastService Toasts
-
-                <button @onclick='() => Toasts.Show("Saved!", "success")'>Save</button>
-                <DxToastHost />
-                """),
-            new("DxAlert", "Inline alert with severities; role=alert for error/warning.", "/feedback",
-                """
-                <DxAlert Severity="success" Title="Deployed">Your site is live.</DxAlert>
-                <DxAlert Severity="error" Title="Build failed" Dismissible="true" />
-                """),
-            new("DxSpinner / DxProgress / DxSkeleton", "Loading spinner, progress bar, shimmer placeholder.", "/feedback",
-                """
-                <DxSpinner Size="36" />
-                <DxProgress Value="65" />
-                <DxSkeleton Width="70%" Height="1rem" />
-                """),
-        ]),
-
-        new("Barcodes & QR", "Pure-C# encoders verified against published reference vectors.",
-        [
-            new("DxQrCode", "QR (versions 1–4, all EC levels) — GF(256) Reed-Solomon, rendered as SVG.", "/barcodes",
-                """
-                @using BlazorDX.Primitives.Barcodes.Qr
-
-                <DxQrCode Value="https://anthropic.com" Level="QrErrorLevel.Medium" />
-                """),
-            new("DxBarcode", "Code 128 (Set B) — checksum + an independent decoder round-trip.", "/barcodes",
-                """
-                <DxBarcode Value="BLAZORDX-128" />
-                """),
-            new("DxEan13", "EAN-13 retail barcode with computed check digit.", "/barcodes",
-                """
-                <DxEan13 Value="5901234123457" />
-                """),
+            new("DxHtmxDocumentViewer", "PDF, Excel and Word viewer rendered on the server", "/htmx/doc"),
+            new("DxPowerBiReport", "Power BI embed over Microsoft's powerbi-client", "/powerbi"),
+            new("DxReportViewer", "SSRS reports through URL access, tested on a mock server only", "/reports"),
+            new("DxSpreadsheetViewer", "Excel viewer and editor", "/excel"),
+            new("DxWordEditor", "Word editor", "/word-edit"),
+            new("DxWordViewer", "Word viewer", "/word"),
         ]),
     ];
+
+    // "Modal dialog: focus trap, scroll lock" is "Modal dialog" here; the component's page has the whole summary.
+    private static string FirstClause(string summary) =>
+        Regex.Match(summary, @"^.*?(?=[;:] | \(|\. [A-Z]|\.?$)").Value;
+
+    private static readonly Dictionary<int, ConditionalFormat> formats = new() { [1] = new() { DataBar = true }, [3] = new() { IconSet = true } };
+
+    private static readonly IReadOnlyList<ChartPoint> bars =
+        [.. new[] { ("M", 12), ("T", 18), ("W", 9), ("T", 22), ("F", 16) }.Select(d => new ChartPoint(Category: d.Item1, Y: d.Item2))];
+
+    private static readonly IReadOnlyList<ChartPoint> trend =
+        [new(Y: 3), new(Y: 7), new(Y: 4), new(Y: 8), new(Y: 6), new(Y: 11), new(Y: 9), new(Y: 14), new(Y: 12), new(Y: 16), new(Y: 13), new(Y: 18)];
 }

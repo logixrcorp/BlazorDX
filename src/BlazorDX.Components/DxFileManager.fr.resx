@@ -57,6 +57,9 @@
   <data name="Expand" xml:space="preserve">
     <value>Développer</value>
   </data>
+  <data name="Folder" xml:space="preserve">
+    <value>Dossier</value>
+  </data>
   <data name="MoveHere" xml:space="preserve">
     <value>Déplacer ici</value>
   </data>

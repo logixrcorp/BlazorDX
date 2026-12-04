@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Combo normalization and the match -> action dispatch path.</summary>
-public sealed class DxHotkeysTests : TestContext
+public sealed class DxHotkeysTests : AsyncBunitContext
 {
     // Captures the .NET match callback + the registered bindings so a test can
     // simulate a keypress without a real DOM listener.
@@ -40,7 +40,7 @@ public sealed class DxHotkeysTests : TestContext
     public void Renders_no_markup()
     {
         Services.AddScoped<IHotkeyInterop>(_ => new FakeHotkeys());
-        IRenderedComponent<DxHotkeys> hk = RenderComponent<DxHotkeys>();
+        IRenderedComponent<DxHotkeys> hk = Render<DxHotkeys>();
         Assert.Equal(string.Empty, hk.Markup.Trim());
     }
 
@@ -50,7 +50,7 @@ public sealed class DxHotkeysTests : TestContext
         FakeHotkeys fake = new();
         Services.AddScoped<IHotkeyInterop>(_ => fake);
 
-        RenderComponent<DxHotkeys>(parameters => parameters.Add(h => h.Bindings, new[]
+        Render<DxHotkeys>(parameters => parameters.Add(h => h.Bindings, new[]
         {
             new Hotkey("Ctrl+K", EventCallback.Factory.Create(this, () => { })),
             new Hotkey("Ctrl+Shift+P", EventCallback.Factory.Create(this, () => { })),
@@ -67,7 +67,7 @@ public sealed class DxHotkeysTests : TestContext
         Services.AddScoped<IHotkeyInterop>(_ => fake);
 
         int count = 0;
-        RenderComponent<DxHotkeys>(parameters => parameters.Add(h => h.Bindings, new[]
+        Render<DxHotkeys>(parameters => parameters.Add(h => h.Bindings, new[]
         {
             new Hotkey("Ctrl+B", EventCallback.Factory.Create(this, () => count++)),
         }));
@@ -86,7 +86,7 @@ public sealed class DxHotkeysTests : TestContext
         Services.AddScoped<IHotkeyInterop>(_ => fake);
 
         int count = 0;
-        RenderComponent<DxHotkeys>(parameters => parameters.Add(h => h.Bindings, new[]
+        Render<DxHotkeys>(parameters => parameters.Add(h => h.Bindings, new[]
         {
             new Hotkey("Ctrl+B", EventCallback.Factory.Create(this, () => count++)),
         }));

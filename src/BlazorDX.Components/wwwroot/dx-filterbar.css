@@ -1,0 +1,49 @@
+/* rtl-clean — logical properties only. See docs/localization.md. */
+/* DxFilterBar — a DxFilterScope's active filters. The chips and the button take their look from
+   dx-display.css (.dx-chip, .dx-btn); this sheet only lays them out. */
+.dx-filterbar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block: 0 16px;
+}
+
+.dx-filterbar-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dx-filterbar-empty {
+  color: var(--dx-text-muted, #475569);
+  font-size: 14px;
+}
+
+.dx-filterbar .dx-chip-remove:focus-visible,
+.dx-filterbar-clear:focus-visible {
+  outline: 2px solid var(--dx-accent, #2563eb);
+  outline-offset: 2px;
+}
+
+.dx-filterbar-clear[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Visually hidden live region (no shared sr-only utility in this codebase). */
+.dx-filterbar-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

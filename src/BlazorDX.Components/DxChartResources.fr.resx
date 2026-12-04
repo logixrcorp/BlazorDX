@@ -48,6 +48,15 @@
   <data name="ChordDiagramLabel" xml:space="preserve">
     <value>Diagramme en accords avec {0} nœuds et {1} flux</value>
   </data>
+  <data name="ComboChartLabel" xml:space="preserve">
+    <value>Graphique combiné, {0} séries en barres et {1} séries en courbes sur {2} catégories</value>
+  </data>
+  <data name="ComboChartSecondAxisLabel" xml:space="preserve">
+    <value>Graphique combiné, {0} séries en barres et {1} séries en courbes sur un second axe, pour {2} catégories</value>
+  </data>
+  <data name="ComboSecondAxisSeries" xml:space="preserve">
+    <value>{0} (second axe)</value>
+  </data>
   <data name="FunnelChartLabel" xml:space="preserve">
     <value>Graphique en entonnoir avec {0} étapes</value>
   </data>
@@ -69,6 +78,15 @@
   <data name="HistogramLabel" xml:space="preserve">
     <value>Histogramme avec {0} classes</value>
   </data>
+  <data name="LinearGaugeLabel" xml:space="preserve">
+    <value>Jauge linéaire</value>
+  </data>
+  <data name="LineChartSeriesLabel" xml:space="preserve">
+    <value>Graphique en courbes, {0} séries, {1} points échantillonnés</value>
+  </data>
+  <data name="LineChartSeriesZoomedLabel" xml:space="preserve">
+    <value>Graphique en courbes, {0} séries, {1} points échantillonnés, zoomé</value>
+  </data>
   <data name="NetworkGraphLabel" xml:space="preserve">
     <value>Graphe de réseau avec {0} nœuds et {1} liens</value>
   </data>
@@ -83,6 +101,9 @@
   </data>
   <data name="RadarChartLabel" xml:space="preserve">
     <value>Graphique radar de {0} séries sur {1} axes</value>
+  </data>
+  <data name="RadialGaugeLabel" xml:space="preserve">
+    <value>Jauge circulaire</value>
   </data>
   <data name="ResetZoom" xml:space="preserve">
     <value>Réinitialiser le zoom</value>
@@ -116,5 +137,32 @@
   </data>
   <data name="ZoomStatusXY" xml:space="preserve">
     <value>Zoom sur X {0}–{1}, Y {2}–{3}</value>
+  </data>
+  <data name="NothingSelected" xml:space="preserve">
+    <value>Aucune sélection</value>
+  </data>
+  <data name="SelectedMarks" xml:space="preserve">
+    <value>Sélection : {0}</value>
+  </data>
+  <data name="PercentStackedBarChartLabel" xml:space="preserve">
+    <value>Graphique à barres empilées à 100 %, {0} séries sur {1} catégories</value>
+  </data>
+  <data name="AreaChartStackedLabel" xml:space="preserve">
+    <value>Graphique en aires empilées, {0} séries, {1} points échantillonnés</value>
+  </data>
+  <data name="AreaChartStackedZoomedLabel" xml:space="preserve">
+    <value>Graphique en aires empilées, {0} séries, {1} points échantillonnés, zoomé</value>
+  </data>
+  <data name="AreaChartPercentLabel" xml:space="preserve">
+    <value>Graphique en aires empilées à 100 %, {0} séries, {1} points échantillonnés</value>
+  </data>
+  <data name="AreaChartPercentZoomedLabel" xml:space="preserve">
+    <value>Graphique en aires empilées à 100 %, {0} séries, {1} points échantillonnés, zoomé</value>
+  </data>
+  <data name="NothingHighlighted" xml:space="preserve">
+    <value>Aucune mise en évidence</value>
+  </data>
+  <data name="HighlightedMarks" xml:space="preserve">
+    <value>Mis en évidence : {0}</value>
   </data>
 </root>

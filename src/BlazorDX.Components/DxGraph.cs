@@ -136,7 +136,7 @@ public sealed class DxGraph : ComponentBase
 
     /// <summary>
     /// Used by <see cref="GraphKind.Radar"/> (axis max; <c>null</c> auto-scales) and the gauges
-    /// (full-scale max; <c>null</c> defaults to 100) — same parameter, different per-kind default.
+    /// (full-scale max; <c>null</c> defaults to 100).
     /// </summary>
     [Parameter] public double? Max { get; set; }
 
@@ -144,13 +144,22 @@ public sealed class DxGraph : ComponentBase
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
 
+    /// <summary>
+    /// The marks to highlight, passed to every kind that takes one (all but area, line, sparkline,
+    /// the gauges and histogram): see <see cref="DxBarChart.Highlight"/>.
+    /// </summary>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <summary>The selected marks, passed as <see cref="Highlight"/> is: see <see cref="DxBarChart.Selected"/>.</summary>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
     /// <summary>Used by <see cref="GraphKind.Line"/> and <see cref="GraphKind.Area"/>: opts into wheel/drag/keyboard zoom-pan.</summary>
     [Parameter] public bool Zoomable { get; set; }
 
     /// <summary>Used by <see cref="GraphKind.Line"/> and <see cref="GraphKind.Area"/>.</summary>
     [Parameter] public EventCallback<ChartZoomChangedEventArgs> OnZoomChanged { get; set; }
 
-    /// <summary>Used by <see cref="GraphKind.Scatter"/> and <see cref="GraphKind.Bubble"/> (rectangular, both-axes zoom — see <see cref="Zoomable"/>).</summary>
+    /// <summary>Used by <see cref="GraphKind.Scatter"/> and <see cref="GraphKind.Bubble"/>, which zoom a rectangle on both axes (see <see cref="Zoomable"/>).</summary>
     [Parameter] public EventCallback<ChartZoomChanged2DEventArgs> OnZoomChanged2D { get; set; }
 
     // ---- ChartTreeNode family (2 kinds) ----
@@ -212,6 +221,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(6, "Class", Class);
         builder.AddComponentParameter(7, "OnPointSelected", OnPointSelected);
         builder.AddComponentParameter(8, "OnPointHovered", OnPointHovered);
+        builder.AddComponentParameter(9, "Highlight", Highlight);
+        builder.AddComponentParameter(10, "Selected", Selected);
         builder.CloseComponent();
     }
 
@@ -248,6 +259,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(4, "Class", Class);
         builder.AddComponentParameter(5, "OnPointSelected", OnPointSelected);
         builder.AddComponentParameter(6, "OnPointHovered", OnPointHovered);
+        builder.AddComponentParameter(7, "Highlight", Highlight);
+        builder.AddComponentParameter(8, "Selected", Selected);
         builder.CloseComponent();
     }
 
@@ -262,6 +275,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(6, "OnPointHovered", OnPointHovered);
         builder.AddComponentParameter(7, "Zoomable", Zoomable);
         builder.AddComponentParameter(8, "OnZoomChanged2D", OnZoomChanged2D);
+        builder.AddComponentParameter(9, "Highlight", Highlight);
+        builder.AddComponentParameter(10, "Selected", Selected);
         builder.CloseComponent();
     }
 
@@ -276,6 +291,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(6, "Class", Class);
         builder.AddComponentParameter(7, "OnPointSelected", OnPointSelected);
         builder.AddComponentParameter(8, "OnPointHovered", OnPointHovered);
+        builder.AddComponentParameter(9, "Highlight", Highlight);
+        builder.AddComponentParameter(10, "Selected", Selected);
         builder.CloseComponent();
     }
 
@@ -290,6 +307,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(6, "Class", Class);
         builder.AddComponentParameter(7, "OnPointSelected", OnPointSelected);
         builder.AddComponentParameter(8, "OnPointHovered", OnPointHovered);
+        builder.AddComponentParameter(9, "Highlight", Highlight);
+        builder.AddComponentParameter(10, "Selected", Selected);
         builder.CloseComponent();
     }
 
@@ -302,6 +321,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(4, "Class", Class);
         builder.AddComponentParameter(5, "OnPointSelected", OnPointSelected);
         builder.AddComponentParameter(6, "OnPointHovered", OnPointHovered);
+        builder.AddComponentParameter(7, "Highlight", Highlight);
+        builder.AddComponentParameter(8, "Selected", Selected);
         builder.CloseComponent();
     }
 
@@ -314,6 +335,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(4, "Class", Class);
         builder.AddComponentParameter(5, "OnPointSelected", OnPointSelected);
         builder.AddComponentParameter(6, "OnPointHovered", OnPointHovered);
+        builder.AddComponentParameter(7, "Highlight", Highlight);
+        builder.AddComponentParameter(8, "Selected", Selected);
         builder.CloseComponent();
     }
 
@@ -327,6 +350,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(5, "Class", Class);
         builder.AddComponentParameter(6, "OnPointSelected", OnPointSelected);
         builder.AddComponentParameter(7, "OnPointHovered", OnPointHovered);
+        builder.AddComponentParameter(8, "Highlight", Highlight);
+        builder.AddComponentParameter(9, "Selected", Selected);
         builder.CloseComponent();
     }
 
@@ -341,6 +366,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(6, "OnPointHovered", OnPointHovered);
         builder.AddComponentParameter(7, "Zoomable", Zoomable);
         builder.AddComponentParameter(8, "OnZoomChanged2D", OnZoomChanged2D);
+        builder.AddComponentParameter(9, "Highlight", Highlight);
+        builder.AddComponentParameter(10, "Selected", Selected);
         builder.CloseComponent();
     }
 
@@ -354,6 +381,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(5, "Class", Class);
         builder.AddComponentParameter(6, "OnPointSelected", OnPointSelected);
         builder.AddComponentParameter(7, "OnPointHovered", OnPointHovered);
+        builder.AddComponentParameter(8, "Highlight", Highlight);
+        builder.AddComponentParameter(9, "Selected", Selected);
         builder.CloseComponent();
     }
 
@@ -375,6 +404,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(2, "Width", Width);
         builder.AddComponentParameter(3, "Height", Height);
         builder.AddComponentParameter(4, "Class", Class);
+        builder.AddComponentParameter(5, "Highlight", Highlight);
+        builder.AddComponentParameter(6, "Selected", Selected);
         builder.CloseComponent();
     }
 
@@ -384,6 +415,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(1, "Root", Root ?? new ChartTreeNode("Root"));
         builder.AddComponentParameter(2, "Size", Size);
         builder.AddComponentParameter(3, "Class", Class);
+        builder.AddComponentParameter(4, "Highlight", Highlight);
+        builder.AddComponentParameter(5, "Selected", Selected);
         builder.CloseComponent();
     }
 

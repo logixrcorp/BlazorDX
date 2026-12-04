@@ -17,8 +17,9 @@ namespace BlazorDX.Documents;
 /// </summary>
 /// <remarks>
 /// Kept in its own partial so the read-only file stays focused and under the 1000-line
-/// cap. No reflection, no JS interop: focus is moved with Blazor's
-/// <see cref="ElementReference.FocusAsync()"/>, and arrow/Home/End navigation runs in C#.
+/// cap. No reflection. Focus moves with Blazor's <see cref="ElementReference.FocusAsync()"/>
+/// and arrow/Home/End navigation runs in C#; the scroll position that sets the 2-D window is
+/// read through <c>IGridDomInterop</c>.
 /// The active cell carries a roving <c>tabindex</c> (the DataGrid/scheduler keyboard
 /// model); error cells get an <c>aria-label</c> that announces the error so meaning does
 /// not rely on color alone (WCAG 1.4.1).
@@ -208,6 +209,9 @@ public sealed partial class DxSpreadsheetViewer
         builder.AddAttribute(39, "style", $"height:{ViewportHeight}px;");
         builder.AddAttribute(40, "onkeydown",
             EventCallback.Factory.Create<KeyboardEventArgs>(this, OnGridKeyDownAsync));
+        // Type-to-edit seeds the editor with the character itself; BlazorDX.Components' JS initializer
+        // cancels the browser's copy of it on the grid and its cells (not on the editor's input).
+        builder.AddAttribute(41, "data-dx-type-to-edit", string.Empty);
 
         // Header row (aria-rowindex 1): buffer row 0. Sticky-top, editable for column labels.
         BuildEditableRow(builder, 0, cFirst, cLast, totalWidth, leftSpacer, rightSpacer, isHeader: true);
@@ -312,6 +316,7 @@ public sealed partial class DxSpreadsheetViewer
         // Roving tabindex: only the active cell is in the tab order; the rest are -1
         // and reached with the arrow keys (ARIA grid keyboard model).
         builder.AddAttribute(15, "tabindex", isActive && !isEditing ? "0" : "-1");
+        builder.AddAttribute(151, "data-dx-type-to-edit", string.Empty);
 
         if (isErrorCell)
         {

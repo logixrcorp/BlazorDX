@@ -1,14 +1,11 @@
 @page "/docs/{Slug}"
-@rendermode InteractiveWebAssembly
 @using BlazorDX.Demo.Client
 @using BlazorDX.Demo.Client.Docs
+@inject NavigationManager Nav
 
-<PageTitle>@(entry?.Name ?? "Not found") — BlazorDX docs</PageTitle>
+<PageMeta Title="@(entry is null ? "Component not found" : $"{entry.Name.Split('<')[0]} Blazor component")" Description="@(entry?.Summary ?? "There is no BlazorDX component with this name.")" NoIndex="@(entry is null)" />
 
-<div class="dx-docs">
-    <DocsSidebar Active="@Slug" />
-
-    <main class="dx-docs-main">
+<DocsShell Active="@Slug">
         @if (entry is null)
         {
             <h1>Not found</h1>
@@ -20,7 +17,17 @@
             <h1>@entry.Name</h1>
             <p class="dx-lede">@entry.Summary</p>
 
-            <a class="dx-btn-primary" href="@entry.DemoRoute">Open live demo →</a>
+            <div class="dx-actions">
+                @* The editorial components have no page that renders them yet (/insights holds no posts). *@
+                @if (entry.DemoRoute is not null)
+                {
+                    <a class="dx-btn dx-btn-primary" href="@entry.DemoRoute">Open live demo</a>
+                }
+                @if (type is not null)
+                {
+                    <a href="@ApiReferenceUrl(type)">@entry.Name API reference</a>
+                }
+            </div>
 
             @if (example.Length > 0)
             {
@@ -38,8 +45,7 @@
                 <p class="dx-demo-meta">Reference unavailable for this type.</p>
             }
         }
-    </main>
-</div>
+</DocsShell>
 
 @code {
     /// <summary>The component slug from the route.</summary>
@@ -52,7 +58,16 @@
     protected override void OnParametersSet()
     {
         entry = ComponentCatalog.Find(Slug);
+        if (entry is null)
+        {
+            Nav.NotFound();
+        }
+
         type = entry is null ? null : ComponentCatalog.ResolveType(entry);
         example = entry is null ? string.Empty : ComponentCatalog.ExampleFor(entry.Slug);
     }
+
+    // The type's page in the DocFX API reference (docs/apidocs/docfx.json), which names a generic type's page "DxForm-1.html".
+    private static string ApiReferenceUrl(Type t) =>
+        $"https://logixrcorp.github.io/BlazorDX/api/{t.FullName!.Replace('`', '-')}.html";
 }

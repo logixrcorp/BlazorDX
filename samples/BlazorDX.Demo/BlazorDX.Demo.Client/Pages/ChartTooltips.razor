@@ -1,0 +1,124 @@
+@page "/chart-tooltips"
+@rendermode InteractiveWebAssembly
+@using System.Globalization
+@using BlazorDX.Components
+
+<PageMeta Title="Blazor chart tooltips demo"
+          Description="Chart tooltips that open on pointer or keyboard focus, stay while hovered and close on Escape. A TooltipTemplate can render another chart inside." />
+
+<h1>BlazorDX chart tooltips</h1>
+
+<p class="dx-demo-meta">
+    Point at a mark, or Tab to a chart and move with the arrow keys (or Tab to a treemap's cell): a
+    tooltip opens next to the mark.
+    It stays while the pointer is on it, so the pointer can move onto it, and Escape closes it. It
+    never takes focus. A chart's <code>TooltipTemplate</code> renders anything over the point,
+    another chart included (Power BI's report-page tooltip); without one, an interactive chart's
+    tooltip shows the mark's label. Every number here is made up.
+</p>
+
+<h2 id="revenue-by-region">Revenue by region, each region's quarters and months in its tooltip</h2>
+<div class="dx-demo-chart" style="--w:480px" role="region" tabindex="0" aria-labelledby="revenue-by-region">
+    <DxBarChart Points="regionBars" Width="480" Height="240" OnPointSelected="e => selected = e.Point.Category ?? string.Empty">
+        <TooltipTemplate>
+            @if (context.Tag is Region region)
+            {
+                <div class="dx-demo-tip">
+                    <strong>@region.Name</strong>
+                    <div>Revenue: @region.Months.Sum().ToString("C0", Money)k</div>
+                    <DxBarChart Points="Quarters(region)" Width="220" Height="110" />
+                    <DxLineChart Points="Months(region)" Width="220" Height="70" />
+                    <div>Best month: @BestMonth(region)</div>
+                </div>
+            }
+        </TooltipTemplate>
+    </DxBarChart>
+</div>
+<p class="dx-demo-meta">Selected: <strong>@selected</strong></p>
+
+<div style="display:flex; flex-wrap:wrap; gap:32px; align-items:flex-start; margin-top:32px">
+    <section>
+        <h2>Price against units sold</h2>
+        <p class="dx-demo-meta">A template that formats the point: product, price and units.</p>
+        <DxScatterChart Points="products" Width="320" Height="220">
+            <TooltipTemplate>
+                <dl class="dx-demo-tip-list">
+                    <dt>Product</dt><dd>@context.Category</dd>
+                    <dt>Price</dt><dd>@context.X.ToString("C2", Money)</dd>
+                    <dt>Units</dt><dd>@context.Y.ToString("N0", CultureInfo.InvariantCulture)</dd>
+                </dl>
+            </TooltipTemplate>
+        </DxScatterChart>
+    </section>
+    <section>
+        <h2>Share by channel</h2>
+        <p class="dx-demo-meta">No template: the tooltip shows the slice's label.</p>
+        <DxPieChart Points="channels" Size="200" OnPointSelected="e => selected = e.Point.Category ?? string.Empty" />
+    </section>
+    <section>
+        <h2>Orders per day</h2>
+        <p class="dx-demo-meta">A line chart: each drawn point is a target, its tooltip names the day.</p>
+        <DxLineChart Points="orders" Width="320" Height="160">
+            <TooltipTemplate><strong>@context.Category</strong>: @context.Y.ToString("N0", CultureInfo.InvariantCulture) orders</TooltipTemplate>
+        </DxLineChart>
+    </section>
+    <section>
+        <h2>Revenue by product line</h2>
+        <p class="dx-demo-meta">A treemap: the template gets the cell's node and its path.</p>
+        <DxTreemap Root="productLines" Width="320" Height="200">
+            <TooltipTemplate>@string.Join(" › ", context.Path): @context.Node.Value.ToString("C0", Money)k</TooltipTemplate>
+        </DxTreemap>
+    </section>
+</div>
+
+@code {
+    private sealed record Region(string Name, double[] Months);
+
+    // The demo's currency is fixed so the page reads the same in every browser locale.
+    private static readonly CultureInfo Money = CultureInfo.GetCultureInfo("en-US");
+
+    private static readonly string[] MonthNames =
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    private static readonly Region[] Regions =
+    [
+        new("North", [32, 30, 28, 27, 25, 26, 24, 23, 22, 24, 21, 20]),
+        new("South", [38, 40, 41, 43, 45, 44, 47, 48, 50, 52, 51, 55]),
+        new("East", [35, 36, 34, 37, 36, 38, 35, 37, 39, 36, 38, 40]),
+        new("West", [20, 24, 29, 33, 38, 44, 49, 55, 60, 66, 71, 78]),
+    ];
+
+    private readonly IReadOnlyList<ChartPoint> regionBars =
+        [.. Regions.Select(r => new ChartPoint(Category: r.Name, Y: r.Months.Sum(), Tag: r))];
+
+    private readonly IReadOnlyList<ChartPoint> products =
+    [
+        new(X: 4.5, Y: 820, Category: "Pens"), new(X: 12, Y: 410, Category: "Notebooks"),
+        new(X: 25, Y: 260, Category: "Folders"), new(X: 49, Y: 120, Category: "Lamps"),
+        new(X: 89, Y: 45, Category: "Chairs"),
+    ];
+
+    private readonly IReadOnlyList<ChartPoint> channels =
+        [new(Y: 46, Category: "Online"), new(Y: 31, Category: "Stores"), new(Y: 23, Category: "Partners")];
+
+    private readonly IReadOnlyList<ChartPoint> orders =
+        [.. Enumerable.Range(1, 30).Select(d => new ChartPoint(X: d, Y: 120 + (d * 3) + (d % 7 * 11), Category: $"Nov {d}"))];
+
+    private readonly ChartTreeNode productLines = new("All", Children:
+    [
+        new("Office", Children: [new("Pens", 42), new("Paper", 35), new("Folders", 18)]),
+        new("Furniture", Children: [new("Chairs", 64), new("Desks", 51)]),
+        new("Lighting", 27),
+    ]);
+
+    private string selected = "nothing yet";
+
+    private static IReadOnlyList<ChartPoint> Quarters(Region region) =>
+        [.. region.Months.Chunk(3).Select((q, i) => new ChartPoint(Category: "Q" + (i + 1).ToString(CultureInfo.InvariantCulture), Y: q.Sum()))];
+
+    private static IReadOnlyList<ChartPoint> Months(Region region) =>
+        [.. region.Months.Select((m, i) => new ChartPoint(X: i, Y: m, Category: MonthNames[i]))];
+
+    private static string BestMonth(Region region) =>
+        MonthNames[Array.IndexOf(region.Months, region.Months.Max())];
+}

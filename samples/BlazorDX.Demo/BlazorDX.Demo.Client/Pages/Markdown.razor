@@ -2,14 +2,15 @@
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 
-<PageTitle>Markdown</PageTitle>
+<PageMeta Title="Blazor Markdown editor demo"
+          Description="DxMarkdownEditor shows Markdown and its rendered HTML side by side. DxMarkdown encodes all text first, so a pasted script tag stays text." />
 
 <h1>BlazorDX Markdown Editor</h1>
 
 <p class="dx-demo-meta">
     Type Markdown on the left, see sanitized HTML on the right. The renderer
     HTML-encodes all text <em>before</em> adding its fixed tag set, so raw HTML and
-    <code>javascript:</code> links can't slip through — try pasting a
+    <code>javascript:</code> links can't slip through. Try pasting a
     <code>&lt;script&gt;</code> tag.
 </p>
 
@@ -17,19 +18,19 @@
 
 @code {
     private string? text = """
-# Hello, BlazorDX
+## Hello, BlazorDX
 
-A **headless**, *secure* component system. Inline `code` and a
-[safe link](https://example.com) — but a [bad one](javascript:alert(1))
+A **headless** component library, styled through *CSS variables*. Inline `code` and a
+[safe link](https://example.com). A [bad link](javascript:alert)
 is stripped to plain text.
 
-## Features
-- Zero reflection
-- Rust-powered compute
-- 1000-line file cap
+### Features
+- No reflection in the library's own code
+- Rust for the grid's numeric sorts and totals
+- A 1000-line cap on .cs and .css files
 
 ```
-var x = new MarkupString(safe); // only at the audited boundary
+var x = new MarkupString(safe); // nosemgrep: razor-xss-sink -- only at the audited boundary
 ```
 
 Even a raw <script>alert('xss')</script> is rendered inert.

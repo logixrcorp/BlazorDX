@@ -1,28 +1,16 @@
 @page "/app/records"
 @page "/app/records/{TypeName}"
-@layout TicketDeskLayout
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Primitives.Grid
 @inject TicketStore Store
 @inject NavigationManager Nav
 
-<PageTitle>Service Desk — @Heading</PageTitle>
+@* A type view (/app/records/incident) is a filter of /app/records, so it stays out of the sitemap and the index. *@
+<PageMeta Title="@($"TicketDesk {Heading.ToLowerInvariant()}")" Description="@($"{Heading} in TicketDesk, a sample service desk, in a BlazorDX DataGrid that sorts, filters and exports to CSV, Excel or PDF.")" NoIndex="@(TypeName is not null)" />
 
-<div class="td-head">
-    <div>
-        <h1>@Heading</h1>
-        <p>BlazorDX DataGrid: sort, filter, choose columns, export to CSV / Excel / PDF. Select a row to open it.</p>
-    </div>
-    <a class="td-btn td-btn-primary" href="/app/new">＋ New record</a>
-</div>
-
-<div class="td-tabs">
-    <a class="td-tab @(Filter is null ? "active" : "")" href="/app/records">All</a>
-    <a class="td-tab @(Filter == RecordType.Incident ? "active" : "")" href="/app/records/incident">Incidents</a>
-    <a class="td-tab @(Filter == RecordType.ServiceRequest ? "active" : "")" href="/app/records/request">Requests</a>
-    <a class="td-tab @(Filter == RecordType.Problem ? "active" : "")" href="/app/records/problem">Problems</a>
-    <a class="td-tab" href="/app/changes">Changes ↗</a>
-</div>
+<TicketDeskNav />
+<h1>@Heading</h1>
+<p class="dx-demo-meta">BlazorDX DataGrid: sort, filter, choose columns, export to CSV / Excel / PDF. Select a row to open it.</p>
 
 <DxDataGrid TRow="TicketRow"
             Items="rows"
@@ -61,7 +49,16 @@
 
     private string Heading => Filter is null ? "All records" : ItilUi.TypeLabel(Filter.Value) + "s";
 
-    protected override void OnParametersSet() => rows = Store.Rows(Filter);
+    protected override void OnParametersSet()
+    {
+        // A view other than the ones Filter knows answers 404 with the not-found page.
+        if (TypeName is not null && Filter is null)
+        {
+            Nav.NotFound();
+        }
+
+        rows = Store.Rows(Filter);
+    }
 
     private void OnSelectionChanged(IReadOnlyList<TicketRow> selected)
     {

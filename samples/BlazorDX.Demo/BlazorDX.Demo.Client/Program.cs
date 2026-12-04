@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 
-// HttpClient pointed at the app origin, so the docs site can fetch the staged
-// XML doc comments (/_content/<lib>/api-docs.xml) for parameter descriptions.
+// HttpClient pointed at the app origin, for pages that fetch the app's own files in the
+// browser (the Insights posts read their Markdown from /content).
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
 // IStringLocalizer<T> resolution (ADR 0016's spike) -- needed on both the client
@@ -44,5 +44,10 @@ builder.Services.AddScoped<BlazorDX.Demo.Client.Hr.HrStore>();
 builder.Services.AddScoped<BlazorDX.Demo.Client.DemoDiagnosticsLog>();
 builder.Services.AddScoped<BlazorDX.Primitives.Diagnostics.IDxDiagnostics>(
     sp => sp.GetRequiredService<BlazorDX.Demo.Client.DemoDiagnosticsLog>());
+
+// One FilterState for the whole app: the /filter-url pages' slicers share it, so they stay in
+// sync (DX-22); their bookmarks last the session. Scoped, per the state-isolation rule.
+builder.Services.AddScoped<BlazorDX.Components.FilterState>();
+builder.Services.AddScoped<IList<BlazorDX.Components.FilterBookmark>>(_ => new List<BlazorDX.Components.FilterBookmark>());
 
 await builder.Build().RunAsync();

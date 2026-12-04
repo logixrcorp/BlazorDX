@@ -16,12 +16,12 @@ namespace BlazorDX.Components.Tests;
 /// differ -- no localizer at all, a registered localizer (sentinel, proving the string is really
 /// routed through it), and the real resource pipeline.
 /// </summary>
-public sealed class DxAlertTests : TestContext
+public sealed class DxAlertTests : AsyncBunitContext
 {
     [Fact]
     public void Renders_severity_class_role_and_title()
     {
-        IRenderedComponent<DxAlert> alert = RenderComponent<DxAlert>(p => p
+        IRenderedComponent<DxAlert> alert = Render<DxAlert>(p => p
             .Add(a => a.Severity, "error")
             .Add(a => a.Title, "Build failed"));
 
@@ -35,7 +35,7 @@ public sealed class DxAlertTests : TestContext
     public void Dismiss_button_hidden_unless_Dismissible()
     {
         Services.AddLocalization();
-        IRenderedComponent<DxAlert> alert = RenderComponent<DxAlert>(p => p
+        IRenderedComponent<DxAlert> alert = Render<DxAlert>(p => p
             .Add(a => a.Severity, "info"));
 
         Assert.Empty(alert.FindAll("button.dx-alert-close"));
@@ -50,7 +50,7 @@ public sealed class DxAlertTests : TestContext
         // happens to match" -- the exact confusion ADR 0016 hit during Phase 0.
         Services.AddSingleton<IStringLocalizer<DxAlert>>(new FakeStringLocalizer<DxAlert>());
 
-        IRenderedComponent<DxAlert> alert = RenderComponent<DxAlert>(p => p
+        IRenderedComponent<DxAlert> alert = Render<DxAlert>(p => p
             .Add(a => a.Severity, "error")
             .Add(a => a.Dismissible, true)
             .Add(a => a.OnDismiss, EventCallback.Factory.Create(this, () => { })));
@@ -67,7 +67,7 @@ public sealed class DxAlertTests : TestContext
         // not just that a registered fake happens to return "Dismiss".
         Services.AddLocalization();
 
-        IRenderedComponent<DxAlert> alert = RenderComponent<DxAlert>(p => p
+        IRenderedComponent<DxAlert> alert = Render<DxAlert>(p => p
             .Add(a => a.Severity, "error")
             .Add(a => a.Dismissible, true)
             .Add(a => a.OnDismiss, EventCallback.Factory.Create(this, () => { })));
@@ -82,7 +82,7 @@ public sealed class DxAlertTests : TestContext
         // The reason DxStrings exists. A consumer who never calls AddLocalization() must get
         // English, not an activation exception -- rendering this component with an empty service
         // collection is the whole assertion. Before ADR 0021 this threw.
-        IRenderedComponent<DxAlert> alert = RenderComponent<DxAlert>(p => p
+        IRenderedComponent<DxAlert> alert = Render<DxAlert>(p => p
             .Add(a => a.Severity, "error")
             .Add(a => a.Dismissible, true)
             .Add(a => a.OnDismiss, EventCallback.Factory.Create(this, () => { })));
@@ -102,7 +102,7 @@ public sealed class DxAlertTests : TestContext
             CultureInfo.CurrentUICulture = new CultureInfo("fr");
             Services.AddLocalization();
 
-            IRenderedComponent<DxAlert> alert = RenderComponent<DxAlert>(p => p
+            IRenderedComponent<DxAlert> alert = Render<DxAlert>(p => p
                 .Add(a => a.Severity, "error")
                 .Add(a => a.Dismissible, true)
                 .Add(a => a.OnDismiss, EventCallback.Factory.Create(this, () => { })));
@@ -120,7 +120,7 @@ public sealed class DxAlertTests : TestContext
     {
         Services.AddLocalization();
         bool dismissed = false;
-        IRenderedComponent<DxAlert> alert = RenderComponent<DxAlert>(p => p
+        IRenderedComponent<DxAlert> alert = Render<DxAlert>(p => p
             .Add(a => a.Severity, "warning")
             .Add(a => a.Dismissible, true)
             .Add(a => a.OnDismiss, EventCallback.Factory.Create(this, () => dismissed = true)));

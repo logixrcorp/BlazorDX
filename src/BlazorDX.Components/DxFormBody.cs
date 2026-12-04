@@ -53,6 +53,10 @@ internal sealed class DxFormBody : ComponentBase
 
     [Parameter] public RenderFragment<FormFieldInfo>? LabelTemplate { get; set; }
 
+    /// <summary>Per-field extra attributes for the generated input.</summary>
+    [Parameter]
+    public Func<FormFieldInfo, IReadOnlyDictionary<string, object>?>? InputAttributes { get; set; }
+
     [Parameter] public bool ValidateOnChange { get; set; }
 
     [Parameter] public bool ShowSubmit { get; set; } = true;
@@ -85,6 +89,7 @@ internal sealed class DxFormBody : ComponentBase
             FieldTemplate = FieldTemplate,
             InputTemplate = InputTemplate,
             LabelTemplate = LabelTemplate,
+            InputAttributes = InputAttributes,
         };
     }
 
@@ -166,6 +171,7 @@ internal sealed class DxFormBody : ComponentBase
     public async Task SubmitAsync()
     {
         Revalidate();
+        context?.RaiseChanged();   // a DxFormField's own parameters did not change, so it shows its errors only if told
         PropagateRefreshToNestedForms();
         if (errors.Count == 0)
         {
@@ -225,7 +231,7 @@ internal sealed class DxFormBody : ComponentBase
             builder.AddAttribute(11, "class", "dx-form-actions");
             builder.OpenElement(12, "button");
             builder.AddAttribute(13, "type", "submit");
-            builder.AddAttribute(14, "class", "dx-btn-primary");
+            builder.AddAttribute(14, "class", "dx-btn dx-btn-primary");
             builder.AddContent(15, SubmitText ?? S["Submit", "Submit"]);
             builder.CloseElement();
             builder.CloseElement();

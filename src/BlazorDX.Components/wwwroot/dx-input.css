@@ -23,11 +23,14 @@
   font: inherit;
   color: var(--dx-text, #0f172a);
   background: var(--dx-surface, #ffffff);
-  border: 1px solid var(--dx-border, #cbd5e1);
+  border: 1px solid var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
   border-radius: var(--dx-radius, 8px);
   outline: none;
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
+
+/* The browser's own parts (a date field's calendar, a select's list) follow the dark theme too. */
+[data-dx-theme="dark"] .dx-input { color-scheme: dark; }
 
 .dx-input::placeholder { color: var(--dx-text-muted, #94a3b8); }
 
@@ -65,6 +68,7 @@
   padding: 0;
   font-size: 1rem;
   line-height: 1;
+  color: var(--dx-text-muted, #475569);
   background: transparent;
   border: 0;
   border-radius: 6px;
@@ -92,7 +96,7 @@
   line-height: 1;
   color: var(--dx-text, #0f172a);
   background: var(--dx-surface-alt, #f1f5f9);
-  border: 1px solid var(--dx-border, #cbd5e1);
+  border: 1px solid var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
   cursor: pointer;
   user-select: none;
 }

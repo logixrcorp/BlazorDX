@@ -11,21 +11,21 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Inline calendar: grid, single/range selection, navigation, marks, and keyboard.</summary>
-public sealed class DxCalendarTests : TestContext
+public sealed class DxCalendarTests : AsyncBunitContext
 {
     private static readonly DateOnly June2026 = new(2026, 6, 1);
 
     // ---- Direct-render helper (for stateless render/CSS assertions) ----
 
     private IRenderedComponent<DxCalendar> Render(Action<ComponentParameterCollectionBuilder<DxCalendar>>? extra = null) =>
-        RenderComponent<DxCalendar>(parameters =>
+        Render<DxCalendar>(parameters =>
         {
             parameters.Add(c => c.Month, June2026);
             parameters.Add(c => c.Culture, CultureInfo.InvariantCulture);
             extra?.Invoke(parameters);
         });
 
-    private static IElement Day(IRenderedFragment cal, int dayNum) =>
+    private static IElement Day<T>(IRenderedComponent<T> cal, int dayNum) where T : IComponent =>
         cal.FindAll(".dx-cal-day:not(.dx-cal-outside)")
             .First(e => e.QuerySelector(".dx-cal-day-num")!.TextContent == dayNum.ToString(CultureInfo.InvariantCulture));
 
@@ -136,7 +136,7 @@ public sealed class DxCalendarTests : TestContext
     [Fact]
     public void Clicking_a_day_selects_it_in_single_mode()
     {
-        IRenderedComponent<CalHost> host = RenderComponent<CalHost>();
+        IRenderedComponent<CalHost> host = Render<CalHost>();
 
         Day(host, 15).Click();
 
@@ -151,7 +151,7 @@ public sealed class DxCalendarTests : TestContext
     public void Range_mode_picks_start_then_end_ordered()
     {
         IRenderedComponent<CalHost> host =
-            RenderComponent<CalHost>(p => p.Add(h => h.Mode, CalendarSelectionMode.Range));
+            Render<CalHost>(p => p.Add(h => h.Mode, CalendarSelectionMode.Range));
 
         Day(host, 10).Click();
         Assert.Equal(new DateOnly(2026, 6, 10), host.Instance.From);
@@ -168,7 +168,7 @@ public sealed class DxCalendarTests : TestContext
     public void Range_mode_orders_a_backwards_pick()
     {
         IRenderedComponent<CalHost> host =
-            RenderComponent<CalHost>(p => p.Add(h => h.Mode, CalendarSelectionMode.Range));
+            Render<CalHost>(p => p.Add(h => h.Mode, CalendarSelectionMode.Range));
 
         Day(host, 20).Click();   // later date first
         Day(host, 12).Click();   // earlier date second -> swaps
@@ -181,7 +181,7 @@ public sealed class DxCalendarTests : TestContext
     public void A_third_click_starts_a_fresh_range()
     {
         IRenderedComponent<CalHost> host =
-            RenderComponent<CalHost>(p => p.Add(h => h.Mode, CalendarSelectionMode.Range));
+            Render<CalHost>(p => p.Add(h => h.Mode, CalendarSelectionMode.Range));
 
         Day(host, 10).Click();
         Day(host, 14).Click();   // complete
@@ -196,7 +196,7 @@ public sealed class DxCalendarTests : TestContext
     [Fact]
     public void A_disabled_date_is_flagged_and_not_clickable()
     {
-        IRenderedComponent<CalHost> host = RenderComponent<CalHost>(p =>
+        IRenderedComponent<CalHost> host = Render<CalHost>(p =>
             p.Add(h => h.Disabled, (Func<DateOnly, bool>)(d => d.Day == 15)));
 
         IElement cell = Day(host, 15);

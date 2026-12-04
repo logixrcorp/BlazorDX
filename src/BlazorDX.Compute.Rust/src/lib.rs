@@ -13,12 +13,13 @@ use core::mem;
 
 /// Allocates `len` bytes inside the module's linear memory and returns a pointer
 /// the host can write into. The host must later return it via [`dealloc`].
+/// The pointer suits `f64`s even for 0 bytes, which a grid without rows asks for.
 #[no_mangle]
 pub extern "C" fn alloc(len: usize) -> *mut u8 {
-    let mut buffer = Vec::<u8>::with_capacity(len);
+    let mut buffer = Vec::<f64>::with_capacity(len.div_ceil(mem::size_of::<f64>()));
     let pointer = buffer.as_mut_ptr();
     mem::forget(buffer); // ownership passes to the host until dealloc
-    pointer
+    pointer.cast()
 }
 
 /// Frees a buffer previously returned by [`alloc`].
@@ -27,7 +28,8 @@ pub extern "C" fn alloc(len: usize) -> *mut u8 {
 /// `pointer`/`len` must come from a prior [`alloc`] call and be freed once.
 #[no_mangle]
 pub unsafe extern "C" fn dealloc(pointer: *mut u8, len: usize) {
-    drop(Vec::from_raw_parts(pointer, 0, len));
+    let capacity = len.div_ceil(mem::size_of::<f64>());
+    drop(Vec::from_raw_parts(pointer.cast::<f64>(), 0, capacity));
 }
 
 /// Sorts row indices by the `f64` column at `values_ptr` (`len` elements) and
@@ -117,4 +119,18 @@ pub unsafe extern "C" fn downsample_lttb_f64(
     let indices = chart::downsample_lttb(x, y, threshold);
     core::slice::from_raw_parts_mut(out_ptr, indices.len()).copy_from_slice(&indices);
     indices.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_column_of_any_length_starts_where_an_f64_can() {
+        for len in [0, 4, 8, 12] {
+            let pointer = alloc(len);
+            assert_eq!(pointer as usize % 8, 0);
+            unsafe { dealloc(pointer, len) };
+        }
+    }
 }

@@ -2,14 +2,16 @@
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 
-<PageTitle>Kanban</PageTitle>
+<PageMeta Title="Blazor kanban board demo"
+          Description="DxKanban moves cards between columns by drag and drop, or by keyboard with Alt or Ctrl and the arrow keys." />
 
 <h1>BlazorDX Kanban</h1>
 
 <p class="dx-demo-meta">
     Drag a card between or within columns, or focus a card and use
     <strong>Alt + ↑/↓</strong> to reorder it and <strong>Ctrl + ←/→</strong> to move it
-    to an adjacent column (focus follows). Native HTML5 drag — no JavaScript.
+    to an adjacent column (focus follows). Dragging uses the browser's HTML5 drag events through
+    Blazor, with no custom JavaScript.
     Last change: <strong>@lastChange</strong>.
 </p>
 

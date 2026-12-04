@@ -45,7 +45,20 @@ public sealed class DxWaterfallChart : ComponentBase
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
 
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate;
+    /// <inheritdoc cref="DxBarChart.Highlight"/>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.Selected"/>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    private readonly ChartTip<ChartPoint> tip;
+
+    public DxWaterfallChart() => tip = new(selection, $"{chartId}-tip");
+
+    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     protected override void OnParametersSet() => selection.ClampTo(Points.Count);
 
@@ -101,7 +114,8 @@ public sealed class DxWaterfallChart : ComponentBase
             }
 
             builder.AddAttribute(9, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddEventPreventDefaultAttribute(10, "onkeydown", true);
+            builder.AddAttribute(10, "data-dx-nav-keys", string.Empty);
+            tip.Focus(builder, 11, this);
         }
 
         if (bars.Count > 0)
@@ -110,6 +124,8 @@ public sealed class DxWaterfallChart : ComponentBase
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, PointId(selection.TipIndex), TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight, ChartSeries.NameOf(Points));
         builder.CloseElement();
     }
 
@@ -143,8 +159,8 @@ public sealed class DxWaterfallChart : ComponentBase
             string fill = Gradient ? ChartGradients.Url(chartId, color) : color;
             string label = Points[i].Category ?? string.Empty;
             string title = bar.IsTotal
-                ? $"{label}: total {Num(bar.To)}"
-                : $"{label}: {(bar.To >= bar.From ? "+" : string.Empty)}{Num(bar.To - bar.From)} (running total {Num(bar.To)})";
+                ? $"{label}: total {ChartSeries.Num(bar.To)}"
+                : $"{label}: {(bar.To >= bar.From ? "+" : string.Empty)}{ChartSeries.Num(bar.To - bar.From)} (running total {ChartSeries.Num(bar.To)})";
 
             // Dashed connector from this bar's end to the next bar's start.
             if (i < bars.Count - 1)
@@ -174,7 +190,8 @@ public sealed class DxWaterfallChart : ComponentBase
         RenderTreeBuilder builder, int index, double x, double y, double w, double h, string fill, string title,
         bool interactive)
     {
-        string css = "dx-waterfall-rect dx-chart-drawin";
+        bool titled = true;
+        string css = "dx-waterfall-rect dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(Points[index]), Points[index].Series);
         if (interactive && selection.IsActive(index))
         {
             css += " dx-chart-mark-active";
@@ -200,15 +217,22 @@ public sealed class DxWaterfallChart : ComponentBase
         {
             int captured = index;
             builder.AddAttribute(39, "id", PointId(index));
+            builder.AddAttribute(140, "role", "button");
             builder.AddAttribute(40, "aria-label", title);
+            ChartSeries.Pressed(builder, 240, Selected, ChartSeries.Key(Points[index]), Points[index].Series);
             builder.AddAttribute(41, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
             builder.AddAttribute(42, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
             builder.AddAttribute(43, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
+            titled = tip.Mark(builder, 143, index, Points[index], title, TooltipTemplate is not null);
         }
 
-        builder.OpenElement(44, "title");
-        builder.AddContent(45, title);
-        builder.CloseElement();
+        if (titled)
+        {
+            builder.OpenElement(44, "title");
+            builder.AddContent(45, title);
+            builder.CloseElement();
+        }
+
         builder.CloseElement();
     }
 
@@ -225,15 +249,13 @@ public sealed class DxWaterfallChart : ComponentBase
 
     private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 
-    private static string Num(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
-
     // ---- Interaction ----
 
     private string PointId(int index) => $"{chartId}-p{index}";
 
     private async Task OnKeyDownAsync(KeyboardEventArgs args)
     {
-        if (selection.MoveActive(args.Key, Points.Count))
+        if (tip.Escape(args) || selection.MoveActive(args.Key, Points.Count))
         {
             StateHasChanged();
             return;

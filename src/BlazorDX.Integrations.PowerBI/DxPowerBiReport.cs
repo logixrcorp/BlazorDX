@@ -44,6 +44,7 @@ public sealed class DxPowerBiReport : ComponentBase, IAsyncDisposable
     private PowerBiEmbedConfig? _resolved;
     private string? _error;
     private bool _embedded;
+    private bool _embedding;
     private bool _loadFailed;
 
     /// <summary>The Power BI workspace (group) GUID. Level-1 zero-config, with <see cref="ReportId"/>.</summary>
@@ -201,24 +202,29 @@ public sealed class DxPowerBiReport : ComponentBase, IAsyncDisposable
     {
         // Embed once, after we have a config and the container exists in the DOM.
         // Off-browser the interop is a no-op, so this is harmless during prerender.
-        if (_embedded || _loadFailed || _resolved is null || _error is not null)
+        if (_embedding || _embedded || _loadFailed || _resolved is null || _error is not null)
         {
             return;
         }
 
+        // The embed now waits for the report to render, so a re-render meanwhile must not start a second one.
+        _embedding = true;
         try
         {
+            // The wrapper resolves once the report has rendered, so the loading text clears then.
             await Interop.EmbedAsync(elementId, SerializeConfig(_resolved)).ConfigureAwait(false);
             _embedded = true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // A failed embed (e.g. the SDK could not load) must not crash the circuit;
-            // surface it in the accessible error region instead.
+            // A failed embed (the SDK could not load, or the report raised an error) must not
+            // crash the circuit; surface it in the accessible error region instead.
             _loadFailed = true;
             _error = "The Power BI report could not be embedded.";
-            StateHasChanged();
         }
+
+        // Either way the loading text goes. ConfigureAwait(false) may have left the dispatcher.
+        await InvokeAsync(StateHasChanged).ConfigureAwait(false);
     }
 
     // Reuses the Services injection this component already had.

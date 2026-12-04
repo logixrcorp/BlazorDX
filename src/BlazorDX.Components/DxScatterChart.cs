@@ -37,7 +37,10 @@ public sealed class DxScatterChart : ComponentBase
 
     private bool isPanning;
     private bool isBrushing;
+    // The gesture's overlay is up while its measurements are awaited (see StartGestureAsync).
+    private bool isStartingGesture;
     private double gestureLeft, gestureTop, gestureWidth, gestureHeight;
+    private double gestureLastClientX, gestureLastClientY;
     private double panStartClientX, panStartClientY, panAppliedDeltaX, panAppliedDeltaY;
     private double brushStartLocalX, brushStartLocalY, brushCurrentLocalX, brushCurrentLocalY;
 
@@ -57,9 +60,21 @@ public sealed class DxScatterChart : ComponentBase
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
 
+    /// <inheritdoc cref="DxBarChart.Highlight"/>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.Selected"/>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    private readonly ChartTip<ChartPoint> tip;
+
+    public DxScatterChart() => tip = new(selection, $"{chartId}-tip");
+
     /// <summary>Opts into wheel-zoom, brush-drag-zoom, shift-drag-pan, and keyboard zoom/pan.
-    /// Off by default — a chart doesn't start eating the page's mouse-wheel scroll gesture
-    /// unless asked.</summary>
+    /// Off by default, so a chart leaves the mouse wheel to scroll the page unless asked.</summary>
     [Parameter] public bool Zoomable { get; set; }
 
     /// <summary>Raised whenever the visible X or Y range changes from a zoom/pan gesture or a reset.</summary>
@@ -67,7 +82,7 @@ public sealed class DxScatterChart : ComponentBase
 
     [Inject] private IChartZoomInterop ChartZoomInterop { get; set; } = default!;
 
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate;
+    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     protected override void OnParametersSet()
     {
@@ -120,7 +135,8 @@ public sealed class DxScatterChart : ComponentBase
             }
 
             builder.AddAttribute(13, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddEventPreventDefaultAttribute(14, "onkeydown", true);
+            builder.AddAttribute(14, "data-dx-nav-keys", string.Empty);
+            tip.Focus(builder, 114, this);
         }
 
         if (Zoomable)
@@ -136,6 +152,10 @@ public sealed class DxScatterChart : ComponentBase
             builder.AddAttribute(22, "width", Width);
             builder.AddAttribute(23, "height", Height);
             builder.AddAttribute(24, "onpointerdown", EventCallback.Factory.Create<PointerEventArgs>(this, StartGestureAsync));
+            // The overlay takes over once it is in the DOM; until then (a slow machine, or Server
+            // rendering's round trip) the surface itself has to see the drag and its end.
+            builder.AddAttribute(241, "onpointermove", EventCallback.Factory.Create<PointerEventArgs>(this, OnPointerMoveAsync));
+            builder.AddAttribute(242, "onpointerup", EventCallback.Factory.Create<PointerEventArgs>(this, EndGestureAsync));
             builder.CloseElement();
         }
 
@@ -157,17 +177,19 @@ public sealed class DxScatterChart : ComponentBase
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, PointId(selection.TipIndex), TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight, ChartSeries.NameOf(Points));
         builder.CloseElement();
 
-        if (isPanning || isBrushing)
+        if (isPanning || isBrushing || isStartingGesture)
         {
             // A full-window overlay so the gesture keeps tracking even if the cursor leaves the
             // (typically narrow) chart element — same technique as DxLineChart's drag-pan.
             builder.OpenElement(40, "div");
             builder.AddAttribute(41, "class", "dx-chart-pan-overlay");
             builder.AddAttribute(42, "onpointermove", EventCallback.Factory.Create<PointerEventArgs>(this, OnPointerMoveAsync));
-            builder.AddAttribute(43, "onpointerup", EventCallback.Factory.Create(this, EndGestureAsync));
-            builder.AddAttribute(44, "onpointerleave", EventCallback.Factory.Create(this, EndGestureAsync));
+            builder.AddAttribute(43, "onpointerup", EventCallback.Factory.Create<PointerEventArgs>(this, EndGestureAsync));
+            builder.AddAttribute(44, "onpointerleave", EventCallback.Factory.Create<PointerEventArgs>(this, EndGestureAsync));
             builder.CloseElement();
         }
 
@@ -209,7 +231,7 @@ public sealed class DxScatterChart : ComponentBase
             double cx = ProjectX(point.X);
             double cy = ProjectY(point.Y);
 
-            string css = "dx-scatter-dot dx-chart-drawin";
+            string css = "dx-scatter-dot dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(point), point.Series);
             if (interactive && selection.IsActive(i))
             {
                 css += " dx-chart-mark-active";
@@ -235,16 +257,20 @@ public sealed class DxScatterChart : ComponentBase
             if (interactive)
             {
                 int captured = i;
-                string label = $"({Num(point.X)}, {Num(point.Y)})";
+                string label = ChartSeries.Pair(point.X, point.Y);
                 builder.AddAttribute(76, "id", PointId(i));
+                builder.AddAttribute(177, "role", "button");
                 builder.AddAttribute(77, "aria-label", label);
+                ChartSeries.Pressed(builder, 277, Selected, ChartSeries.Key(point), point.Series);
                 builder.AddAttribute(78, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
                 builder.AddAttribute(79, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
                 builder.AddAttribute(80, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
-
-                builder.OpenElement(81, "title");
-                builder.AddContent(82, label);
-                builder.CloseElement();
+                if (tip.Mark(builder, 180, i, point, label, TooltipTemplate is not null))
+                {
+                    builder.OpenElement(81, "title");
+                    builder.AddContent(82, label);
+                    builder.CloseElement();
+                }
             }
 
             builder.CloseElement();
@@ -252,8 +278,6 @@ public sealed class DxScatterChart : ComponentBase
     }
 
     private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
-
-    private static string Num(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
     // ---- Projection (mirrors DxLineChart.ProjectX/ViewBoxX, extended to both axes) ----
 
@@ -301,15 +325,25 @@ public sealed class DxScatterChart : ComponentBase
 
     private async Task StartGestureAsync(PointerEventArgs e)
     {
+        // The overlay goes up before the measurements are awaited, and nothing of the gesture is
+        // lost to the wait: moves are recorded and applied once they land, and a release during
+        // them finishes the gesture. Started after them, a slow machine dropped quick drags, and
+        // could raise the overlay after the release, where it stayed and blocked the page.
+        isStartingGesture = true;
+        gestureLastClientX = e.ClientX;
+        gestureLastClientY = e.ClientY;
         double width = await ChartZoomInterop.MeasureWidthAsync(chartId);
         if (width <= 0)
         {
             // Measurement unavailable (server/prerender, or the element isn't in the DOM yet) —
             // the gesture simply doesn't start rather than computing a garbage pixel ratio.
+            isStartingGesture = false;
             return;
         }
 
         (double left, double top) = await ChartZoomInterop.MeasureOffsetAsync(chartId);
+        bool releasedWhileMeasuring = !isStartingGesture;
+        isStartingGesture = false;
         gestureWidth = width;
         gestureHeight = width * (Height / (double)Width);
         gestureLeft = left;
@@ -332,15 +366,29 @@ public sealed class DxScatterChart : ComponentBase
             brushCurrentLocalY = brushStartLocalY;
         }
 
+        await ApplyGesturePositionAsync();
+        if (releasedWhileMeasuring)
+        {
+            await FinishGestureAsync();
+            return;
+        }
+
         StateHasChanged();
     }
 
     private Task OnPointerMoveAsync(PointerEventArgs e)
     {
+        gestureLastClientX = e.ClientX;
+        gestureLastClientY = e.ClientY;
+        return isStartingGesture ? Task.CompletedTask : ApplyGesturePositionAsync();
+    }
+
+    private Task ApplyGesturePositionAsync()
+    {
         if (isPanning)
         {
-            double totalPixelDeltaX = e.ClientX - panStartClientX;
-            double totalPixelDeltaY = e.ClientY - panStartClientY;
+            double totalPixelDeltaX = gestureLastClientX - panStartClientX;
+            double totalPixelDeltaY = gestureLastClientY - panStartClientY;
             // X: dragging right reveals earlier data (direct-manipulation "grab and drag").
             double totalDataDeltaX = -(totalPixelDeltaX * (zoom.X.VisibleSpan / gestureWidth));
             // Y: screen-down is data-Y-down too here (unlike X, no extra negation needed —
@@ -356,15 +404,28 @@ public sealed class DxScatterChart : ComponentBase
 
         if (isBrushing)
         {
-            brushCurrentLocalX = e.ClientX - gestureLeft;
-            brushCurrentLocalY = e.ClientY - gestureTop;
+            brushCurrentLocalX = gestureLastClientX - gestureLeft;
+            brushCurrentLocalY = gestureLastClientY - gestureTop;
             StateHasChanged();
         }
 
         return Task.CompletedTask;
     }
 
-    private Task EndGestureAsync()
+    private Task EndGestureAsync(PointerEventArgs e)
+    {
+        gestureLastClientX = e.ClientX;
+        gestureLastClientY = e.ClientY;
+        if (isStartingGesture)
+        {
+            isStartingGesture = false; // StartGestureAsync finishes it once measured
+            return Task.CompletedTask;
+        }
+
+        return FinishGestureAsync();
+    }
+
+    private Task FinishGestureAsync()
     {
         if (isPanning)
         {
@@ -432,7 +493,7 @@ public sealed class DxScatterChart : ComponentBase
                 return;
             }
 
-            if (selection.MoveActive(args.Key, Points.Count))
+            if (tip.Escape(args) || selection.MoveActive(args.Key, Points.Count))
             {
                 StateHasChanged();
                 return;

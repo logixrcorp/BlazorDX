@@ -164,6 +164,17 @@ enhancements. None of this should be read as "ready"; it is a beta with work ahe
   (`[DxField]` on a `List<T>` or a `[DxFormModel]`-typed property — recursive rendering,
   validation, and JSON-Schema/`ApplyArguments`, via a new non-generic `IFormModelUntyped`
   face on the generated descriptor — [ADR 0019](adr/0019-array-and-nested-form-fields.md)).
+
+  **"Shipped in full" was true of the features and not of the surface.** The first real consumer
+  hit four gaps in the same forms it was converting, none of which a green build or a passing
+  suite would have caught — a `Description` that fed the AI schema and rendered nowhere, an enum
+  option whose value and visible label could not differ, a generated input that took no extra
+  attributes, and a rendered field with no per-field handle to select on. The last two compounded:
+  a surface needing both templates left `DxForm` supplying the descriptor, the wrapper, the errors
+  and the binding, and none of the presentation, and one conversion grew from six lines of markup
+  to eighteen. All four are closed (see **Production track record** below for the findings as
+  reported). Worth keeping on the record rather than folding into "shipped": a feature list is
+  not a usability report, and only a consumer outside this repository produced the second.
 - **Breadth tail** — a handful of leaves still worth adding (FAB/SpeedDial, Mention,
   standalone AutoComplete). The chart-family tail (heatmap, treemap, sankey, and beyond) and
   the month-view Calendar have both shipped since this was written.
@@ -172,16 +183,26 @@ enhancements. None of this should be read as "ready"; it is a beta with work ahe
 
 ## Extended document type handling
 
-The **viewer/editor** side of documents and reporting is now a planned track — PDF /
-Excel / Word viewers, a drag-and-drop file manager, scheduler depth, and a **functional
-SSRS report viewer built on Microsoft's own server components**. It is scoped to protect
-the core's identity: heavy parsing runs in **Rust → wasm**, in-browser viewers ship in a
-separate MIT `BlazorDX.Documents` package, and external-service/paid integrations (SSRS,
-Power BI) live in **server-side `BlazorDX.Integrations.*` packages** so the trim-clean
-WASM core is never weighed down. **WCAG 2.2 AA is a per-component done-gate** for the whole
-track (axe in CI + target-size/drag-alternative E2E + manual screen-reader pass), with a
-documented accessibility statement for the embedded report/PDF integrations. Full plan,
-phases, per-component language allocation, and the accessibility gate:
+**Shipped, in 0.3.0 (2026-06-26), short of one gate.** This section called it "a planned
+track" for months after that. In-browser viewers and editors are in the opt-in
+`BlazorDX.Documents` package, and SSRS and Power BI in server-side `BlazorDX.Integrations.*`
+packages, so the trim-clean WASM core carries none of it, as planned. One plan changed: the
+`.xlsx`/`.docx` parsers and the formula engine are hand-rolled **C#** in
+`BlazorDX.Documents.Parsing`, with no external dependencies, not Rust → wasm.
+
+- **Phase 1** (file manager, scheduler depth, PDF viewer) and **Phase 2** (`DxSpreadsheetViewer`,
+  `DxWordViewer`, and the no-JS `DxHtmxDocumentViewer`): complete.
+- **Phase 3** (the Office editors): shipped. An editable `DxSpreadsheetViewer` with
+  dependency-graph recalc, and `DxWordEditor` with a `.docx` round-trip. The rich-text toolbar's
+  toggles expose `aria-pressed`, which that acceptance names (unreleased; see the CHANGELOG). It
+  still lacks the manual pass below.
+- **Phase 4**: complete. `DxReportViewer` (SSRS) and `DxPowerBiReport`, each verified against a
+  mock of its service, not a live one. RDLC is declined.
+- **Left across the track:** the manual screen-reader pass, a human task. **WCAG 2.2 AA is a
+  per-component done-gate** (axe in CI, target-size and drag-alternative E2E, and that pass), and
+  [the checklist](accessibility-screen-reader-checklist.md) records that pass for Phase 4 only.
+
+Phases, what each deferred, and the accessibility gate:
 **[roadmap-documents-and-reporting.md](roadmap-documents-and-reporting.md)**.
 
 ## Out of scope by design

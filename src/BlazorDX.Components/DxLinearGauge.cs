@@ -31,9 +31,16 @@ public sealed class DxLinearGauge : ComponentBase
 
     [Parameter] public string? Color { get; set; }
 
+    /// <summary>The meter's accessible name; a localized "Linear gauge" when unset, so it is never unnamed.</summary>
     [Parameter] public string? AriaLabel { get; set; }
 
     [Parameter] public string? Class { get; set; }
+
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+
+    private DxStrings<DxChartResources>? s;
+
+    private DxStrings<DxChartResources> S => s ??= new(Services);
 
     private double Fraction
     {
@@ -81,10 +88,7 @@ public sealed class DxLinearGauge : ComponentBase
         builder.AddAttribute(6, "aria-valuenow", F(Value));
         builder.AddAttribute(7, "aria-valuemin", F(Min));
         builder.AddAttribute(8, "aria-valuemax", F(Max));
-        if (!string.IsNullOrEmpty(AriaLabel))
-        {
-            builder.AddAttribute(9, "aria-label", AriaLabel);
-        }
+        builder.AddAttribute(9, "aria-label", string.IsNullOrEmpty(AriaLabel) ? S["LinearGaugeLabel", "Linear gauge"] : AriaLabel);
 
         builder.OpenElement(10, "rect");
         builder.AddAttribute(11, "class", "dx-gauge-track");

@@ -28,4 +28,30 @@ public sealed class GridColumnAttribute : Attribute
 
     /// <summary>Left-to-right column order; lower comes first.</summary>
     public int Order { get; set; }
+
+    /// <summary>
+    /// The .NET format string a cell is shown in, in the current culture: <c>"N0"</c> shows 182000 as
+    /// 182,000 in English and 182.000 in German, and <c>"d"</c> a date as the reader writes it. The value
+    /// itself is unchanged: sorting, CSV, Excel and the clipboard keep it. The PDF prints what the cells show,
+    /// or the column's values where its fonts lack a character. The text filter finds a number in either form
+    /// and a date as it shows; a remote data source gets the text as typed. A type that takes no format
+    /// (<c>string</c>, <c>bool</c>) ignores this.
+    /// </summary>
+    public string? Format { get; set; }
+
+    /// <summary>The side the column's text lines up on; by default numbers at the end, the rest at the start.</summary>
+    public GridColumnAlign Align { get; set; }
+}
+
+/// <summary>The side a grid column's header, filter, cells, editor and footer line up on.</summary>
+public enum GridColumnAlign
+{
+    /// <summary>A numeric column at the end, any other at the start.</summary>
+    Auto,
+
+    /// <summary>The start: the left, or the right under <c>dir="rtl"</c>.</summary>
+    Start,
+
+    /// <summary>The end: the right, or the left under <c>dir="rtl"</c>.</summary>
+    End,
 }

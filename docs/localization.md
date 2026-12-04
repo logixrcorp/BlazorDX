@@ -344,7 +344,8 @@ would have been half a job.
 
 Batch 3 took the whole chart family in one pass — 15 components, **22 strings**, all against a
 single shared `DxChartResources.resx`. `DxGraph`, `DxLinearGauge` and `DxRadialGauge` turned out
-to carry no user-facing text at all and were left alone.
+to carry no user-facing text at all and were left alone. (DX-16 later gave both gauges a default
+accessible name, `LinearGaugeLabel` and `RadialGaugeLabel`, for a meter rendered without one.)
 
 Batch 4 closed the defaulted-`[Parameter]` category — 21 parameters across 18 components, plus
 every other string in those same files so none was left half-localized (a half-localized
@@ -433,4 +434,8 @@ but declare no field — the type declares it once in its main file. `LocalizedS
   `CultureScope.Invariant()` to pin an assertion, `CultureScope.For("fr-FR")` to prove the
   culture is actually honoured.
 - **Chart RTL** — `dx-chart.css` scores zero physical properties because chart geometry is
-  computed in C# render trees. That means unreviewed, not done.
+  computed in C# render trees. Its SVG text is reviewed: under `dir="rtl"` every label sits where
+  it does in LTR, since `dx-chart.css` swaps the `text-anchor` of each label placed by one edge,
+  and a number (a bar's, a heatmap cell's, a gauge's readout, a tile map's tile) or a barcode's
+  line of its value keeps `direction: ltr`, so "-26" never reads "26-" (`ComboChartE2ETests`).
+  Whether a chart's marks mirror is still decided per chart; only `DxComboChart`'s do.

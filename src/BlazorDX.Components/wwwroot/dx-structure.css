@@ -22,6 +22,23 @@
 .dx-breadcrumb-link:hover { text-decoration: underline; }
 .dx-breadcrumb-current { color: var(--dx-text-muted, #475569); font-weight: 600; }
 .dx-breadcrumb-sep { color: var(--dx-text-muted, #94a3b8); }
+/* An in-page crumb (OnItemSelected): a link-looking button with a 24px target (WCAG 2.5.8). */
+.dx-breadcrumb-button {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
+  min-inline-size: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.dx-breadcrumb-button:focus-visible,
+.dx-breadcrumb-current:focus-visible {
+  outline: 2px solid var(--dx-accent, #2563eb);
+  outline-offset: 2px;
+}
 
 /* ---- Divider ---- */
 .dx-divider-horizontal {
@@ -159,16 +176,18 @@
   grid-column: 1 / -1;
   display: flex;
   justify-content: center;
-  gap: 8px;
-  margin-top: 8px;
+  margin-top: 1px;
 }
+/* WCAG 2.5.8: a 24px target, with the 10px dot drawn in its middle. The
+   transparent border is the hit area the dots' old 8px gap and margin used to be. */
 .dx-carousel-dot {
+  box-sizing: content-box;
   width: 10px;
   height: 10px;
   padding: 0;
-  border: 0;
+  border: 7px solid transparent;
   border-radius: 50%;
-  background: var(--dx-border, #cbd5e1);
+  background: var(--dx-border, #cbd5e1) content-box;
   cursor: pointer;
 }
-.dx-carousel-dot-active { background: var(--dx-accent, #2563eb); }
+.dx-carousel-dot-active { background-color: var(--dx-accent, #2563eb); }

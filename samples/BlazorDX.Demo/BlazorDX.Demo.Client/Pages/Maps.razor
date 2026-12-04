@@ -1,0 +1,46 @@
+@page "/maps"
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<PageMeta Title="Blazor choropleth and tile map demo"
+          Description="DxMap and DxTileMap draw regions as SVG in C#, with no map tiles or map library. Arrow keys move between regions, and a data table lists every value." />
+
+<h1>BlazorDX Maps</h1>
+
+<p class="dx-demo-meta">
+    Two geographic components drawn as SVG in C#, no tiles and no map library. Tab to a map, move
+    between regions with the arrow keys (Home and End jump to the ends, a letter to the next region
+    whose name starts with it), and press Enter or Space to select. The focused region's name and
+    value appear under the map and are announced; the data table lists every value. Every number
+    here is made up.
+</p>
+
+<MapsDemo @rendermode="InteractiveWebAssembly" CountriesJson="@countriesJson" StatesJson="@statesJson" />
+
+@code {
+    // This page is static and fetches the boundary files on the server; their text reaches the
+    // interactive maps as root component parameters, which Blazor writes into the HTML for every way
+    // in: a page load, a link from any page and Back. So the maps draw at once and never fetch or
+    // blink. [PersistentState] did not cover it: .NET 10.0 hands a WebAssembly component that
+    // enhanced navigation adds to a running runtime none of the prerender's state. ponytail: this
+    // puts both files (about 210 KB, 320 KB escaped and base64'd) in the HTML; pass only the
+    // features in view when a page carries larger ones.
+    private string? countriesJson;
+    private string? statesJson;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Absolute, as the server's HttpClient has no base address.
+        Uri geo = new(new Uri(Nav.BaseUri), "geo/");
+        try
+        {
+            Task<string> world = Http.GetStringAsync(new Uri(geo, "countries-110m.json"));
+            Task<string> us = Http.GetStringAsync(new Uri(geo, "us-states-110m.json"));
+            (countriesJson, statesJson) = (await world, await us);
+        }
+        catch (HttpRequestException)
+        {
+            // MapsDemo says the files could not be loaded.
+        }
+    }
+}

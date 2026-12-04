@@ -54,6 +54,11 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
     // Whether the time-grid drag bridge is currently wired to gridId (only in time views).
     private bool dragWired;
 
+    private readonly Dictionary<SchedulerView, ElementReference> viewTabs = [];
+
+    // Set when an arrow key changes the view; the next render moves focus to the selected tab.
+    private bool focusViewTab;
+
     private string Columns => $"grid-template-columns:56px repeat({ViewDayCount},minmax(0,1fr));";
 
     private string MonthColumns => "grid-template-columns:repeat(7,minmax(0,1fr));";
@@ -110,6 +115,10 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
 
     // Segmented Week/Month/Day switch. Roving tabindex + arrow keys, WAI-ARIA
     // tablist pattern (mirrors DxTabs); selection is announced via the live region.
+    // No @onkeydown:preventDefault here or on the grids: it cancelled Tab too and trapped focus
+    // (WCAG 2.1.2). The focused tab and the grids carry data-dx-nav-keys instead, and the library's
+    // JS initializer cancels only the arrows, Home, End, PageUp, PageDown, Enter and Space on them.
+    // An event button inside a grid keeps its keys (stopPropagation): they never reach the grid.
     private void BuildViewSwitch(RenderTreeBuilder builder)
     {
         builder.OpenElement(30, "div");
@@ -118,7 +127,6 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
         builder.AddAttribute(33, "aria-label", S["CalendarView", "Calendar view"]);
         builder.AddAttribute(34, "onkeydown",
             EventCallback.Factory.Create<KeyboardEventArgs>(this, OnViewSwitchKeyDownAsync));
-        builder.AddEventPreventDefaultAttribute(35, "onkeydown", true);
 
         ViewButton(builder, 40, SchedulerView.Week, ViewLabel(SchedulerView.Week));
         ViewButton(builder, 50, SchedulerView.Month, ViewLabel(SchedulerView.Month));
@@ -138,7 +146,11 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
         builder.AddAttribute(seq + 4, "aria-selected", selected ? "true" : "false");
         builder.AddAttribute(seq + 5, "tabindex", selected ? "0" : "-1");
         builder.AddAttribute(seq + 6, "onclick", EventCallback.Factory.Create(this, () => SetViewAsync(view)));
-        builder.AddContent(seq + 7, label);
+        // The keydown target is the tab, not the tablist. Activation is automatic and focus follows
+        // it, so the Enter and Space this also cancels would only re-select the focused tab.
+        builder.AddAttribute(seq + 7, "data-dx-nav-keys", string.Empty);
+        builder.AddElementReferenceCapture(seq + 8, element => viewTabs[view] = element);
+        builder.AddContent(seq + 9, label);
         builder.CloseElement();
     }
 
@@ -158,6 +170,7 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
         if (next != current)
         {
             await SetViewAsync(order[next]);
+            focusViewTab = true;   // WAI-ARIA tabs: the arrow moves focus to the tab it selects
         }
     }
 
@@ -237,7 +250,7 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
 
         builder.AddAttribute(98, "onkeydown",
             EventCallback.Factory.Create<KeyboardEventArgs>(this, OnGridKeyDownAsync));
-        builder.AddEventPreventDefaultAttribute(99, "onkeydown", true);
+        builder.AddAttribute(99, "data-dx-nav-keys", string.Empty);
 
         // Time axis.
         builder.OpenElement(100, "div");
@@ -268,12 +281,13 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
             if (HasActiveCell && ActiveColumn == captured)
             {
                 int top = ActiveRow * HourHeight;
-                // aria-activedescendant target for the active time slot. No role:
-                // inside role="application" it is just the labelled focus marker, so
-                // there is no orphaned gridcell (aria-required-parent) for axe to flag.
+                // aria-activedescendant target for the active time slot: a labelled img inside
+                // role="application", not a gridcell, which would be orphaned (aria-required-parent),
+                // and not role-less, where a div may not carry a name (aria-prohibited-attr).
                 builder.OpenElement(113, "div");
                 builder.AddAttribute(114, "id", CellId(ActiveRow, captured));
                 builder.AddAttribute(115, "class", "dx-sched-cell-active");
+                builder.AddAttribute(116, "role", "img");
                 builder.AddAttribute(117, "aria-label", ActiveSlotLabel(captured));
                 builder.AddAttribute(118, "style", $"top:{top}px;height:{HourHeight}px;");
                 builder.CloseElement();
@@ -316,6 +330,9 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
                 $"top:{top:0.#}px;height:{height:0.#}px;{EventAccent(ev.Color)}"));
         builder.AddAttribute(124, "aria-label", EventLabel(ev));
         builder.AddAttribute(125, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(ev)));
+        // A key on an event button stays with it, as on any button: bubbling to the grid moved its
+        // active cell out of sight, and the arrows, unmarked here, then scrolled the page as well.
+        builder.AddEventStopPropagationAttribute(1251, "onkeydown", true);
 
         if (ev.Category is { Length: > 0 } category)
         {
@@ -324,12 +341,16 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
             builder.AddAttribute(127, "class", "dx-sched-event-cat");
             builder.AddContent(128, $"● {category}");
             builder.CloseElement();
+            builder.AddContent(1281, " ");
         }
 
         builder.OpenElement(129, "span");
         builder.AddAttribute(130, "class", "dx-sched-event-time");
         builder.AddContent(131, ev.Start.ToString("t", CultureInfo.CurrentCulture));
         builder.CloseElement();
+        // The spans stack (flex column), so this space never shows; without it the visible
+        // text reads "Confirmed11:00 AMDesign review" to axe and to speech input (WCAG 2.5.3).
+        builder.AddContent(1311, " ");
 
         builder.OpenElement(132, "span");
         builder.AddAttribute(133, "class", "dx-sched-event-title");
@@ -377,7 +398,7 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
 
         builder.AddAttribute(158, "onkeydown",
             EventCallback.Factory.Create<KeyboardEventArgs>(this, OnGridKeyDownAsync));
-        builder.AddEventPreventDefaultAttribute(159, "onkeydown", true);
+        builder.AddAttribute(159, "data-dx-nav-keys", string.Empty);
 
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
         int weeks = MonthWeekCount;
@@ -428,7 +449,7 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
         builder.AddAttribute(161, "id", CellId(row, col));
         builder.AddAttribute(162, "class", css);
         builder.AddAttribute(163, "role", "gridcell");
-        builder.AddAttribute(164, "aria-label", day.ToString("D", CultureInfo.CurrentCulture));
+        builder.AddAttribute(164, "aria-label", DayLabel.For(day, CultureInfo.CurrentCulture));
         if (day == today)
         {
             builder.AddAttribute(165, "aria-current", "date");
@@ -461,6 +482,7 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
         builder.AddAttribute(173, "style", ev.Color is null ? null : EventAccent(ev.Color));
         builder.AddAttribute(174, "aria-label", EventLabel(ev));
         builder.AddAttribute(175, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(ev)));
+        builder.AddEventStopPropagationAttribute(1751, "onkeydown", true);   // as in BuildEvent
 
         // Category icon + text so status isn't colour-only (WCAG 1.4.1).
         builder.OpenElement(176, "span");
@@ -493,6 +515,12 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (focusViewTab)
+        {
+            focusViewTab = false;
+            await viewTabs[View].FocusAsync();
+        }
+
         // Drag lives on the time grid only (Week/Day); the Month grid keeps click-to-select.
         // RegisterTimeGrid is idempotent, so re-wiring every render keeps the geometry
         // (day count, hours, row height) in sync as the view changes. Off-browser this is a
@@ -563,8 +591,8 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
         string time = S["TimeRange", "{0} to {1}",
             ev.Start.ToString("t", CultureInfo.CurrentCulture),
             ev.End.ToString("t", CultureInfo.CurrentCulture)];
-        string cat = ev.Category is { Length: > 0 } c ? $", {c}" : string.Empty;
-        return $"{ev.Title}, {date}, {time}{cat}";
+        string cat = ev.Category is { Length: > 0 } c ? $"{c}, " : string.Empty;
+        return $"{cat}{ev.Start.ToString("t", CultureInfo.CurrentCulture)} {ev.Title}, {date}, {time}";
     }
 
     private string ActiveSlotLabel(int column)

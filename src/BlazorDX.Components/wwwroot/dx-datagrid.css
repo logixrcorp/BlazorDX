@@ -17,14 +17,19 @@
   --dx-grid-font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
 
   position: relative;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: auto;
   border: 1px solid var(--dx-grid-border);
   border-radius: 8px;
   font: var(--dx-grid-font);
   color: var(--dx-grid-cell-fg);
   background: var(--dx-grid-row-bg);
 }
+
+/* The header, the rows and the footer are as wide as the columns and scroll sideways together; a group's or a detail's
+   text does not widen them. Not with pinned columns, which would then stay put and cover the others on a phone. */
+.dx-grid:not(.dx-grid-pinnable) > * { min-inline-size: min-content; }
+.dx-grid-group, .dx-grid-detail { contain: inline-size; }
+.dx-grid:not(.dx-grid-pinnable) > .dx-grid-header { overflow-x: clip; }   /* the last column's resize handle reaches past the edge */
 
 .dx-grid-header {
   position: sticky;
@@ -159,7 +164,7 @@
   background: var(--dx-surface-alt, #f8fafc);
   font-weight: 600;
 }
-.dx-pivot-cell { font-variant-numeric: tabular-nums; }
+.dx-pivot-cell { font-variant-numeric: tabular-nums; white-space: nowrap; }   /* an icon stays beside its number */
 .dx-pivot-total {
   background: color-mix(in srgb, var(--dx-accent, #2563eb) 8%, var(--dx-surface, #fff));
   font-weight: 600;
@@ -167,6 +172,59 @@
 .dx-pivot-grand {
   background: color-mix(in srgb, var(--dx-accent, #2563eb) 16%, var(--dx-surface, #fff));
   font-weight: 700;
+}
+/* Row hierarchy (RowFields): a treegrid, one tab stop, the active row ringed by .dx-grid-row-active;
+   a parent row carries its level's subtotal, marked by weight and its twisty, not colour. */
+.dx-pivot-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 8px; }
+.dx-pivot[role="treegrid"]:focus { outline: none; }
+.dx-pivot[role="treegrid"]:focus-visible {
+  outline: 2px solid var(--dx-accent, #2563eb);
+  outline-offset: 2px;
+}
+.dx-pivot[role="treegrid"] tbody .dx-pivot-rowhead {
+  padding-inline-start: calc(4px + var(--dx-pivot-depth, 0) * 20px);
+  text-align: start;
+  white-space: nowrap;
+}
+.dx-pivot-subtotal td, td.dx-pivot-subtotal { font-weight: 600; }
+/* Column hierarchy (ColumnFields): a parent's header spans its children and holds a disclosure
+   button in Tab order; a subtotal column is named "{0} Total" and set in bold, not by colour. */
+.dx-pivot th[colspan] { text-align: center; }
+.dx-pivot-colbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 24px;
+  min-inline-size: 24px;
+  padding: 0 4px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.dx-pivot-colbtn:hover { background: var(--dx-surface, #ffffff); }
+.dx-pivot-colbtn:focus-visible { outline: 2px solid var(--dx-accent, #2563eb); outline-offset: 1px; }
+[dir="rtl"] .dx-pivot-twisty { transform: scaleX(-1); }   /* ▸ points along the reading direction */
+.dx-pivot .dx-tree-toggle, .dx-pivot .dx-tree-spacer {
+  display: inline-grid;
+  vertical-align: middle;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: 4px;
+}
+[dir="rtl"] .dx-pivot .dx-tree-toggle { transform: scaleX(-1); }   /* ▸ points along the reading direction */
+.dx-pivot-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .dx-grid-row {
@@ -201,28 +259,28 @@
   align-items: center;
   gap: 8px;
   padding: 0 12px;
-  background: #eef2ff;
+  background: color-mix(in srgb, var(--dx-accent, #2563eb) 8%, var(--dx-surface, #ffffff));
   border-bottom: 1px solid var(--dx-grid-border);
   font-weight: 600;
   cursor: pointer;
   user-select: none;
 }
 .dx-grid-group:hover {
-  background: #e0e7ff;
+  background: color-mix(in srgb, var(--dx-accent, #2563eb) 14%, var(--dx-surface, #ffffff));
 }
 .dx-grid-group-toggle {
   color: var(--dx-grid-accent);
   width: 1em;
 }
 .dx-grid-group-count {
-  color: #475569;
+  color: var(--dx-text-muted, #475569);
   font-weight: 400;
 }
 .dx-grid-group-summary {
   margin-inline-start: auto;
   display: flex;
   gap: 16px;
-  color: #475569;
+  color: var(--dx-text-muted, #475569);
   font-weight: 500;
   font-size: 13px;
 }
@@ -298,10 +356,11 @@
   font-size: 0.85rem;
   color: var(--dx-text, #0f172a);
   background: var(--dx-surface, #ffffff);
-  border: 1px solid var(--dx-border, #cbd5e1);
+  border: 1px solid var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
   border-radius: 6px;
   outline: none;
 }
+.dx-grid-filter-input::placeholder { color: var(--dx-text-muted, #475569); opacity: 1; }
 .dx-grid-filter-input:focus-visible {
   border-color: var(--dx-accent, #2563eb);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--dx-accent, #2563eb) 25%, transparent);
@@ -351,7 +410,7 @@
   cursor: pointer;
 }
 .dx-grid-export:hover { background: var(--dx-surface-alt, #f1f5f9); color: var(--dx-accent, #2563eb); }
-.dx-grid-toolbar { align-items: center; }
+.dx-grid-toolbar { flex-wrap: wrap; align-items: center; }
 .dx-grid-chooser { position: relative; margin-inline-end: auto; }
 .dx-grid-chooser-toggle {
   padding: 6px 12px;
@@ -419,7 +478,7 @@
 /* ---- Excel-style value filter menu ---- */
 .dx-grid-funnel {
   flex: 0 0 auto;
-  width: 20px;
+  width: 24px; /* WCAG 2.5.8 target size */
   align-self: stretch;
   padding: 0;
   font-size: 0.7rem;
@@ -474,7 +533,7 @@
 .dx-grid-valuemenu-clear:disabled { color: var(--dx-text-muted, #94a3b8); cursor: default; }
 
 /* ---- Pinned / frozen columns ---- */
-.dx-grid-pinnable { overflow-x: auto; }
+.dx-grid-pinnable > :is(.dx-grid-header, .dx-grid-footer) { z-index: 3; }   /* above the rows' pinned cells */
 .dx-grid-pinned {
   position: sticky;
   z-index: 2;
@@ -489,6 +548,22 @@
 }
 /* A divider shadow on the last frozen column. */
 .dx-grid-pin-edge { box-shadow: 2px 0 5px -2px rgba(15, 23, 42, 0.25); }
+
+/* ---- Column alignment (GridColumnAlign) ---- */
+/* The header, filter, cells, editor and footer of a column that lines up on its end. */
+.dx-grid-end { text-align: end; font-variant-numeric: tabular-nums; }
+.dx-grid-filter-input, .dx-grid-edit-input { text-align: inherit; }
+.dx-grid-end > .dx-grid-th-label {
+  display: block;
+  text-align: inherit;
+  padding-inline: 4px 7px;   /* at the end, with the border and the resize handle, the cells' 12px */
+}
+.dx-grid-end > .dx-grid-th-label:last-child { padding-inline-end: 11px; }   /* a tree grid has no resize handle */
+.dx-grid-cell.dx-grid-end { padding-inline-start: 4px; }   /* as in the heading: more of the number in a narrow column */
+/* Left-to-right marks around the text keep a number as it is written under RTL: "-12", not "12-". */
+:is(.dx-grid-cell.dx-grid-end, .dx-grid-foot-cell.dx-grid-end, .dx-pivot-cell):dir(rtl)::before,
+:is(.dx-grid-cell.dx-grid-end, .dx-grid-foot-cell.dx-grid-end, .dx-pivot-cell):dir(rtl)::after { content: "\200e"; }
+:is(.dx-grid-end, .dx-pivot-cell):dir(rtl) > .dx-cf-icon { margin-inline: 4px 0; }   /* the icon is then on the number's left */
 
 /* ---- Inline edit ---- */
 .dx-grid-cell-editable { cursor: text; }

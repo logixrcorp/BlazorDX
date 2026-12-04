@@ -19,7 +19,7 @@
 /* The accent at full strength on a 15% tint of itself is about 4.1:1 — a serious contrast
    violation. Darkening the text rather than lightening the tint keeps the badge recognisably the
    accent colour, and keeps working when a consumer rethemes --dx-accent. */
-.dx-badge-primary { background: color-mix(in srgb, var(--dx-accent, #2563eb) 15%, transparent); color: color-mix(in srgb, var(--dx-accent, #2563eb) 72%, #000000); }
+.dx-badge-primary { background: color-mix(in srgb, var(--dx-accent, #2563eb) 15%, transparent); color: color-mix(in srgb, var(--dx-accent, #2563eb) 72%, var(--dx-text, #000000)); }
 .dx-badge-success { background: #dcfce7; color: #15803d; }
 .dx-badge-warning { background: #fef3c7; color: #b45309; }
 .dx-badge-danger  { background: #fee2e2; color: #b91c1c; }
@@ -246,7 +246,7 @@
   font-weight: 600;
   /* Darkened toward the foreground so the tag text clears 4.5:1 on its own tint
      (accent-on-tint-of-accent is otherwise too low-contrast — caught by axe). */
-  color: color-mix(in srgb, var(--dx-accent, #2563eb) 68%, #0f172a);
+  color: color-mix(in srgb, var(--dx-accent, #2563eb) 68%, var(--dx-text, #0f172a));
   background: color-mix(in srgb, var(--dx-accent, #2563eb) 16%, transparent);
   border-radius: 999px;
   padding: 1px 8px;
@@ -317,7 +317,7 @@
   width: 42px;
   height: 32px;
   padding: 2px;
-  border: 1px solid var(--dx-border, #cbd5e1);
+  border: 1px solid var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
   border-radius: var(--dx-radius, 8px);
   background: var(--dx-surface, #ffffff);
   cursor: pointer;
@@ -343,7 +343,7 @@
   left: 0; right: 0; top: 50%; /* rtl-exempt: pinned to both edges, symmetric */
   height: 4px;
   transform: translateY(-50%);
-  background: var(--dx-border, #cbd5e1);
+  background: var(--dx-control-border, color-mix(in srgb, var(--dx-border, #e2e8f0), var(--dx-text, #0f172a)));
   border-radius: 999px;
 }
 .dx-range-fill {
@@ -467,7 +467,7 @@
 .dx-vkey-active {
   background: var(--dx-accent, #2563eb);
   border-color: var(--dx-accent, #2563eb);
-  color: #ffffff;
+  color: var(--dx-accent-contrast, #ffffff);
 }
 
 /* ---- Image editor ---- */
@@ -494,7 +494,7 @@
   padding: 7px 14px;
   font-size: 13px;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--dx-accent-contrast, #ffffff);
   background: var(--dx-accent, #2563eb);
   border-radius: 7px;
   cursor: pointer;
@@ -530,7 +530,7 @@
 .dx-imgedit-on {
   background: var(--dx-accent, #2563eb);
   border-color: var(--dx-accent, #2563eb);
-  color: #ffffff;
+  color: var(--dx-accent-contrast, #ffffff);
 }
 .dx-imgedit-stage {
   position: relative;
@@ -579,15 +579,21 @@
 .dx-docview-item:focus-visible {
   outline: 2px solid var(--dx-accent, #2563eb); outline-offset: 2px;
 }
-.dx-docview-active { background: var(--dx-accent, #2563eb); color: #ffffff; }
+.dx-docview-active { background: var(--dx-accent, #2563eb); color: var(--dx-accent-contrast, #ffffff); }
 .dx-docview-item-name { font-size: 13px; font-weight: 600; }
 /* Inherit the item's full text colour (currentColor) instead of opacity: the
    former 0.7 blend dropped this label below 4.5:1 on both the default and the
    active-item backgrounds (axe color-contrast). */
 .dx-docview-kind { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: currentColor; }
 .dx-docview-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+/* A phone has no room for the list beside the document: the toolbar's buttons were cut off. */
+@media (max-width: 640px) {
+  .dx-docview { flex-direction: column; }
+  .dx-docview-list { flex: none; border-inline-end: 0; border-bottom: 1px solid var(--dx-border, #e2e8f0); }
+}
 .dx-docview-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
@@ -603,7 +609,7 @@
   background: color-mix(in srgb, var(--dx-accent, #2563eb) 16%, transparent);
   /* Darkened toward the foreground so the badge text clears 4.5:1 on its own tint
      (accent-on-tint-of-accent is otherwise too low-contrast — caught by axe). */
-  color: color-mix(in srgb, var(--dx-accent, #2563eb) 68%, #0f172a);
+  color: color-mix(in srgb, var(--dx-accent, #2563eb) 68%, var(--dx-text, #0f172a));
 }
 .dx-docview-zoom { display: inline-flex; align-items: center; gap: 4px; }
 .dx-docview-zoom-btn {
@@ -612,7 +618,7 @@
   color: var(--dx-text, #0f172a);
 }
 .dx-docview-zoom-value { font-size: 12px; min-width: 3em; text-align: center; color: var(--dx-text-muted, #475569); }
-.dx-docview-actions { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 6px; }
+.dx-docview-actions { margin-inline-start: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .dx-docview-action {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   /* >=24x24 hit target (WCAG 2.5.8); roomy enough for a text label. */

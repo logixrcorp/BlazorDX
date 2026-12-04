@@ -11,7 +11,7 @@ namespace BlazorDX.Integrations.Reporting.Tests;
 /// inputs, prefilled defaults, a select for valid-value lists, required markers),
 /// the accessible export links, and the no-JS form controls (real action/href).
 /// </summary>
-public sealed class DxReportViewerTests : TestContext
+public sealed class DxReportViewerTests : BunitContext
 {
     // A canned parameter source mirroring the mock catalog's /Sales/Monthly:
     // Region (multi-value, closed valid-value list, required) + Year (default 2026).
@@ -44,13 +44,13 @@ public sealed class DxReportViewerTests : TestContext
     }
 
     private IRenderedComponent<DxReportViewer> RenderEmbed() =>
-        RenderComponent<DxReportViewer>(p => p
+        Render<DxReportViewer>(p => p
             .Add(c => c.Report, "/Sales/Monthly")
             .Add(c => c.Mode, ReportViewMode.Embed)
             .Add(c => c.RenderBasePath, "/ReportServer"));
 
     private IRenderedComponent<DxReportViewer> RenderForm() =>
-        RenderComponent<DxReportViewer>(p => p
+        Render<DxReportViewer>(p => p
             .Add(c => c.Report, "/Sales/Monthly")
             .Add(c => c.Mode, ReportViewMode.Render)
             .Add(c => c.RenderEndpoint, "/reports")
@@ -85,7 +85,7 @@ public sealed class DxReportViewerTests : TestContext
     [Fact]
     public void Embed_toolbar_can_be_turned_off()
     {
-        var v = RenderComponent<DxReportViewer>(p => p
+        var v = Render<DxReportViewer>(p => p
             .Add(c => c.Report, "/Sales/Monthly")
             .Add(c => c.Mode, ReportViewMode.Embed)
             .Add(c => c.RenderBasePath, "/ReportServer")
@@ -189,7 +189,7 @@ public sealed class DxReportViewerTests : TestContext
     [Fact]
     public void Render_prefills_submitted_values_over_defaults()
     {
-        var v = RenderComponent<DxReportViewer>(p => p
+        var v = Render<DxReportViewer>(p => p
             .Add(c => c.Report, "/Sales/Monthly")
             .Add(c => c.Mode, ReportViewMode.Render)
             .Add(c => c.RenderEndpoint, "/reports")
@@ -215,7 +215,7 @@ public sealed class DxReportViewerTests : TestContext
         byte[] html = System.Text.Encoding.UTF8.GetBytes(
             "<table><tr><td>West</td></tr></table><script>alert(1)</script>");
 
-        var v = RenderComponent<DxReportViewer>(p => p
+        var v = Render<DxReportViewer>(p => p
             .Add(c => c.Report, "/Sales/Monthly")
             .Add(c => c.Mode, ReportViewMode.Render)
             .Add(c => c.RenderEndpoint, "/reports")
@@ -232,7 +232,7 @@ public sealed class DxReportViewerTests : TestContext
     [Fact]
     public void Render_error_is_surfaced_in_an_alert()
     {
-        var v = RenderComponent<DxReportViewer>(p => p
+        var v = Render<DxReportViewer>(p => p
             .Add(c => c.Report, "/Sales/Monthly")
             .Add(c => c.Mode, ReportViewMode.Render)
             .Add(c => c.RenderEndpoint, "/reports")
@@ -265,7 +265,7 @@ public sealed class DxReportViewerTests : TestContext
     {
         // A non-relative RenderBasePath would let the iframe/export links point off-origin.
         var ex = Assert.Throws<ArgumentException>(() =>
-            RenderComponent<DxReportViewer>(p => p
+            Render<DxReportViewer>(p => p
                 .Add(c => c.Report, "/Sales/Monthly")
                 .Add(c => c.Mode, ReportViewMode.Embed)
                 .Add(c => c.RenderBasePath, hostile)));
@@ -281,7 +281,7 @@ public sealed class DxReportViewerTests : TestContext
     {
         // A non-relative RenderEndpoint would aim the form's action/hx-get off-origin.
         var ex = Assert.Throws<ArgumentException>(() =>
-            RenderComponent<DxReportViewer>(p => p
+            Render<DxReportViewer>(p => p
                 .Add(c => c.Report, "/Sales/Monthly")
                 .Add(c => c.Mode, ReportViewMode.Render)
                 .Add(c => c.RenderEndpoint, hostile)));
@@ -318,7 +318,7 @@ public sealed class DxReportViewerTests : TestContext
     {
         // Empty base/endpoint mean "use the configured server URL" / "post to this page".
         var ex = Record.Exception(() =>
-            RenderComponent<DxReportViewer>(p => p
+            Render<DxReportViewer>(p => p
                 .Add(c => c.Report, "/Sales/Monthly")
                 .Add(c => c.Mode, ReportViewMode.Render)));
 

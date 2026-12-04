@@ -35,7 +35,22 @@ public sealed class DxNetworkGraph : ComponentBase
 
     [Parameter] public EventCallback<GraphNode> OnNodeSelected { get; set; }
 
-    private bool Interactive => OnNodeSelected.HasDelegate;
+    /// <summary>The nodes to highlight, by <see cref="GraphNode.Id"/>; an edge fades when it reaches neither end (see <see cref="DxBarChart.Highlight"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <summary>The selected nodes, by <see cref="GraphNode.Id"/> (see <see cref="DxBarChart.Selected"/>).</summary>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <summary>The tooltip's content for a node, over its <see cref="GraphNode"/> (see <see cref="DxTreemap.TooltipTemplate"/>).</summary>
+    [Parameter] public RenderFragment<GraphNode>? TooltipTemplate { get; set; }
+
+    private readonly string chartId = $"dx-network-{Guid.NewGuid():N}";
+    private readonly ChartSelectionPrimitive selection = new();
+    private readonly ChartTip<GraphNode> tip;
+
+    public DxNetworkGraph() => tip = new(selection, $"{chartId}-tip");
+
+    private bool Interactive => OnNodeSelected.HasDelegate || TooltipTemplate is not null;
 
     protected override void OnParametersSet()
     {
@@ -87,7 +102,7 @@ public sealed class DxNetworkGraph : ComponentBase
 
             builder.OpenElement(10, "line");
             builder.SetKey($"edge{i}");
-            builder.AddAttribute(11, "class", "dx-network-edge dx-chart-drawin");
+            builder.AddAttribute(11, "class", "dx-network-edge dx-chart-drawin" + ChartSeries.Dim(Highlight, edge.Source, edge.Target));
             builder.AddAttribute(12, "x1", F(layout[s].X));
             builder.AddAttribute(13, "y1", F(layout[s].Y));
             builder.AddAttribute(14, "x2", F(layout[t].X));
@@ -105,10 +120,11 @@ public sealed class DxNetworkGraph : ComponentBase
             GraphNode node = Nodes[i];
             ForceNodeLayout pos = layout[i];
             string color = node.Color ?? Palette[i % Palette.Length];
+            bool titled = true;
 
             builder.OpenElement(20, "circle");
             builder.SetKey($"node{i}");
-            builder.AddAttribute(21, "class", "dx-network-node dx-chart-drawin");
+            builder.AddAttribute(21, "class", "dx-network-node dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, node.Id));
             builder.AddAttribute(22, "cx", F(pos.X));
             builder.AddAttribute(23, "cy", F(pos.Y));
             builder.AddAttribute(24, "r", "9");
@@ -121,14 +137,23 @@ public sealed class DxNetworkGraph : ComponentBase
                 builder.AddAttribute(27, "tabindex", "0");
                 builder.AddAttribute(39, "role", "button");
                 builder.AddAttribute(28, "aria-label", node.Label);
+                ChartSeries.Pressed(builder, 228, Selected, node.Id);
                 builder.AddAttribute(29, "onclick", EventCallback.Factory.Create(this, () => OnNodeSelected.InvokeAsync(captured)));
                 builder.AddAttribute(30, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(
-                    this, e => e.Key is "Enter" or " " ? OnNodeSelected.InvokeAsync(captured) : Task.CompletedTask));
+                    this, e => !tip.Escape(e) && e.Key is "Enter" or " " ? OnNodeSelected.InvokeAsync(captured) : Task.CompletedTask));
+                builder.AddAttribute(301, "data-dx-nav-keys", string.Empty);   // Space selects without scrolling the page
+                builder.AddAttribute(302, "id", $"{chartId}-p{i}");
+                tip.Own(builder, 303, this, i);
+                titled = tip.Mark(builder, 307, i, node, node.Label, TooltipTemplate is not null);
             }
 
-            builder.OpenElement(31, "title");
-            builder.AddContent(32, node.Label);
-            builder.CloseElement();
+            if (titled)
+            {
+                builder.OpenElement(31, "title");
+                builder.AddContent(32, node.Label);
+                builder.CloseElement();
+            }
+
             builder.CloseElement();
 
             builder.OpenElement(33, "text");
@@ -141,6 +166,8 @@ public sealed class DxNetworkGraph : ComponentBase
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, $"{chartId}-p{selection.TipIndex}", TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight, id => indexOf.TryGetValue(id, out int i) ? Nodes[i].Label : null);
         builder.CloseElement();
     }
 

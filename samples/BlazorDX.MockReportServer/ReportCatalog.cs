@@ -208,7 +208,7 @@ public sealed class ReportCatalog
                             region,
                             year,
                             months[i],
-                            revenue.ToString("C0", System.Globalization.CultureInfo.InvariantCulture),
+                            revenue.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-US")),
                         }));
                     }
                 }

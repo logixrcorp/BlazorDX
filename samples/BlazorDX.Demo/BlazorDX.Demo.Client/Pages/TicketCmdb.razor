@@ -1,45 +1,29 @@
 @page "/app/cmdb"
-@layout TicketDeskLayout
 @rendermode InteractiveWebAssembly
 @inject TicketStore Store
 
-<PageTitle>Service Desk — CMDB</PageTitle>
+<PageMeta Title="TicketDesk CMDB"
+          Description="Configuration items in the TicketDesk sample CMDB, each with the records that affect it." />
 
-<div class="td-head">
-    <div>
-        <h1>CMDB</h1>
-        <p>Configuration items and the records affecting each — the service map behind the tickets.</p>
-    </div>
-</div>
+<TicketDeskNav />
+<h1>CMDB</h1>
+<p class="dx-demo-meta">Configuration items, each with the records that affect it.</p>
 
-<div class="td-cigrid">
+<div class="app-cols">
     @foreach (ConfigurationItem ci in Store.Cis)
     {
         IReadOnlyList<Ticket> recs = Store.RecordsForCi(ci.Name);
-        int open = recs.Count(r => !r.IsResolved);
-        <div class="td-card">
-            <div style="display:flex; justify-content:space-between; align-items:start; gap:8px">
-                <div>
-                    <h3 style="margin:0; font-size:15px">@ci.Name</h3>
-                    <span class="dx-demo-meta">@ci.Type · @ci.Owner</span>
-                </div>
-                <span class="@ItilUi.CiHealthClass(ci.Health)">@ci.Health</span>
-            </div>
-            <p class="dx-demo-meta" style="margin:10px 0 6px"><strong>@open</strong> open · @recs.Count total record(s)</p>
-            <div class="td-list">
-                @foreach (Ticket r in recs.Take(4))
-                {
-                    <a class="td-row" href="@($"/app/record/{r.Id}")">
-                        <span class="td-row-id">@r.Number</span>
-                        <span class="td-row-title">@r.ShortDescription</span>
-                        <span class="td-row-meta"><span class="@ItilUi.PriorityClass(r.Priority)">P@((int)r.Priority)</span></span>
-                    </a>
-                }
-                @if (recs.Count == 0)
-                {
-                    <span class="dx-demo-meta" style="padding:6px 12px">No records.</span>
-                }
-            </div>
-        </div>
+        <section>
+            <h2>@ci.Name <DxBadge Variant="@ItilUi.CiVariant(ci.Health)" Text="@ci.Health.ToString()" /></h2>
+            <p class="dx-demo-meta">@ci.Type, @ci.Owner. @recs.Count(r => !r.IsResolved) open of @recs.Count records.</p>
+            @foreach (Ticket r in recs.Take(4))
+            {
+                <a class="app-row" href="@($"/app/record/{r.Id}")">
+                    <code>@r.Number</code>
+                    <span>@r.ShortDescription</span>
+                    <span>P@((int)r.Priority)</span>
+                </a>
+            }
+        </section>
     }
 </div>

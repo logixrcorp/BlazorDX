@@ -9,7 +9,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + filter/run behavior for the command palette (no-op overlay bridge).</summary>
-public sealed class DxCommandPaletteTests : TestContext
+public sealed class DxCommandPaletteTests : AsyncBunitContext
 {
     private string ran = "(none)";
 
@@ -28,7 +28,7 @@ public sealed class DxCommandPaletteTests : TestContext
     [Fact]
     public void Renders_nothing_when_closed()
     {
-        IRenderedComponent<DxCommandPalette> palette = RenderComponent<DxCommandPalette>(parameters => parameters
+        IRenderedComponent<DxCommandPalette> palette = Render<DxCommandPalette>(parameters => parameters
             .Add(p => p.Commands, BuildCommands())
             .Add(p => p.Open, false));
 
@@ -38,7 +38,7 @@ public sealed class DxCommandPaletteTests : TestContext
     [Fact]
     public void Lists_all_commands_when_opened()
     {
-        IRenderedComponent<DxCommandPalette> palette = RenderComponent<DxCommandPalette>(parameters => parameters
+        IRenderedComponent<DxCommandPalette> palette = Render<DxCommandPalette>(parameters => parameters
             .Add(p => p.Commands, BuildCommands())
             .Add(p => p.Open, true));
 
@@ -49,7 +49,7 @@ public sealed class DxCommandPaletteTests : TestContext
     [Fact]
     public void Typing_filters_the_commands()
     {
-        IRenderedComponent<DxCommandPalette> palette = RenderComponent<DxCommandPalette>(parameters => parameters
+        IRenderedComponent<DxCommandPalette> palette = Render<DxCommandPalette>(parameters => parameters
             .Add(p => p.Commands, BuildCommands())
             .Add(p => p.Open, true));
 
@@ -64,7 +64,7 @@ public sealed class DxCommandPaletteTests : TestContext
     public void Enter_runs_the_active_command_and_closes()
     {
         bool open = true;
-        IRenderedComponent<DxCommandPalette> palette = RenderComponent<DxCommandPalette>(parameters => parameters
+        IRenderedComponent<DxCommandPalette> palette = Render<DxCommandPalette>(parameters => parameters
             .Add(p => p.Commands, BuildCommands())
             .Add(p => p.Open, open)
             .Add(p => p.OpenChanged, value => open = value));
@@ -80,7 +80,7 @@ public sealed class DxCommandPaletteTests : TestContext
     [Fact]
     public void Clicking_a_command_runs_it_on_the_up_event()
     {
-        IRenderedComponent<DxCommandPalette> palette = RenderComponent<DxCommandPalette>(parameters => parameters
+        IRenderedComponent<DxCommandPalette> palette = Render<DxCommandPalette>(parameters => parameters
             .Add(p => p.Commands, BuildCommands())
             .Add(p => p.Open, true));
 

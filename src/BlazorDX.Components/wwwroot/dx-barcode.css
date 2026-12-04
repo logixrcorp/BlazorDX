@@ -11,6 +11,10 @@
   height: auto;
 }
 
+/* The human-readable line is the encoded value, character for character: under RTL "123-ABC" showed
+   as "ABC-123". Anchored "middle", so its box does not move. */
+.dx-barcode text { direction: ltr; }
+
 .dx-barcode-error {
   display: inline-block;
   padding: 8px 12px;

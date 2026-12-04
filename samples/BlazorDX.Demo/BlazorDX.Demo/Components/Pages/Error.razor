@@ -1,10 +1,11 @@
-﻿@page "/Error"
+@page "/Error"
 @using System.Diagnostics
 
-<PageTitle>Error</PageTitle>
+<PageMeta Title="Error"
+          Description="The blazordx.com server could not finish this request." NoIndex="true" />
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+<h1>Error.</h1>
+<h2>An error occurred while processing your request.</h2>
 
 @if (ShowRequestId)
 {

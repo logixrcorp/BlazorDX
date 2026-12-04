@@ -2,13 +2,14 @@
 @rendermode InteractiveWebAssembly
 @using BlazorDX.Components
 
-<PageTitle>TransferList</PageTitle>
+<PageMeta Title="Blazor transfer list demo"
+          Description="DxTransferList moves selected items between 2 DxListbox components with arrow buttons." />
 
 <h1>BlazorDX TransferList</h1>
 
 <p class="dx-demo-meta">
-    A dual list box composed from two multi-select listboxes plus move buttons —
-    no new behavior, just composition over the engine. Select items and use the
+    A dual list box made of 2 multi-select listboxes and move buttons. It adds no new
+    behavior of its own. Select items and use the
     arrows. Selected: <strong>@(selected.Count == 0 ? "(none)" : string.Join(", ", selected))</strong>.
 </p>
 

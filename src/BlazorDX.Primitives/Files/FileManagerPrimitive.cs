@@ -251,7 +251,7 @@ public class FileManagerPrimitive : ComponentBase
     /// Marks (or unmarks) an item as the one to move via the keyboard/single-pointer
     /// path: the first press arms the move, then activating a folder's "Move here"
     /// control places it. A second press on the same item cancels. This is the WCAG
-    /// 2.5.7 "mark then place" alternative to the drag gesture — no pointer drag, no JS.
+    /// 2.5.7 "mark then place" alternative to the drag gesture.
     /// </summary>
     protected async Task ToggleMoveCandidateAsync(FileSystemEntry item)
     {

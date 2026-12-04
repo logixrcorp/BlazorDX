@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>CSV export: content, ordering, escaping, and respecting active filters.</summary>
-public sealed class DxDataGridExportTests : TestContext
+public sealed class DxDataGridExportTests : AsyncBunitContext
 {
     // Records the last download so the test can assert the generated CSV.
     private sealed class RecordingDom : IGridDomInterop
@@ -59,7 +59,7 @@ public sealed class DxDataGridExportTests : TestContext
     [Fact]
     public void Copy_writes_selected_rows_as_tsv_to_the_clipboard()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Selectable, true)
@@ -76,7 +76,7 @@ public sealed class DxDataGridExportTests : TestContext
     [Fact]
     public void Copy_without_a_selection_copies_all_visible_rows()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.ShowClipboard, true));
@@ -102,7 +102,7 @@ public sealed class DxDataGridExportTests : TestContext
     ];
 
     private IRenderedComponent<DxDataGrid<WidgetRow>> Render(IEnumerable<WidgetRow> rows, bool export = true) =>
-        RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, rows.ToList())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.ShowExport, export)
@@ -171,7 +171,7 @@ public sealed class DxDataGridExportTests : TestContext
     public void Csv_export_can_opt_out_of_formula_sanitization()
     {
         var rows = new List<WidgetRow> { new() { Name = "=1+1", Quantity = 1 } };
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.ShowExport, true)
@@ -186,7 +186,7 @@ public sealed class DxDataGridExportTests : TestContext
     public void Clipboard_tsv_also_neutralizes_formula_injection()
     {
         var rows = new List<WidgetRow> { new() { Name = "=2+2", Quantity = 1 } };
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, rows)
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.ShowClipboard, true));
@@ -199,7 +199,7 @@ public sealed class DxDataGridExportTests : TestContext
     [Fact]
     public void Export_respects_the_active_filter()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Filterable, true)
@@ -223,13 +223,13 @@ public sealed class DxDataGridExportTests : TestContext
     [Fact]
     public void Excel_export_button_renders_only_when_enabled()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> on = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> on = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.ShowExcelExport, true));
         Assert.Contains(on.FindAll(".dx-grid-export"), b => b.TextContent.Contains("Excel"));
 
-        IRenderedComponent<DxDataGrid<WidgetRow>> off = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> off = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
         Assert.Empty(off.FindAll(".dx-grid-export"));
@@ -238,7 +238,7 @@ public sealed class DxDataGridExportTests : TestContext
     [Fact]
     public void Clicking_excel_export_downloads_a_valid_xlsx_with_the_data()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.ShowExcelExport, true)
@@ -261,7 +261,7 @@ public sealed class DxDataGridExportTests : TestContext
     [Fact]
     public void Excel_export_respects_the_active_filter()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Filterable, true)
@@ -281,13 +281,13 @@ public sealed class DxDataGridExportTests : TestContext
     [Fact]
     public void Pdf_export_button_renders_only_when_enabled()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> on = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> on = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.ShowPdfExport, true));
         Assert.Contains(on.FindAll(".dx-grid-export"), b => b.TextContent.Contains("PDF"));
 
-        IRenderedComponent<DxDataGrid<WidgetRow>> off = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> off = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor()));
         Assert.Empty(off.FindAll(".dx-grid-export"));
@@ -296,7 +296,7 @@ public sealed class DxDataGridExportTests : TestContext
     [Fact]
     public void Clicking_pdf_export_downloads_a_valid_pdf_with_the_data()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.ShowPdfExport, true)
@@ -317,7 +317,7 @@ public sealed class DxDataGridExportTests : TestContext
     [Fact]
     public void Pdf_export_respects_the_active_filter()
     {
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(parameters => parameters
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Items, Rows())
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Filterable, true)
@@ -330,5 +330,48 @@ public sealed class DxDataGridExportTests : TestContext
         Assert.Contains("(Beta) Tj", pdf);
         Assert.DoesNotContain("(Alpha) Tj", pdf);
         Assert.DoesNotContain("(Gamma) Tj", pdf);
+    }
+
+    [Fact]
+    public void Csv_excel_and_the_clipboard_keep_the_value_and_the_pdf_prints_what_the_cell_shows()
+    {
+        using CultureScope scope = CultureScope.For("de-DE");
+        IRenderedComponent<DxDataGrid<InvoiceRow>> grid = Render<DxDataGrid<InvoiceRow>>(parameters => parameters
+            .Add(g => g.Items, [new InvoiceRow { Name = "Café 5 €", Amount = 182000.4m, Number = 7 }])
+            .Add(g => g.Accessor, new InvoiceRowGridAccessor())
+            .Add(g => g.ShowClipboard, true)
+            .Add(g => g.ShowExport, true)
+            .Add(g => g.ShowExcelExport, true)
+            .Add(g => g.ShowPdfExport, true));
+
+        grid.FindAll(".dx-grid-export")[0].Click();
+        Assert.Contains("\t182000.4\t", dom.Clipboard);
+        grid.FindAll(".dx-grid-export")[1].Click();
+        Assert.Contains(",182000.4,", dom.Content);
+        grid.FindAll(".dx-grid-export")[2].Click();
+        Assert.Contains("<v>182000.4</v>", SheetXml(dom.Bytes!));
+        grid.FindAll(".dx-grid-export")[3].Click();
+        Assert.Contains("(182.000) Tj", PdfText(dom.Bytes!));
+        Assert.Contains("(Café 5 \u0080) Tj", PdfText(dom.Bytes!));   // WinAnsi's euro sign
+    }
+
+    [Theory]
+    [InlineData("he-IL")]
+    [InlineData("ar-EG")]
+    public void The_pdf_prints_no_question_marks_for_a_right_to_left_cultures_numbers(string culture)
+    {
+        using CultureScope scope = CultureScope.For(culture);
+        Render<DxDataGrid<InvoiceRow>>(parameters => parameters
+            .Add(g => g.Items, [new InvoiceRow { Amount = -1234 }])
+            .Add(g => g.Accessor, new InvoiceRowGridAccessor())
+            .Add(g => g.ShowPdfExport, true)).Find(".dx-grid-export").Click();
+        Assert.Contains("(-1,234) Tj", PdfText(dom.Bytes!));
+
+        // The PDF's fonts lack the currency's sign, so the column prints its values.
+        Render<DxDataGrid<CountRow>>(parameters => parameters
+            .Add(g => g.Items, [new CountRow { Price = 5 }])
+            .Add(g => g.Accessor, new CountRowGridAccessor())
+            .Add(g => g.ShowPdfExport, true)).Find(".dx-grid-export").Click();
+        Assert.Contains("(5) Tj", PdfText(dom.Bytes!));
     }
 }

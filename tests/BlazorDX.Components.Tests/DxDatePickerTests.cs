@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + interaction for the styled date picker (no-op browser bridges).</summary>
-public sealed class DxDatePickerTests : TestContext
+public sealed class DxDatePickerTests : AsyncBunitContext
 {
     public DxDatePickerTests()
     {
@@ -24,7 +24,7 @@ public sealed class DxDatePickerTests : TestContext
         // English. Nothing visual changes when this is wrong, which is why nothing caught it.
         using CultureScope _ = CultureScope.For("fr-FR");
 
-        IRenderedComponent<DxDatePicker> picker = RenderComponent<DxDatePicker>(parameters => parameters
+        IRenderedComponent<DxDatePicker> picker = Render<DxDatePicker>(parameters => parameters
             .Add(p => p.Value, new DateOnly(2026, 6, 16)));
         picker.Find(".dx-date-trigger").Click();
 
@@ -44,7 +44,7 @@ public sealed class DxDatePickerTests : TestContext
         // disagreeing, which no real user is ever in.
         using CultureScope _ = CultureScope.For("en-US");
 
-        IRenderedComponent<DxDatePicker> picker = RenderComponent<DxDatePicker>(parameters => parameters
+        IRenderedComponent<DxDatePicker> picker = Render<DxDatePicker>(parameters => parameters
             .Add(p => p.Value, new DateOnly(2026, 6, 16))
             .Add(p => p.Culture, new System.Globalization.CultureInfo("fr-FR")));
         picker.Find(".dx-date-trigger").Click();
@@ -59,7 +59,7 @@ public sealed class DxDatePickerTests : TestContext
     [Fact]
     public void Shows_placeholder_until_a_date_is_set()
     {
-        IRenderedComponent<DxDatePicker> picker = RenderComponent<DxDatePicker>(parameters => parameters
+        IRenderedComponent<DxDatePicker> picker = Render<DxDatePicker>(parameters => parameters
             .Add(p => p.Placeholder, "Pick a date"));
 
         string trigger = picker.Find(".dx-date-trigger").OuterHtml;
@@ -72,7 +72,7 @@ public sealed class DxDatePickerTests : TestContext
     {
         // The picker now formats the selected date with the short-date pattern of
         // its culture; the invariant culture's pattern is MM/dd/yyyy.
-        IRenderedComponent<DxDatePicker> picker = RenderComponent<DxDatePicker>(parameters => parameters
+        IRenderedComponent<DxDatePicker> picker = Render<DxDatePicker>(parameters => parameters
             .Add(p => p.Value, new DateOnly(2026, 6, 16))
             .Add(p => p.Culture, System.Globalization.CultureInfo.InvariantCulture));
 
@@ -82,7 +82,7 @@ public sealed class DxDatePickerTests : TestContext
     [Fact]
     public void Opening_shows_a_calendar_grid_of_42_days()
     {
-        IRenderedComponent<DxDatePicker> picker = RenderComponent<DxDatePicker>(parameters => parameters
+        IRenderedComponent<DxDatePicker> picker = Render<DxDatePicker>(parameters => parameters
             .Add(p => p.Value, new DateOnly(2026, 6, 16)));
 
         picker.Find(".dx-date-trigger").Click();
@@ -97,7 +97,7 @@ public sealed class DxDatePickerTests : TestContext
     public void Clicking_a_day_raises_ValueChanged()
     {
         DateOnly? bound = null;
-        IRenderedComponent<DxDatePicker> picker = RenderComponent<DxDatePicker>(parameters => parameters
+        IRenderedComponent<DxDatePicker> picker = Render<DxDatePicker>(parameters => parameters
             .Add(p => p.Value, new DateOnly(2026, 6, 16))
             .Add(p => p.ValueChanged, value => bound = value));
 
@@ -112,7 +112,7 @@ public sealed class DxDatePickerTests : TestContext
     [Fact]
     public void Next_month_button_advances_the_view()
     {
-        IRenderedComponent<DxDatePicker> picker = RenderComponent<DxDatePicker>(parameters => parameters
+        IRenderedComponent<DxDatePicker> picker = Render<DxDatePicker>(parameters => parameters
             .Add(p => p.Value, new DateOnly(2026, 6, 16)));
 
         picker.Find(".dx-date-trigger").Click();
@@ -124,7 +124,7 @@ public sealed class DxDatePickerTests : TestContext
     [Fact]
     public void ArrowDown_moves_the_active_descendant_by_a_week()
     {
-        IRenderedComponent<DxDatePicker> picker = RenderComponent<DxDatePicker>(parameters => parameters
+        IRenderedComponent<DxDatePicker> picker = Render<DxDatePicker>(parameters => parameters
             .Add(p => p.Value, new DateOnly(2026, 6, 16)));
 
         picker.Find(".dx-date-trigger").Click();
@@ -134,5 +134,28 @@ public sealed class DxDatePickerTests : TestContext
 
         Assert.EndsWith("20260616", before);
         Assert.EndsWith("20260623", after); // +7 days
+    }
+
+    [Fact]
+    public void Tab_past_the_grid_or_Shift_Tab_before_the_month_buttons_closes_the_popup()
+    {
+        // Tab is let through now, so focus leaves the popup; it closes when focus leaves it at either
+        // end, and Shift+Tab from the grid stays inside, on the month buttons.
+        IRenderedComponent<DxDatePicker> picker = Render<DxDatePicker>(parameters => parameters
+            .Add(p => p.ExitDurationMs, 0));
+        string Expanded() => picker.Find(".dx-date-trigger").GetAttribute("aria-expanded")!;
+
+        picker.Find(".dx-date-trigger").Click();
+        picker.Find("[role=grid]").KeyDown(new KeyboardEventArgs { Key = "Tab", ShiftKey = true });
+        Assert.Equal("true", Expanded());
+        picker.Find("[aria-label='Previous month']").KeyDown(new KeyboardEventArgs { Key = "Tab" });
+        Assert.Equal("true", Expanded());
+
+        picker.Find("[aria-label='Previous month']").KeyDown(new KeyboardEventArgs { Key = "Tab", ShiftKey = true });
+        Assert.Equal("false", Expanded());
+
+        picker.Find(".dx-date-trigger").Click();
+        picker.Find("[role=grid]").KeyDown(new KeyboardEventArgs { Key = "Tab" });
+        Assert.Equal("false", Expanded());
     }
 }

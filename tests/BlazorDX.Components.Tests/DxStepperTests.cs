@@ -5,7 +5,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Render + navigation behavior for the stepper.</summary>
-public sealed class DxStepperTests : TestContext
+public sealed class DxStepperTests : AsyncBunitContext
 {
     private static IReadOnlyList<StepItem> BuildSteps() =>
     [
@@ -17,7 +17,7 @@ public sealed class DxStepperTests : TestContext
     [Fact]
     public void Shows_the_current_step_content_and_marks_the_indicator()
     {
-        IRenderedComponent<DxStepper> stepper = RenderComponent<DxStepper>(parameters => parameters
+        IRenderedComponent<DxStepper> stepper = Render<DxStepper>(parameters => parameters
             .Add(s => s.Steps, BuildSteps())
             .Add(s => s.Current, 0));
 
@@ -30,19 +30,19 @@ public sealed class DxStepperTests : TestContext
     public void Next_advances_the_current_step()
     {
         int current = 0;
-        IRenderedComponent<DxStepper> stepper = RenderComponent<DxStepper>(parameters => parameters
+        IRenderedComponent<DxStepper> stepper = Render<DxStepper>(parameters => parameters
             .Add(s => s.Steps, BuildSteps())
             .Add(s => s.Current, current)
             .Add(s => s.CurrentChanged, value => current = value));
 
-        stepper.Find(".dx-stepper-next").Click();
+        stepper.Find(".dx-stepper-next.dx-btn").Click();
         Assert.Equal(1, current);
     }
 
     [Fact]
     public void Back_is_disabled_on_the_first_step()
     {
-        IRenderedComponent<DxStepper> stepper = RenderComponent<DxStepper>(parameters => parameters
+        IRenderedComponent<DxStepper> stepper = Render<DxStepper>(parameters => parameters
             .Add(s => s.Steps, BuildSteps())
             .Add(s => s.Current, 0));
 
@@ -53,7 +53,7 @@ public sealed class DxStepperTests : TestContext
     [Fact]
     public void Next_is_disabled_on_the_last_step()
     {
-        IRenderedComponent<DxStepper> stepper = RenderComponent<DxStepper>(parameters => parameters
+        IRenderedComponent<DxStepper> stepper = Render<DxStepper>(parameters => parameters
             .Add(s => s.Steps, BuildSteps())
             .Add(s => s.Current, 2));
 
@@ -64,7 +64,7 @@ public sealed class DxStepperTests : TestContext
     public void Clicking_a_step_indicator_navigates_to_it()
     {
         int current = 0;
-        IRenderedComponent<DxStepper> stepper = RenderComponent<DxStepper>(parameters => parameters
+        IRenderedComponent<DxStepper> stepper = Render<DxStepper>(parameters => parameters
             .Add(s => s.Steps, BuildSteps())
             .Add(s => s.Current, current)
             .Add(s => s.CurrentChanged, value => current = value));

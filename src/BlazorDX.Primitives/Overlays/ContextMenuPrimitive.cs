@@ -84,7 +84,7 @@ public class ContextMenuPrimitive : ComponentBase, IAsyncDisposable
             case "Home": Roving.MoveFirst(); await FocusActiveAsync(); break;
             case "End": Roving.MoveLast(); await FocusActiveAsync(); break;
             case "Enter" or " ": await SelectAsync(Roving.ActiveIndex); break;
-            case "Escape": Close(); break;
+            case "Escape" or "Tab": Close(); break;   // Tab: focus moves on by itself (APG menu)
         }
     }
 

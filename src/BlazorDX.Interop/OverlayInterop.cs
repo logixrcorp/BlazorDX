@@ -35,10 +35,11 @@ public sealed partial class OverlayInterop : IOverlayInterop
         bool lockScroll,
         bool closeOnEscape,
         bool closeOnOutsideClick,
-        Action onDismiss)
+        Action onDismiss,
+        bool returnFocus = true)
     {
         await EnsureLoadedAsync();
-        Open(elementId, ignoreElementId, trapFocus, lockScroll, closeOnEscape, closeOnOutsideClick, onDismiss);
+        Open(elementId, ignoreElementId, trapFocus, lockScroll, closeOnEscape, closeOnOutsideClick, onDismiss, returnFocus);
     }
 
     public async ValueTask CloseAsync(string elementId)
@@ -57,7 +58,8 @@ public sealed partial class OverlayInterop : IOverlayInterop
         bool lockScroll,
         bool closeOnEscape,
         bool closeOnOutsideClick,
-        [JSMarshalAs<JSType.Function>] Action onDismiss);
+        [JSMarshalAs<JSType.Function>] Action onDismiss,
+        bool returnFocus);
 
     [JSImport("close", ModuleName)]
     private static partial void Close(string elementId);

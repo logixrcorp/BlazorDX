@@ -74,7 +74,7 @@ public sealed class DxPassword : ComponentBase
             builder.AddAttribute(20, "aria-label", revealed ? "Hide password" : "Show password");
             builder.AddAttribute(21, "disabled", Disabled);
             builder.AddAttribute(22, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, ToggleReveal));
-            builder.AddContent(23, revealed ? "🙈" : "👁");
+            Icon.Add(builder, 23, revealed ? Icon.EyeOff : Icon.Eye);
             builder.CloseElement();
         }
 

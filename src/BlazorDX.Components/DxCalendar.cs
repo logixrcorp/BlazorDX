@@ -92,7 +92,7 @@ public sealed class DxCalendar : CalendarPrimitive
         builder.AddAttribute(45, "aria-activedescendant", DayId(FocusedDate));
         builder.AddAttribute(46, "onkeydown",
             EventCallback.Factory.Create<KeyboardEventArgs>(this, OnGridKeyDownAsync));
-        builder.AddEventPreventDefaultAttribute(47, "onkeydown", true);
+        builder.AddAttribute(47, "data-dx-nav-keys", string.Empty);
 
         // Weekday header row.
         builder.OpenElement(48, "div");
@@ -141,7 +141,7 @@ public sealed class DxCalendar : CalendarPrimitive
         builder.AddAttribute(72, "class", DayClass(day, disabled, selected));
         builder.AddAttribute(73, "role", "gridcell");
         builder.AddAttribute(74, "aria-selected", selected ? "true" : "false");
-        builder.AddAttribute(75, "aria-label", day.ToString("D", CultureInfo.CurrentCulture));
+        builder.AddAttribute(75, "aria-label", DayLabel.For(day, CultureInfo.CurrentCulture));
         if (disabled)
         {
             builder.AddAttribute(76, "aria-disabled", "true");

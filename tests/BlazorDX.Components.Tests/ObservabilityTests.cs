@@ -15,7 +15,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Diagnostics sink, DxErrorBoundary containment + reporting, and remote-grid OnDataError.</summary>
-public sealed class ObservabilityTests : TestContext
+public sealed class ObservabilityTests : AsyncBunitContext
 {
     private sealed class RecordingDiagnostics : IDxDiagnostics
     {
@@ -81,7 +81,7 @@ public sealed class ObservabilityTests : TestContext
         Services.AddScoped<IDxDiagnostics>(_ => diag);
         Exception? raised = null;
 
-        IRenderedComponent<DxErrorBoundary> cut = RenderComponent<DxErrorBoundary>(p => p
+        IRenderedComponent<DxErrorBoundary> cut = Render<DxErrorBoundary>(p => p
             .Add(b => b.ChildContent, ThrowingChild())
             .Add(b => b.OnError, EventCallback.Factory.Create<Exception>(this, e => raised = e)));
 
@@ -97,7 +97,7 @@ public sealed class ObservabilityTests : TestContext
     [Fact]
     public void Error_boundary_uses_a_custom_error_template_when_provided()
     {
-        IRenderedComponent<DxErrorBoundary> cut = RenderComponent<DxErrorBoundary>(p => p
+        IRenderedComponent<DxErrorBoundary> cut = Render<DxErrorBoundary>(p => p
             .Add(b => b.ChildContent, ThrowingChild())
             .Add(b => b.ErrorContent, (RenderFragment<Exception>)(ex => builder =>
             {
@@ -118,7 +118,7 @@ public sealed class ObservabilityTests : TestContext
     [Fact]
     public void Error_boundary_shows_detail_only_when_opted_in()
     {
-        IRenderedComponent<DxErrorBoundary> cut = RenderComponent<DxErrorBoundary>(p => p
+        IRenderedComponent<DxErrorBoundary> cut = Render<DxErrorBoundary>(p => p
             .Add(b => b.ChildContent, ThrowingChild())
             .Add(b => b.ShowDetail, true));
 
@@ -129,7 +129,7 @@ public sealed class ObservabilityTests : TestContext
     public void Error_boundary_without_diagnostics_registered_does_not_throw()
     {
         // No IDxDiagnostics registered → optional resolution returns null → still works.
-        IRenderedComponent<DxErrorBoundary> cut = RenderComponent<DxErrorBoundary>(p => p
+        IRenderedComponent<DxErrorBoundary> cut = Render<DxErrorBoundary>(p => p
             .Add(b => b.ChildContent, ThrowingChild()));
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".dx-errorboundary")));
@@ -150,7 +150,7 @@ public sealed class ObservabilityTests : TestContext
         Services.AddScoped<IDxDiagnostics>(_ => diag);
         Exception? raised = null;
 
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(p => p
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(p => p
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.DataSource, new FailingSource())
             .Add(g => g.OnDataError, EventCallback.Factory.Create<Exception>(this, e => raised = e)));
@@ -207,7 +207,7 @@ public sealed class ObservabilityTests : TestContext
         Services.AddScoped<IDxDiagnostics>(_ => diag);
 
         // '€' is outside Code 128 Set B (printable ASCII) → the encoder throws.
-        RenderComponent<DxBarcode>(p => p.Add(c => c.Value, "abc€"));
+        Render<DxBarcode>(p => p.Add(c => c.Value, "abc€"));
 
         Assert.Contains(diag.Events, e => e.Source == "DxBarcode" && e.Severity == DiagnosticSeverity.Warning);
     }
@@ -218,7 +218,7 @@ public sealed class ObservabilityTests : TestContext
         RecordingDiagnostics diag = new();
         Services.AddScoped<IDxDiagnostics>(_ => diag);
 
-        RenderComponent<DxEan13>(p => p.Add(c => c.Value, "not-digits"));
+        Render<DxEan13>(p => p.Add(c => c.Value, "not-digits"));
 
         Assert.Contains(diag.Events, e => e.Source == "DxEan13" && e.Severity == DiagnosticSeverity.Warning);
     }
@@ -248,7 +248,7 @@ public sealed class ObservabilityTests : TestContext
         Services.AddScoped<IDxDiagnostics>(_ => diag);
         Services.AddScoped<IGridDomInterop>(_ => new FailingClipboardDom());   // overrides the Null dom
 
-        IRenderedComponent<DxDataGrid<WidgetRow>> grid = RenderComponent<DxDataGrid<WidgetRow>>(p => p
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(p => p
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Items, new List<WidgetRow> { new() { Name = "A", Quantity = 1 } })
             .Add(g => g.ShowClipboard, true));

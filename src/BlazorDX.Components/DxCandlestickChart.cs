@@ -36,10 +36,22 @@ public sealed class DxCandlestickChart : ComponentBase
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
 
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate;
+    /// <inheritdoc cref="DxBarChart.Highlight"/>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.Selected"/>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     private readonly ChartSelectionPrimitive selection = new();
     private readonly string chartId = $"dx-candle-{Guid.NewGuid():N}";
+    private readonly ChartTip<ChartPoint> tip;
+
+    public DxCandlestickChart() => tip = new(selection, $"{chartId}-tip");
 
     private const double Pad = 12;
 
@@ -99,7 +111,8 @@ public sealed class DxCandlestickChart : ComponentBase
             }
 
             builder.AddAttribute(8, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddEventPreventDefaultAttribute(9, "onkeydown", true);
+            builder.AddAttribute(9, "data-dx-nav-keys", string.Empty);
+            tip.Focus(builder, 10, this);
         }
 
         for (int i = 0; i < n; i++)
@@ -108,9 +121,9 @@ public sealed class DxCandlestickChart : ComponentBase
             double x = Pad + (i * slot) + (slot / 2);
             bool up = close >= open;
             string color = up ? UpColor : DownColor;
-            string label = $"{Points[i].Category}: open {open:0.##}, high {high:0.##}, low {low:0.##}, close {close:0.##}";
+            string label = $"{Points[i].Category}: open {ChartSeries.Num(open)}, high {ChartSeries.Num(high)}, low {ChartSeries.Num(low)}, close {ChartSeries.Num(close)}";
 
-            string groupCss = "dx-candle dx-chart-drawin";
+            string groupCss = "dx-candle dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(Points[i]), Points[i].Series);
             if (interactive && selection.IsActive(i))
             {
                 groupCss += " dx-chart-mark-active";
@@ -130,10 +143,13 @@ public sealed class DxCandlestickChart : ComponentBase
             {
                 int captured = i;
                 builder.AddAttribute(22, "id", PointId(i));
+                builder.AddAttribute(123, "role", "button");
                 builder.AddAttribute(23, "aria-label", label);
+                ChartSeries.Pressed(builder, 223, Selected, ChartSeries.Key(Points[i]), Points[i].Series);
                 builder.AddAttribute(24, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
                 builder.AddAttribute(25, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
                 builder.AddAttribute(26, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
+                tip.Mark(builder, 126, i, Points[i], label, TooltipTemplate is not null);
             }
 
             // Wick (high → low).
@@ -168,6 +184,8 @@ public sealed class DxCandlestickChart : ComponentBase
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, PointId(selection.TipIndex), TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight, ChartSeries.NameOf(Points));
     }
 
     private static string Inv(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
@@ -178,7 +196,7 @@ public sealed class DxCandlestickChart : ComponentBase
 
     private async Task OnKeyDownAsync(KeyboardEventArgs args)
     {
-        if (selection.MoveActive(args.Key, Points.Count))
+        if (tip.Escape(args) || selection.MoveActive(args.Key, Points.Count))
         {
             StateHasChanged();
             return;

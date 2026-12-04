@@ -13,6 +13,8 @@
   --dx-surface: #ffffff;         /* panels, cards, inputs */
   --dx-surface-alt: #f8fafc;     /* striping, headers */
   --dx-border: #e2e8f0;          /* hairlines */
+  /* --dx-control-border, the edge of an input, select, checkbox or switch, has no value here: each control mixes it half
+     and half from the --dx-border and --dx-text around it. WCAG 1.4.11 asks 3:1, and a hairline is 1.2:1. */
   --dx-text: #0f172a;            /* primary text */
   /* #475569, not #64748b. The lighter value clears 4.5:1 on white (4.77:1) but not on the tinted
      surfaces it is actually used on -- a grouped grid row, a badge, a filled card -- where it

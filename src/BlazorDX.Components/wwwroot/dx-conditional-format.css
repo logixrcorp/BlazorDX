@@ -1,0 +1,46 @@
+/* rtl-clean — logical properties only. See docs/localization.md. */
+/*
+  Conditional formatting (ConditionalFormat) for DxDataGrid and DxPivotGrid cells. A coloured
+  cell's background and text colour are inline, chosen in C# for at least 4.58:1, so they hold in
+  the light and the dark theme alike; everything else here uses the theme tokens.
+*/
+.dx-cf {
+  position: relative;   /* the data bar's containing block; a pinned cell's inline sticky wins */
+  font-variant-numeric: tabular-nums;
+}
+
+/* A matched threshold is bold as well as coloured, so the match is never colour alone (WCAG 1.4.1). */
+.dx-cf-match { font-weight: 700; }
+
+/* ▲ ● ▼ differ by shape and take the text colour, so they keep the text's contrast on any background. */
+.dx-cf-icon {
+  display: inline-block;
+  min-inline-size: 1em;
+  margin-inline-end: 4px;
+  text-align: center;
+}
+
+/* Along the cell's foot, from its inline start: it grows from the right under dir="rtl". */
+.dx-cf-bar {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: 2px;
+  block-size: 4px;
+  background: var(--dx-accent, #2563eb);
+  border-start-end-radius: 2px;
+  border-end-end-radius: 2px;
+  pointer-events: none;
+}
+
+/* Visually hidden, read after the value (no shared sr-only utility in this codebase). */
+.dx-cf-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

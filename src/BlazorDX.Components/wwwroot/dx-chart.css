@@ -11,16 +11,35 @@
   font-size: 11px;
   fill: var(--dx-text-muted, #475569);
 }
+/* SVG text takes the page's direction, and under RTL text-anchor "end" is its left edge and "start"
+   its right, so a label placed by its LTR edge ran the wrong way: a horizontal chart's category
+   label, anchored "end" just before the bars, ran on over them; a heatmap's or bullet chart's row
+   label and a treemap's first cell labels off the svg's left edge, a Sankey node's label over its
+   node or off the svg. Swapping the anchor puts each where it was placed, still reading right to
+   left, and the export copies it. :dir() rather than [dir="rtl"] leaves an LTR island inside an RTL
+   page as it is. */
+.dx-bar-label[text-anchor="end"]:dir(rtl),
+.dx-sankey-label[text-anchor="end"]:dir(rtl) { text-anchor: start; }
+.dx-heatmap-label[text-anchor="start"]:dir(rtl),
+.dx-bullet-label:dir(rtl),
+.dx-treemap-label:dir(rtl),
+.dx-sankey-label[text-anchor="start"]:dir(rtl) { text-anchor: end; }
+/* A number reads left to right in either direction ("-5", not "5-"), and keeping the text LTR keeps
+   text-anchor start/end on the side DxBarChart placed them for, so no label lies over its bar. */
 .dx-bar-value {
   font-size: 11px;
   font-weight: 600;
   fill: var(--dx-text, #334155);
+  direction: ltr;
 }
 
 /* ---- Area ---- */
 .dx-area-fill {
   fill: color-mix(in srgb, var(--dx-accent, #2563eb) 18%, transparent);
 }
+/* A stacked series' band (DxAreaChart, two or more series): its colour, translucent; its top edge is
+   a line in the full colour and the series' dash, so the bands differ by more than colour. */
+.dx-area-layer { fill-opacity: 0.35; }
 
 /* ---- Scatter ---- */
 .dx-scatter-dot {
@@ -33,6 +52,13 @@
 /* ---- Stacked / grouped bar ---- */
 .dx-stacked-chart .dx-bar-rect { transition: opacity 120ms ease; }
 .dx-stacked-chart .dx-bar-rect:hover { opacity: 0.82; }
+/* The 100% axis's tick labels (Percent): a number reads left to right in either direction, so the
+   label ends before the bars under RTL too. */
+.dx-stacked-tick {
+  font-size: 11px;
+  fill: var(--dx-text-muted, #475569);
+  direction: ltr;
+}
 
 /* ---- Pie / donut ---- */
 .dx-pie-chart {
@@ -99,6 +125,7 @@
   font-weight: 700;
   fill: var(--dx-text, #0f172a);
   dominant-baseline: middle;
+  direction: ltr; /* "-72", not "72-", under RTL, as .dx-bar-value */
 }
 .dx-gauge-caption {
   font-size: 0.8rem;
@@ -162,6 +189,7 @@
   font-size: 10px;
   fill: #ffffff;
   pointer-events: none;
+  direction: ltr; /* "-26", not "26-", under RTL, as .dx-bar-value */
 }
 
 /* ---- Bullet ---- */
@@ -266,7 +294,8 @@
 .dx-sankey-node[tabindex],
 .dx-network-node[tabindex],
 .dx-parallel-line[tabindex],
-.dx-chord-arc[tabindex] {
+.dx-chord-arc[tabindex],
+.dx-wordcloud-word[tabindex] {
   cursor: pointer;
 }
 .dx-treemap-cell:focus-visible,
@@ -274,7 +303,8 @@
 .dx-sankey-node:focus-visible,
 .dx-network-node:focus-visible,
 .dx-parallel-line:focus-visible,
-.dx-chord-arc:focus-visible {
+.dx-chord-arc:focus-visible,
+.dx-wordcloud-word:focus-visible {
   outline: 2px solid var(--dx-accent, #2563eb);
   outline-offset: 1px;
 }
@@ -419,4 +449,110 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dx-chart-mark-hovered { filter: none; }
+}
+
+/* ---- Series legend line swatch (multi-series line / combo) ---- */
+.dx-series-swatch-line {
+  inline-size: 24px;
+  block-size: 12px;
+  flex: 0 0 auto;
+}
+
+/* ---- Combo chart (DxComboChart) ----
+   Axes and category labels are HTML in a logical grid around a marks-only SVG, so RTL swaps
+   the axes and reverses the categories; the SVG's marks are mirrored to match below. */
+.dx-combo-plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding-block-start: 0.75em;
+  font-size: 11px;
+  color: var(--dx-text-muted, #475569);
+}
+.dx-combo-svg { grid-row: 1; grid-column: 2; overflow: visible; }
+.dx-combo-axis {
+  grid-row: 1;
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-inline-end: 6px;
+}
+.dx-combo-axis-end {
+  grid-column: 3;
+  align-items: flex-start;
+  padding-inline-end: 0;
+  padding-inline-start: 6px;
+}
+/* Zero-height ticks: space-between puts each exactly on its gridline, the text centred on it.
+   A number reads left to right in either direction, so "-20" never shows as "20-" under RTL. */
+.dx-combo-axis > span { block-size: 0; display: flex; align-items: center; white-space: nowrap; direction: ltr; }
+.dx-combo-categories { grid-row: 2; grid-column: 2; display: flex; padding-block-start: 4px; }
+.dx-combo-categories > span { flex: 1 1 0; min-inline-size: 0; text-align: center; overflow-wrap: anywhere; }
+.dx-combo-grid { stroke: var(--dx-border, #e2e8f0); stroke-width: 1; }
+/* Zero line (bar and combo charts, when a negative value puts zero inside the plot): darker and
+   twice a gridline's width, so it is told from the gridlines by more than colour (WCAG 1.4.1). */
+.dx-chart-zero { stroke: var(--dx-text-muted, #475569); stroke-width: 2; pointer-events: none; }
+.dx-combo-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.dx-combo-marker { fill: var(--dx-surface, #ffffff); stroke-width: 2; }
+/* `transform` has no logical form: mirror the marks so the first category sits at inline-start. */
+[dir="rtl"] .dx-combo-svg { transform: scaleX(-1); }
+
+/* ---- Highlight and selection (every discrete-mark chart's Highlight / Selected) ----
+   Two cues, never colour alone (WCAG 1.4.1): a mark the highlight leaves out fades, and a mark it
+   holds, or the selection holds, is outlined in the text colour (a line or a word thickens), so the
+   emphasised marks keep their full colour and contrast. */
+/* A faded group (a candle, a bullet row, a radar series) fades its shapes, never its label nor a
+   mark inside it that is emphasised itself, and a faded vertex inside a faded series does not fade twice.
+   A faded word is text: at 30 % it would fall below 4.5:1, so it takes the muted text colour instead. */
+.dx-chart-dim:not(g, text),
+g.dx-chart-dim > :not(text, .dx-chart-hl) { opacity: 0.3; }
+text.dx-chart-dim { fill: var(--dx-text-muted, #475569); }
+.dx-chart-hl:not(g, text, [stroke]),
+g.dx-chart-hl > :is(rect, path, circle, polygon):not([stroke]) {
+  stroke: var(--dx-text, #0f172a);
+  stroke-width: 2px;
+}
+.dx-chart-hl[stroke],
+g.dx-chart-hl > [stroke] { stroke-width: 3.5px; stroke-opacity: 1; }
+text.dx-chart-hl { font-weight: 800; text-decoration: underline; }
+/* A label drawn on a faded mark takes the text colour: white on a pale fill would not read. */
+.dx-chart-dim + :is(.dx-treemap-label, .dx-heatmap-cell-value),
+.dx-funnel-stage.dx-chart-dim + text { fill: var(--dx-text, #0f172a); }
+
+/* ---- Tooltip (every discrete-mark chart's TooltipTemplate, or its default) ----
+   Fixed, with left/top from the positioning bridge next to its mark. It takes the pointer, so the
+   pointer can move onto it and it stays (WCAG 1.4.13), and never focus. */
+.dx-chart-tip {
+  position: fixed;
+  z-index: 1100;
+  max-inline-size: min(20rem, calc(100vw - 16px));
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  background: var(--dx-surface, #ffffff);
+  color: var(--dx-text, #0f172a);
+  border: 1px solid var(--dx-text-muted, #475569);
+  border-radius: var(--dx-radius, 8px);
+  box-shadow: var(--dx-shadow, 0 12px 32px rgba(15, 23, 42, 0.22));
+}
+.dx-chart-tip-pending {
+  visibility: hidden;
+}
+
+/* A line or area chart's point targets: a zero-length line whose round cap
+   draws a 24px disc around each drawn point, clear until the pointer or the keys reach it. */
+.dx-chart-hit {
+  stroke: transparent;
+  stroke-width: 24px;
+  stroke-linecap: round;
+}
+.dx-chart-hit:is(.dx-chart-mark-active, .dx-chart-mark-hovered) {
+  stroke: color-mix(in srgb, var(--dx-accent, #2563eb) 45%, transparent);
+}
+
+/* With a TooltipTemplate the combo chart's plot is its focus target. */
+.dx-combo-plot[role="application"]:focus-visible {
+  outline: 2px solid var(--dx-accent, #2563eb);
+  outline-offset: 2px;
 }

@@ -13,7 +13,7 @@ namespace BlazorDX.Primitives.Grid;
 /// <remarks>
 /// Rows are laid out as a simple grid on US-Letter pages, the header repeated in
 /// bold at the top of each page; cell text is left-aligned and truncated to its
-/// column width. Text uses WinAnsi (ASCII) — characters outside it become '?'.
+/// column width. Text uses Latin-1 and '€' — other characters become '?'.
 /// </remarks>
 internal static class PdfWriter
 {
@@ -183,24 +183,25 @@ internal static class PdfWriter
     private static string EscapePdf(string value)
     {
         StringBuilder sb = new(value.Length);
-        foreach (char c in value)
+        foreach (char c in GridColumnInfo.Typed(value))
         {
             if (c is '\\' or '(' or ')')
             {
                 sb.Append('\\').Append(c);
             }
-            else if (c is >= ' ' and <= '~')
-            {
-                sb.Append(c);
-            }
             else
             {
-                sb.Append('?');   // outside printable ASCII; keep the file WinAnsi-safe
+                sb.Append(c == '€' ? '\u0080' : HasGlyph(c) ? c : '?');   // WinAnsi's code for the euro sign
             }
         }
 
         return sb.ToString();
     }
+
+    /// <summary>Whether the built-in fonts have every character of <paramref name="text"/>.</summary>
+    public static bool Prints(string text) => GridColumnInfo.Typed(text).All(HasGlyph);
+
+    private static bool HasGlyph(char c) => c is >= ' ' and <= '~' or > '\u00a0' and <= '\u00ff' or '€';
 
     // PDF numbers: invariant, trimmed, no exponent.
     private static string F(double value) =>

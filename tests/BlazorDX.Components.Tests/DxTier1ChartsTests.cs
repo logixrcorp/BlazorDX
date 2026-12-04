@@ -13,7 +13,7 @@ namespace BlazorDX.Components.Tests;
 /// same progressive-enhancement selection contract as the original 10 (see DxChartEventsTests) —
 /// these tests focus on what's actually new: each chart's own data semantics.
 /// </summary>
-public sealed class DxTier1ChartsTests : TestContext
+public sealed class DxTier1ChartsTests : AsyncBunitContext
 {
     // DxBubbleChart injects IChartZoomInterop for its opt-in zoom/pan gestures — the same
     // dependency DxLineChart/DxAreaChart already take. The null implementation reports no
@@ -28,7 +28,7 @@ public sealed class DxTier1ChartsTests : TestContext
     [Fact]
     public void Waterfall_stays_a_decorative_img_with_no_handlers_wired()
     {
-        IRenderedComponent<DxWaterfallChart> chart = RenderComponent<DxWaterfallChart>(p => p
+        IRenderedComponent<DxWaterfallChart> chart = Render<DxWaterfallChart>(p => p
             .Add(c => c.Points, new List<ChartPoint> { new(Category: "Start", Y2: 100), new(Category: "Add", Y: 20) }));
 
         Assert.Equal("img", chart.Find("svg").GetAttribute("role"));
@@ -39,7 +39,7 @@ public sealed class DxTier1ChartsTests : TestContext
     public void Waterfall_accumulates_deltas_and_a_total_bar_resets_the_running_total()
     {
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxWaterfallChart> chart = RenderComponent<DxWaterfallChart>(p => p
+        IRenderedComponent<DxWaterfallChart> chart = Render<DxWaterfallChart>(p => p
             .Add(c => c.Points, new List<ChartPoint>
             {
                 new(Category: "Start", Y2: 100),     // total bar: 0 -> 100
@@ -63,7 +63,7 @@ public sealed class DxTier1ChartsTests : TestContext
     [Fact]
     public void Bubble_scales_radius_from_Y2_and_defaults_to_MinRadius_when_unset()
     {
-        IRenderedComponent<DxBubbleChart> chart = RenderComponent<DxBubbleChart>(p => p
+        IRenderedComponent<DxBubbleChart> chart = Render<DxBubbleChart>(p => p
             .Add(c => c.Points, new List<ChartPoint> { new(0, 0, Y2: 0), new(1, 1, Y2: 100), new(2, 2) })
             .Add(c => c.MinRadius, 5)
             .Add(c => c.MaxRadius, 30));
@@ -81,7 +81,7 @@ public sealed class DxTier1ChartsTests : TestContext
     public void Bubble_click_selects_the_point()
     {
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxBubbleChart> chart = RenderComponent<DxBubbleChart>(p => p
+        IRenderedComponent<DxBubbleChart> chart = Render<DxBubbleChart>(p => p
             .Add(c => c.Points, new List<ChartPoint> { new(0, 0), new(5, 10, Y2: 40) })
             .Add(c => c.OnPointSelected, e => selected = e));
 
@@ -97,7 +97,7 @@ public sealed class DxTier1ChartsTests : TestContext
     [Fact]
     public void Heatmap_renders_one_cell_per_point_and_labels_distinct_rows_and_columns()
     {
-        IRenderedComponent<DxHeatmap> chart = RenderComponent<DxHeatmap>(p => p
+        IRenderedComponent<DxHeatmap> chart = Render<DxHeatmap>(p => p
             .Add(c => c.Points, new List<ChartPoint>
             {
                 new(Category: "Mon", Series: "Team A", Y: 3),
@@ -113,7 +113,7 @@ public sealed class DxTier1ChartsTests : TestContext
     public void Heatmap_click_selects_the_cell_by_Points_index()
     {
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxHeatmap> chart = RenderComponent<DxHeatmap>(p => p
+        IRenderedComponent<DxHeatmap> chart = Render<DxHeatmap>(p => p
             .Add(c => c.Points, new List<ChartPoint>
             {
                 new(Category: "Mon", Series: "A", Y: 3),
@@ -133,7 +133,7 @@ public sealed class DxTier1ChartsTests : TestContext
     [Fact]
     public void Bullet_renders_one_row_per_point_with_a_bar_and_a_target_tick()
     {
-        IRenderedComponent<DxBulletChart> chart = RenderComponent<DxBulletChart>(p => p
+        IRenderedComponent<DxBulletChart> chart = Render<DxBulletChart>(p => p
             .Add(c => c.Points, new List<BulletPoint>
             {
                 new("Revenue", Value: 80, Target: 90, Max: 100),
@@ -157,7 +157,7 @@ public sealed class DxTier1ChartsTests : TestContext
     public void Bullet_row_click_selects_it()
     {
         BulletPointEventArgs? selected = null;
-        IRenderedComponent<DxBulletChart> chart = RenderComponent<DxBulletChart>(p => p
+        IRenderedComponent<DxBulletChart> chart = Render<DxBulletChart>(p => p
             .Add(c => c.Points, BulletRows())
             .Add(c => c.OnPointSelected, e => selected = e));
 
@@ -172,7 +172,7 @@ public sealed class DxTier1ChartsTests : TestContext
     public void Bullet_keyboard_arrow_seeds_the_first_row_then_enter_selects_it()
     {
         BulletPointEventArgs? selected = null;
-        IRenderedComponent<DxBulletChart> chart = RenderComponent<DxBulletChart>(p => p
+        IRenderedComponent<DxBulletChart> chart = Render<DxBulletChart>(p => p
             .Add(c => c.Points, BulletRows())
             .Add(c => c.OnPointSelected, e => selected = e));
 

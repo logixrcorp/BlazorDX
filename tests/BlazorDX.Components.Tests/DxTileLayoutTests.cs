@@ -8,7 +8,7 @@ using Xunit;
 namespace BlazorDX.Components.Tests;
 
 /// <summary>Tile dashboard rendering + drag/keyboard reordering.</summary>
-public sealed class DxTileLayoutTests : TestContext
+public sealed class DxTileLayoutTests : AsyncBunitContext
 {
     private static IReadOnlyList<TileItem> Tiles() =>
     [
@@ -23,7 +23,7 @@ public sealed class DxTileLayoutTests : TestContext
     [Fact]
     public void Renders_a_tile_per_item_with_header_and_body()
     {
-        IRenderedComponent<DxTileLayout> tiles = RenderComponent<DxTileLayout>(parameters => parameters
+        IRenderedComponent<DxTileLayout> tiles = Render<DxTileLayout>(parameters => parameters
             .Add(t => t.Tiles, Tiles()));
 
         Assert.Equal(3, tiles.FindAll(".dx-tile").Count);
@@ -34,7 +34,7 @@ public sealed class DxTileLayoutTests : TestContext
     [Fact]
     public void Column_span_is_applied_to_the_tile()
     {
-        IRenderedComponent<DxTileLayout> tiles = RenderComponent<DxTileLayout>(parameters => parameters
+        IRenderedComponent<DxTileLayout> tiles = Render<DxTileLayout>(parameters => parameters
             .Add(t => t.Tiles, Tiles()));
 
         Assert.Contains("span 2", tiles.FindAll(".dx-tile")[2].GetAttribute("style")!);
@@ -44,7 +44,7 @@ public sealed class DxTileLayoutTests : TestContext
     public void Dragging_a_header_onto_another_reorders_and_raises_order()
     {
         IReadOnlyList<int>? order = null;
-        IRenderedComponent<DxTileLayout> tiles = RenderComponent<DxTileLayout>(parameters => parameters
+        IRenderedComponent<DxTileLayout> tiles = Render<DxTileLayout>(parameters => parameters
             .Add(t => t.Tiles, Tiles())
             .Add(t => t.OrderChanged, o => order = o));
 
@@ -60,7 +60,7 @@ public sealed class DxTileLayoutTests : TestContext
     [Fact]
     public void Alt_arrow_right_moves_the_focused_tile_later()
     {
-        IRenderedComponent<DxTileLayout> tiles = RenderComponent<DxTileLayout>(parameters => parameters
+        IRenderedComponent<DxTileLayout> tiles = Render<DxTileLayout>(parameters => parameters
             .Add(t => t.Tiles, Tiles()));
 
         tiles.FindAll(".dx-tile-header")[0]
@@ -74,7 +74,7 @@ public sealed class DxTileLayoutTests : TestContext
     {
         // WCAG 2.5.7: a no-drag, single-pointer alternative to dragging the header.
         IReadOnlyList<int>? order = null;
-        IRenderedComponent<DxTileLayout> tiles = RenderComponent<DxTileLayout>(parameters => parameters
+        IRenderedComponent<DxTileLayout> tiles = Render<DxTileLayout>(parameters => parameters
             .Add(t => t.Tiles, Tiles())
             .Add(t => t.OrderChanged, o => order = o));
 
@@ -87,7 +87,7 @@ public sealed class DxTileLayoutTests : TestContext
     [Fact]
     public void Move_buttons_are_disabled_at_the_ends()
     {
-        IRenderedComponent<DxTileLayout> tiles = RenderComponent<DxTileLayout>(parameters => parameters
+        IRenderedComponent<DxTileLayout> tiles = Render<DxTileLayout>(parameters => parameters
             .Add(t => t.Tiles, Tiles()));
 
         Assert.True(tiles.Find(".dx-tile-move[aria-label='Move Alpha earlier']").HasAttribute("disabled"));
@@ -97,7 +97,7 @@ public sealed class DxTileLayoutTests : TestContext
     [Fact]
     public void Arrow_alone_moves_focus_not_order()
     {
-        IRenderedComponent<DxTileLayout> tiles = RenderComponent<DxTileLayout>(parameters => parameters
+        IRenderedComponent<DxTileLayout> tiles = Render<DxTileLayout>(parameters => parameters
             .Add(t => t.Tiles, Tiles()));
 
         tiles.FindAll(".dx-tile-header")[0].KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });

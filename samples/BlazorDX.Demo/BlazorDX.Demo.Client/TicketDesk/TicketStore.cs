@@ -66,7 +66,7 @@ public sealed class TicketStore
 
     public int SlaBreaches => _records.Count(r => r.SlaBreached);
 
-    public int AtRisk => _records.Count(r => !r.IsResolved && !r.SlaBreached && r.SlaConsumedPercent >= 70);
+    public int AtRisk => _records.Count(r => r.SlaAtRisk);
 
     /// <summary>Share of open records currently within their resolution SLA, 0–100.</summary>
     public double SlaCompliance
@@ -184,7 +184,7 @@ public sealed class TicketStore
 
     private void SeedKnowledge()
     {
-        _kb.Add(new KnowledgeArticle { Number = "KB0001001", Title = "Resetting your SSO password", Category = "Access", RelatedCi = "Auth / SSO", Body = "Use the self-service portal: Profile → Security → Reset password. If you are locked out, the Service Desk can issue a temporary password after identity verification." });
+        _kb.Add(new KnowledgeArticle { Number = "KB0001001", Title = "Resetting your SSO password", Category = "Access", RelatedCi = "Auth / SSO", Body = "Use the self-service portal: Profile, then Security, then Reset password. If you are locked out, the Service Desk can issue a temporary password after identity verification." });
         _kb.Add(new KnowledgeArticle { Number = "KB0001002", Title = "Workaround: Payment Gateway timeouts at peak", Category = "Known Error", RelatedCi = "Payment Gateway", Body = "Until PRB is resolved, retry the transaction once after 30 seconds. The gateway connection pool is being increased under a scheduled change." });
         _kb.Add(new KnowledgeArticle { Number = "KB0001003", Title = "Connecting to the VPN", Category = "How-to", RelatedCi = "VPN Service", Body = "Install the corporate VPN client, sign in with SSO, and select the nearest region. Split-tunnel is enabled for SaaS apps." });
         _kb.Add(new KnowledgeArticle { Number = "KB0001004", Title = "Requesting a new laptop", Category = "How-to", Body = "Open a Service Request of type Hardware. Standard models ship in 3–5 business days; non-standard models require manager approval." });
@@ -221,8 +221,8 @@ public sealed class TicketStore
 
         // Changes
         Add(RecordType.Change, "Increase Payment Gateway connection pool", Impact.High, Urgency.High, ServiceState.Authorize, "Change Management", "Priya Nair", "Payment Gateway", 4, chg: TicketDesk.ChangeType.Normal, risk: ChangeRisk.High, approval: ApprovalState.Requested);
-        Add(RecordType.Change, "Quarterly OS patching — web tier", Impact.Medium, Urgency.Low, ServiceState.Scheduled, "Platform", "Will Frey", "web-prod-01", 24, chg: TicketDesk.ChangeType.Normal, risk: ChangeRisk.Medium, approval: ApprovalState.Approved);
-        Add(RecordType.Change, "Rotate TLS certificate — Email Service", Impact.Medium, Urgency.Medium, ServiceState.Implement, "Platform", "Sam Cho", "Email Service", 2, chg: TicketDesk.ChangeType.Standard, risk: ChangeRisk.Low, approval: ApprovalState.Approved);
+        Add(RecordType.Change, "Quarterly OS patching, web tier", Impact.Medium, Urgency.Low, ServiceState.Scheduled, "Platform", "Will Frey", "web-prod-01", 24, chg: TicketDesk.ChangeType.Normal, risk: ChangeRisk.Medium, approval: ApprovalState.Approved);
+        Add(RecordType.Change, "Rotate the Email Service TLS certificate", Impact.Medium, Urgency.Medium, ServiceState.Implement, "Platform", "Sam Cho", "Email Service", 2, chg: TicketDesk.ChangeType.Standard, risk: ChangeRisk.Low, approval: ApprovalState.Approved);
         Add(RecordType.Change, "Core switch firmware upgrade", Impact.High, Urgency.Medium, ServiceState.Assess, "Network", "Lena Park", "core-switch-a", 8, chg: TicketDesk.ChangeType.Normal, risk: ChangeRisk.High, approval: ApprovalState.NotRequested);
         Add(RecordType.Change, "Add read replica to db-prod-primary", Impact.Medium, Urgency.Low, ServiceState.New, "Database", "DBA Team", "db-prod-primary", 1, chg: TicketDesk.ChangeType.Normal, risk: ChangeRisk.Medium, approval: ApprovalState.NotRequested);
         Add(RecordType.Change, "Emergency: block malicious IP range", Impact.High, Urgency.High, ServiceState.Review, "Security", "Lena Park", "core-switch-a", 30, chg: TicketDesk.ChangeType.Emergency, risk: ChangeRisk.High, approval: ApprovalState.Approved);

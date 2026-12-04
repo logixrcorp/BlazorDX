@@ -24,4 +24,9 @@
     <PackageReference Include="Xunit.SkippableFact" />
   </ItemGroup>
 
+  <!-- DocsE2ETests finds the type that declares each docs row's parameter, as the docs table does. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BlazorDX.Components\BlazorDX.Components.csproj" />
+  </ItemGroup>
+
 </Project>

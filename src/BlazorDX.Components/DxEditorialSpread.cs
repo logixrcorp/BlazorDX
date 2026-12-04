@@ -17,12 +17,12 @@ public sealed class DxEditorialSpread : ComponentBase
 
     [Parameter, EditorRequired] public string ImageAlt { get; set; } = "";
 
-    /// <summary>A short serif-italic label above the title — the "classic" counterpoint to the bold sans title.</summary>
+    /// <summary>A short serif-italic label above the bold sans title.</summary>
     [Parameter] public string? Kicker { get; set; }
 
     [Parameter, EditorRequired] public string Title { get; set; } = "";
 
-    /// <summary>Overlaps the photo's corner. Use a real fact, not decoration — e.g. a cipher suite or a test name.</summary>
+    /// <summary>Overlaps the photo's corner. Use a real fact, such as a cipher suite or a test name.</summary>
     [Parameter] public string? SpecLabel { get; set; }
 
     [Parameter] public string? SpecValue { get; set; }

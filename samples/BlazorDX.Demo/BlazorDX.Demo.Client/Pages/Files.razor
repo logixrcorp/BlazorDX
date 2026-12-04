@@ -4,7 +4,8 @@
 @using BlazorDX.Primitives.Files
 @using Microsoft.AspNetCore.Components.Forms
 
-<PageTitle>File Manager</PageTitle>
+<PageMeta Title="Blazor file manager demo"
+          Description="DxFileManager pairs a folder tree with the open folder contents and a breadcrumb. Double-click to open a folder or a file." />
 
 <h1>BlazorDX File Manager</h1>
 
@@ -26,7 +27,7 @@
 <p class="dx-demo-meta">
     <strong>Upload integrity (two-sided SHA-256).</strong> With <code>VerifyIntegrity</code>
     on, each uploaded file is hashed in the browser with Web Crypto, then re-hashed here from
-    the received stream and compared — so corruption in transit is caught before anything is
+    the received stream and compared, so corruption in transit is caught before anything is
     written. Pick a file with <em>Upload files</em> to see its result:
 </p>
 
@@ -39,11 +40,11 @@
                 <strong>@r.Name</strong> (@r.Size B):
                 @if (r.Verified)
                 {
-                    <span>✓ verified — SHA-256 <code>@Short(r.ServerHash)</code></span>
+                    <span>Verified, SHA-256 <code>@Short(r.ServerHash)</code></span>
                 }
                 else
                 {
-                    <span>✗ not verified (client <code>@Short(r.ClientHash)</code> vs server <code>@Short(r.ServerHash)</code>)</span>
+                    <span>Not verified (client <code>@Short(r.ClientHash)</code> vs server <code>@Short(r.ServerHash)</code>)</span>
                 }
             </li>
         }

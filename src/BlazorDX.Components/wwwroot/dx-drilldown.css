@@ -1,0 +1,21 @@
+/* rtl-clean — logical properties only. See docs/localization.md. */
+/* DxDrillDown — a breadcrumb trail (dx-structure.css) over the child chart (dx-chart.css). */
+.dx-drilldown {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Visually hidden live region (no shared sr-only utility in this codebase). */
+.dx-drilldown-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -25,7 +25,7 @@ public sealed class DxSkeleton : ComponentBase
 
     /// <summary>
     /// When true, this instance also renders a visually-hidden <c>role="status"</c> text node
-    /// announcing that the region is loading — the same <c>DxStrings</c>/localized-default pattern
+    /// announcing that the region is loading, with the same <c>DxStrings</c>/localized-default pattern
     /// <see cref="DxSpinner"/> uses. Off by default: a group of skeletons standing in for one
     /// paragraph should set this on exactly one of them, not all of them, or a screen reader hears
     /// "Loading" once per line instead of once per region.

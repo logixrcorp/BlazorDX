@@ -3,7 +3,8 @@
 @using BlazorDX.Components
 @using Microsoft.AspNetCore.Components
 
-<PageTitle>Hotkeys</PageTitle>
+<PageMeta Title="Blazor keyboard shortcuts demo"
+          Description="DxHotkeys registers global keyboard shortcuts with one document listener. Press ? to open the DxKeyboardShortcuts cheat sheet." />
 
 <h1>BlazorDX Hotkeys</h1>
 
@@ -17,12 +18,12 @@
 <p>Count: <strong>@count</strong> · Last hotkey: <strong>@last</strong></p>
 
 <p>
-    <button class="dx-btn-primary" @onclick="() => showShortcuts = true">Show shortcuts</button>
+    <button class="dx-btn dx-btn-primary" @onclick="() => showShortcuts = true">Show shortcuts</button>
 </p>
 
 <h2>DxKbd</h2>
 <p class="dx-demo-meta">Render any shortcut as styled key caps:</p>
-<p style="display:flex; gap:18px; align-items:center;">
+<p style="display:flex; flex-wrap:wrap; gap:18px; align-items:center;">
     <DxKbd Combo="Ctrl+K" />
     <DxKbd Combo="Cmd+Shift+P" />
     <DxKbd Combo="Alt+ArrowUp" />

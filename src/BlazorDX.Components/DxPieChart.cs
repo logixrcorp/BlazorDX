@@ -38,7 +38,23 @@ public sealed class DxPieChart : ComponentBase
     /// <summary>Raised when a legend entry's visibility is toggled (the chart already hides the slice itself).</summary>
     [Parameter] public EventCallback<ChartLegendToggledEventArgs> OnLegendToggled { get; set; }
 
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate;
+    /// <inheritdoc cref="DxBarChart.Highlight"/>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.Selected"/>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
+
+    private readonly ChartTip<ChartPoint> tip;
+
+    public DxPieChart() => tip = new(selection, $"{chartId}-tip");
+
+    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     private static readonly string[] Palette =
         ["#2563eb", "#16a34a", "#d97706", "#dc2626", "#7c3aed", "#0891b2", "#db2777", "#65a30d"];
@@ -97,7 +113,8 @@ public sealed class DxPieChart : ComponentBase
             }
 
             builder.AddAttribute(11, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddEventPreventDefaultAttribute(12, "onkeydown", true);
+            builder.AddAttribute(12, "data-dx-nav-keys", string.Empty);
+            tip.Focus(builder, 13, this);
         }
 
         if (total <= 0)
@@ -112,13 +129,14 @@ public sealed class DxPieChart : ComponentBase
         double angle = -Math.PI / 2; // start at 12 o'clock
         foreach ((int index, ChartPoint point) in visible)
         {
+            bool titled = true;
             double fraction = Math.Max(0, point.Y) / total;
             double sweep = fraction * 2 * Math.PI;
             double end = angle + sweep;
             string color = point.Color ?? Palette[index % Palette.Length];
             string label = $"{point.Category}: {Pct(fraction)}";
 
-            string css = "dx-pie-slice dx-chart-drawin";
+            string css = "dx-pie-slice dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(point), point.Series);
             if (interactive && selection.IsActive(index))
             {
                 css += " dx-chart-mark-active";
@@ -140,15 +158,22 @@ public sealed class DxPieChart : ComponentBase
             {
                 int captured = index;
                 builder.AddAttribute(24, "id", PointId(index));
+                builder.AddAttribute(125, "role", "button");
                 builder.AddAttribute(25, "aria-label", label);
+                ChartSeries.Pressed(builder, 225, Selected, ChartSeries.Key(point), point.Series);
                 builder.AddAttribute(26, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
                 builder.AddAttribute(27, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
                 builder.AddAttribute(28, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
+                titled = tip.Mark(builder, 128, index, point, label, TooltipTemplate is not null);
             }
 
-            builder.OpenElement(29, "title");
-            builder.AddContent(30, label);
-            builder.CloseElement();
+            if (titled)
+            {
+                builder.OpenElement(29, "title");
+                builder.AddContent(30, label);
+                builder.CloseElement();
+            }
+
             builder.CloseElement();
 
             angle = end;
@@ -167,6 +192,8 @@ public sealed class DxPieChart : ComponentBase
         builder.CloseElement();
 
         BuildLegend(builder, total);
+        tip.Render(builder, 980, this, PointId(selection.TipIndex), TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight, ChartSeries.NameOf(Points));
 
         builder.CloseElement();
     }
@@ -189,6 +216,7 @@ public sealed class DxPieChart : ComponentBase
             builder.AddAttribute(45, "type", "button");
             builder.AddAttribute(46, "class", "dx-pie-legend-btn");
             builder.AddAttribute(47, "aria-pressed", isHidden ? "false" : "true");
+            ChartSeries.LegendButton(builder, 147, InTooltip is not null);
             builder.AddAttribute(48, "onclick", EventCallback.Factory.Create(this, () => ToggleLegendAsync(category)));
 
             builder.OpenElement(49, "span");
@@ -228,8 +256,7 @@ public sealed class DxPieChart : ComponentBase
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static string Pct(double fraction) =>
-        (fraction * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+    private static string Pct(double fraction) => fraction.ToString("0.#%", CultureInfo.CurrentCulture);
 
     // ---- Interaction ----
 
@@ -238,7 +265,7 @@ public sealed class DxPieChart : ComponentBase
     private async Task OnKeyDownAsync(KeyboardEventArgs args)
     {
         int count = Visible().Count;
-        if (selection.MoveActive(args.Key, count))
+        if (tip.Escape(args) || selection.MoveActive(args.Key, count))
         {
             StateHasChanged();
             return;

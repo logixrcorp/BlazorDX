@@ -144,20 +144,4 @@ public static class HrUi
         EmployeeStatus.OnLeave => "On leave",
         _ => s.ToString(),
     };
-
-    public static string StatusVariant(EmployeeStatus s) => s switch
-    {
-        EmployeeStatus.Active => "success",
-        EmployeeStatus.OnLeave => "warning",
-        EmployeeStatus.Onboarding => "info",
-        EmployeeStatus.Terminated => "danger",
-        _ => "default",
-    };
-
-    public static string LeaveVariant(LeaveStatus s) => s switch
-    {
-        LeaveStatus.Approved => "success",
-        LeaveStatus.Denied => "danger",
-        _ => "warning",
-    };
 }

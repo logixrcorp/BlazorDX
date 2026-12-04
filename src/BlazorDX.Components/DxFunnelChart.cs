@@ -33,7 +33,20 @@ public sealed class DxFunnelChart : ComponentBase
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
 
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate;
+    /// <inheritdoc cref="DxBarChart.Highlight"/>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.Selected"/>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    private readonly ChartTip<ChartPoint> tip;
+
+    public DxFunnelChart() => tip = new(selection, $"{chartId}-tip");
+
+    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     protected override void OnParametersSet() => selection.ClampTo(Points.Count);
 
@@ -73,7 +86,8 @@ public sealed class DxFunnelChart : ComponentBase
             }
 
             builder.AddAttribute(8, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddEventPreventDefaultAttribute(9, "onkeydown", true);
+            builder.AddAttribute(9, "data-dx-nav-keys", string.Empty);
+            tip.Focus(builder, 10, this);
         }
 
         for (int i = 0; i < n; i++)
@@ -83,12 +97,12 @@ public sealed class DxFunnelChart : ComponentBase
             double yTop = i * bandH;
             double yBot = (i + 1) * bandH;
             string color = Points[i].Color ?? Palette[i % Palette.Length];
-            string label = $"{Points[i].Category}: {Points[i].Y:0.##}";
+            string label = $"{Points[i].Category}: {ChartSeries.Num(Points[i].Y)}";
 
             string points = string.Create(CultureInfo.InvariantCulture,
                 $"{cx - topW / 2:0.#},{yTop:0.#} {cx + topW / 2:0.#},{yTop:0.#} {cx + botW / 2:0.#},{yBot:0.#} {cx - botW / 2:0.#},{yBot:0.#}");
 
-            string css = "dx-funnel-stage dx-chart-drawin";
+            string css = "dx-funnel-stage dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(Points[i]), Points[i].Series);
             if (interactive && selection.IsActive(i))
             {
                 css += " dx-chart-mark-active";
@@ -111,10 +125,13 @@ public sealed class DxFunnelChart : ComponentBase
             {
                 int captured = i;
                 builder.AddAttribute(25, "id", PointId(i));
+                builder.AddAttribute(126, "role", "button");
                 builder.AddAttribute(26, "aria-label", label);
+                ChartSeries.Pressed(builder, 226, Selected, ChartSeries.Key(Points[i]), Points[i].Series);
                 builder.AddAttribute(27, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
                 builder.AddAttribute(28, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
                 builder.AddAttribute(29, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
+                tip.Mark(builder, 129, i, Points[i], label, TooltipTemplate is not null);
             }
 
             builder.CloseElement();
@@ -131,6 +148,8 @@ public sealed class DxFunnelChart : ComponentBase
         }
 
         builder.CloseElement();
+        tip.Render(builder, 980, this, PointId(selection.TipIndex), TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight, ChartSeries.NameOf(Points));
     }
 
     private static string Inv(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
@@ -141,7 +160,7 @@ public sealed class DxFunnelChart : ComponentBase
 
     private async Task OnKeyDownAsync(KeyboardEventArgs args)
     {
-        if (selection.MoveActive(args.Key, Points.Count))
+        if (tip.Escape(args) || selection.MoveActive(args.Key, Points.Count))
         {
             StateHasChanged();
             return;

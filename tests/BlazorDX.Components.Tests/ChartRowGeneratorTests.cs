@@ -46,7 +46,7 @@ public sealed class MismappedRow
 /// generated <c>ToChartPoints()</c> extension is exercised through real usage (there is no
 /// dedicated generator-snapshot test project — same policy <c>[GridRow]</c> already follows).
 /// </summary>
-public sealed class ChartRowGeneratorTests : TestContext
+public sealed class ChartRowGeneratorTests : AsyncBunitContext
 {
     [Fact]
     public void ToChartPoints_maps_each_ChartValue_tagged_property()
@@ -114,7 +114,7 @@ public sealed class ChartRowGeneratorTests : TestContext
         List<SalesRow> rows = [new() { Quarter = "Q1", Revenue = 100, Region = "West" }];
         IReadOnlyList<ChartPoint> points = rows.ToChartPoints();
 
-        IRenderedComponent<DxBarChart> chart = RenderComponent<DxBarChart>(p => p.Add(c => c.Points, points));
+        IRenderedComponent<DxBarChart> chart = Render<DxBarChart>(p => p.Add(c => c.Points, points));
 
         Assert.Single(chart.FindAll("rect.dx-bar-rect"));
     }

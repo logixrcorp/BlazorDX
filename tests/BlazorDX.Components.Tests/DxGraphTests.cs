@@ -13,7 +13,7 @@ namespace BlazorDX.Components.Tests;
 /// render, with the right data forwarded), runtime Kind switching, and event forwarding — not
 /// each underlying chart's own rendering logic, which is already covered by its own test file.
 /// </summary>
-public sealed class DxGraphTests : TestContext
+public sealed class DxGraphTests : AsyncBunitContext
 {
     public DxGraphTests()
     {
@@ -40,7 +40,7 @@ public sealed class DxGraphTests : TestContext
     [InlineData(GraphKind.Sparkline, "polyline.dx-sparkline-line")]
     public void Points_kinds_render_the_matching_underlying_chart(GraphKind kind, string selector)
     {
-        IRenderedComponent<DxGraph> chart = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> chart = Render<DxGraph>(p => p
             .Add(c => c.Kind, kind)
             .Add(c => c.Points, Bars()));
 
@@ -52,12 +52,12 @@ public sealed class DxGraphTests : TestContext
     {
         List<ChartPoint> series = [new(0, 0), new(1, 5), new(2, 2)];
 
-        IRenderedComponent<DxGraph> line = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> line = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.Line)
             .Add(c => c.Points, series));
         Assert.Single(line.FindAll("polyline.dx-chart-line"));
 
-        IRenderedComponent<DxGraph> area = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> area = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.Area)
             .Add(c => c.Points, series));
         Assert.Single(area.FindAll("polygon.dx-area-fill"));
@@ -68,13 +68,13 @@ public sealed class DxGraphTests : TestContext
     {
         List<ChartPoint> series = [new(0, 0), new(1, 5), new(2, 2)];
 
-        IRenderedComponent<DxGraph> line = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> line = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.Line)
             .Add(c => c.Points, series)
             .Add(c => c.Zoomable, true));
         Assert.Equal("application", line.Find("svg").GetAttribute("role"));
 
-        IRenderedComponent<DxGraph> area = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> area = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.Area)
             .Add(c => c.Points, series)
             .Add(c => c.Zoomable, true));
@@ -89,7 +89,7 @@ public sealed class DxGraphTests : TestContext
             new(Category: "Q1", Y: 10, Series: "A"),
             new(Category: "Q1", Y: 5, Series: "B"),
         ];
-        IRenderedComponent<DxGraph> chart = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> chart = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.StackedBar)
             .Add(c => c.Categories, new[] { "Q1" })
             .Add(c => c.Points, points));
@@ -101,7 +101,7 @@ public sealed class DxGraphTests : TestContext
     public void Radar_forwards_Axes()
     {
         List<ChartPoint> points = [new(Category: "Speed", Y: 3, Series: "A"), new(Category: "Power", Y: 5, Series: "A")];
-        IRenderedComponent<DxGraph> chart = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> chart = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.Radar)
             .Add(c => c.Axes, new[] { "Speed", "Power" })
             .Add(c => c.Points, points));
@@ -118,12 +118,12 @@ public sealed class DxGraphTests : TestContext
     {
         ChartTreeNode tree = new("All", Children: [new("Leaf", Value: 10)]);
 
-        IRenderedComponent<DxGraph> treemap = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> treemap = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.Treemap)
             .Add(c => c.Root, tree));
         Assert.Single(treemap.FindAll("rect.dx-treemap-cell"));
 
-        IRenderedComponent<DxGraph> sunburst = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> sunburst = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.Sunburst)
             .Add(c => c.Root, tree));
         Assert.Single(sunburst.FindAll("path.dx-sunburst-arc"));
@@ -132,14 +132,14 @@ public sealed class DxGraphTests : TestContext
     [Fact]
     public void RadialGauge_and_LinearGauge_read_Value_and_Max()
     {
-        IRenderedComponent<DxGraph> radial = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> radial = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.RadialGauge)
             .Add(c => c.Value, 72)
             .Add(c => c.Max, 200));
         Assert.Contains("dx-radial-gauge", radial.Find("svg").ClassName);
         Assert.Equal("72", radial.Find("text.dx-gauge-readout").TextContent);
 
-        IRenderedComponent<DxGraph> linear = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> linear = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.LinearGauge)
             .Add(c => c.Value, 30)
             .Add(c => c.Max, 60));
@@ -150,7 +150,7 @@ public sealed class DxGraphTests : TestContext
     public void Histogram_reads_RawValues_and_Bins()
     {
         double[] values = Enumerable.Range(0, 50).Select(i => (double)i).ToArray();
-        IRenderedComponent<DxGraph> chart = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> chart = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.Histogram)
             .Add(c => c.RawValues, values)
             .Add(c => c.Bins, 5));
@@ -161,13 +161,13 @@ public sealed class DxGraphTests : TestContext
     [Fact]
     public void Switching_Kind_at_runtime_swaps_the_rendered_chart_with_the_same_Points()
     {
-        IRenderedComponent<DxGraph> chart = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> chart = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.Bar)
             .Add(c => c.Points, Bars()));
         Assert.NotEmpty(chart.FindAll("rect.dx-bar-rect"));
         Assert.Empty(chart.FindAll("polyline.dx-chart-line"));
 
-        chart.SetParametersAndRender(p => p.Add(c => c.Kind, GraphKind.Line));
+        chart.Render(p => p.Add(c => c.Kind, GraphKind.Line));
 
         Assert.Empty(chart.FindAll("rect.dx-bar-rect"));
         Assert.Single(chart.FindAll("polyline.dx-chart-line"));
@@ -177,7 +177,7 @@ public sealed class DxGraphTests : TestContext
     public void OnPointSelected_forwards_through_to_the_underlying_chart()
     {
         ChartPointEventArgs? selected = null;
-        IRenderedComponent<DxGraph> chart = RenderComponent<DxGraph>(p => p
+        IRenderedComponent<DxGraph> chart = Render<DxGraph>(p => p
             .Add(c => c.Kind, GraphKind.Bar)
             .Add(c => c.Points, Bars())
             .Add(c => c.OnPointSelected, e => selected = e));

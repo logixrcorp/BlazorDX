@@ -53,8 +53,6 @@ public sealed class DxMenu : MenuPrimitive
         builder.AddAttribute(2, "class", $"dx-menu-panel {Class}".TrimEnd());
         builder.AddAttribute(3, "role", "menu");
         builder.AddAttribute(4, "onkeydown", EventCallback.Factory.Create<Microsoft.AspNetCore.Components.Web.KeyboardEventArgs>(this, OnPanelKeyDownAsync));
-        // Stop arrow keys / Space from scrolling the page while navigating the menu.
-        builder.AddEventPreventDefaultAttribute(5, "onkeydown", true);
 
         for (int index = 0; index < Items.Count; index++)
         {
@@ -67,6 +65,8 @@ public sealed class DxMenu : MenuPrimitive
             builder.AddAttribute(8, "role", "menuitem");
             builder.AddAttribute(9, "class", item.Disabled ? "dx-menu-item dx-menu-item-disabled" : "dx-menu-item");
             builder.AddAttribute(10, "tabindex", IsActive(index) ? "0" : "-1");
+            // Arrows and Space would scroll the page, and Enter would click the item a second time.
+            builder.AddAttribute(102, "data-dx-nav-keys", string.Empty);
             builder.AddAttribute(11, "disabled", item.Disabled);
             if (!item.Disabled)
             {
