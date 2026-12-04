@@ -56,12 +56,19 @@ public sealed class PlaywrightFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Opens a fresh, isolated page (its own browser context). Close it with
-    /// <see cref="CloseAsync"/> when the test is finished with it.
+    /// Opens a fresh, isolated page (its own browser context). Close it with <see cref="CloseAsync"/>
+    /// when the test is finished with it; the next tests' calls close what it leaves open.
     /// </summary>
     public async Task<IPage> NewPageAsync()
     {
-        IBrowserContext context = await browser!.NewContextAsync();
+        // ponytail: tests run one at a time and none holds more than 3 pages, so an older context is one a
+        // finished test left open (WebKit needed over 14 GB for them); raise this for a test that holds more.
+        foreach (IBrowserContext left in browser!.Contexts.SkipLast(2).ToList())
+        {
+            await left.CloseAsync();
+        }
+
+        IBrowserContext context = await browser.NewContextAsync();
         return await context.NewPageAsync();
     }
 
