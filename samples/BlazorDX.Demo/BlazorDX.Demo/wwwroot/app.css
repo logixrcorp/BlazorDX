@@ -90,8 +90,8 @@ h1:focus { outline: none; }
 @media (pointer: coarse), (max-width: 600px) { .dx-nav-menu a { padding: 7px 0; } }
 
 @media (max-width: 600px) {
-    .dx-nav { gap: 0 clamp(8px, 3vw, 18px); font-size: 14px; }
-    .dx-nav > .dx-nav-brand { font-size: 15px; }
+    .dx-nav { gap: 0 clamp(8px, 3vw, 18px); font-size: min(14px, 3.75vw); }   /* one row at 320 px in a wide system font (DejaVu Sans) */
+    .dx-nav > .dx-nav-brand { font-size: calc(1em + 1px); }
     .dx-nav > button::after { margin-inline-start: 4px; }
     .dx-nav > button > span { display: none; }   /* "Sample apps" is "apps" */
     .dx-nav > button { text-transform: capitalize; }

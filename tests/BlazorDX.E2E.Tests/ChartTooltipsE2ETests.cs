@@ -157,6 +157,7 @@ public sealed class ChartTooltipsE2ETests(PlaywrightFixture fx)
             float x = s.X + (s.Width / 2);
             await page.Mouse.MoveAsync(x, s.Y + (s.Height * 0.6f), new MouseMoveOptions { Steps = 4 });
             await Assertions.Expect(tip).ToHaveTextAsync("Stores: 31%");
+            await Assertions.Expect(tip).ToBeVisibleAsync();   // hidden until it is placed
             LocatorBoundingBoxResult t = (await tip.BoundingBoxAsync())!;
             string under = await page.EvaluateAsync<string>(
                 "([x, y]) => document.elementFromPoint(x, y).getAttribute('aria-label') ?? ''", new double[] { x, t.Y + t.Height + 4 });
