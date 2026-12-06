@@ -30,6 +30,14 @@ updates:
       # (DX-1); this ignore is what stops it recurring on the next major.
       - dependency-name: "Microsoft.CodeAnalysis.CSharp"
       - dependency-name: "Microsoft.CodeAnalysis.Analyzers"
+      # Also floors: the 10.0.8 versions in Directory.Packages.props' "Minimum versions for the packages" group,
+      # the oldest runtime the packages ask of the apps that use them (DX-41). Dependabot ignores by name, so the
+      # 10.0.15 the demo and tests build against moves by hand too. Keep this list in step with that group.
+      - dependency-name: "Microsoft.Extensions.DependencyInjection.Abstractions"
+      - dependency-name: "Microsoft.AspNetCore.Components.Web"
+      - dependency-name: "Microsoft.Extensions.Logging.Abstractions"
+      - dependency-name: "Microsoft.Extensions.Http"
+      - dependency-name: "Microsoft.Extensions.Localization"
 
   # Keep the CI/release/docs workflow actions themselves current.
   - package-ecosystem: "github-actions"
