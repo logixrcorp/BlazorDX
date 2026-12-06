@@ -59,7 +59,7 @@
     <!-- Playwright drives a real Chromium/Firefox/WebKit against the running demo,
          covering what bUnit cannot (native drag-and-drop, canvas, focus). -->
     <!-- Held at 1.62.0: the CI image bakes this version's browsers. Rebuild it first. -->
-    <PackageVersion Include="Microsoft.Playwright" Version="1.62.0" />
+    <PackageVersion Include="Microsoft.Playwright" Version="1.65.2" />
     <!-- Lets the E2E tests skip cleanly (not fail) when no demo server is reachable,
          so the normal `dotnet test` stays green without one. -->
     <PackageVersion Include="Xunit.SkippableFact" Version="1.5.85" />
