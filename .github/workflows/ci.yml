@@ -34,6 +34,13 @@ jobs:
         run: npm ci
         working-directory: src/BlazorDX.Interop.Ts
 
+      # esbuild strips the types without checking them, so tsc is what holds the bridge to its strict tsconfig.
+      - name: TypeScript type check and unit tests (tsc, vitest)
+        run: |
+          npm run typecheck
+          npm test
+        working-directory: src/BlazorDX.Interop.Ts
+
       - name: Build (warnings are errors)
         run: dotnet build BlazorDX.slnx -c Release
 
@@ -51,6 +58,17 @@ jobs:
           dotnet test tests/BlazorDX.MockReportServer.Tests/BlazorDX.MockReportServer.Tests.csproj -c Release --no-build
           dotnet test tests/BlazorDX.Integrations.Reporting.Tests/BlazorDX.Integrations.Reporting.Tests.csproj -c Release --no-build
           dotnet test tests/BlazorDX.Integrations.PowerBI.Tests/BlazorDX.Integrations.PowerBI.Tests.csproj -c Release --no-build
+
+      # Once more under German culture (DX-53): ',' decimals and German resources fail a test or a parse that assumes
+      # English. .NET reads LANG and LC_ALL itself, so the runner needs no generated locale.
+      - name: Unit tests under de-DE
+        env:
+          LANG: de_DE.UTF-8
+          LC_ALL: de_DE.UTF-8
+        run: |
+          for p in Components Compute Analyzers MockReportServer Integrations.Reporting Integrations.PowerBI; do
+            dotnet test "tests/BlazorDX.$p.Tests/BlazorDX.$p.Tests.csproj" -c Release --no-build
+          done
 
   e2e:
     name: E2E (${{ matrix.browser }})
@@ -89,10 +107,11 @@ jobs:
       - name: Start the demo server
         run: |
           dotnet run --project samples/BlazorDX.Demo/BlazorDX.Demo/BlazorDX.Demo.csproj -c Release --no-build --urls http://localhost:5296 &
-          for i in $(seq 1 60); do
-            if curl -sf http://localhost:5296/ > /dev/null; then echo "server up"; break; fi
+          for _ in $(seq 1 60); do
+            if curl -sf http://localhost:5296/ > /dev/null; then echo "server up"; exit 0; fi
             sleep 2
           done
+          echo "nothing serves http://localhost:5296/ after 2 minutes"; exit 1
 
       - name: Run E2E tests
         env:
@@ -101,8 +120,8 @@ jobs:
         run: dotnet test tests/BlazorDX.E2E.Tests/BlazorDX.E2E.Tests.csproj -c Release --no-build
 
   # AOT is the headline differentiator and a long (~20 min) compile. It publishes the
-  # WHOLE component set AOT-compiled + trimmed, then drives the published app with the
-  # E2E suite to prove it actually runs — not just that it compiled.
+  # WHOLE component set AOT-compiled + trimmed, then drives the published app with two
+  # E2E tests to prove it actually runs — not just that it compiled.
   #
   # It runs on PRs too (not just main): a WASM-AOT/trim break compiles fine in Debug and
   # in a plain Release build, so without this it would pass the PR and only turn `main`
@@ -149,18 +168,19 @@ jobs:
       - name: Start the AOT-published app
         run: |
           dotnet publish/BlazorDX.Demo.dll --contentRoot "$PWD/publish" --urls http://localhost:5296 &
-          for i in $(seq 1 60); do
-            if curl -sf http://localhost:5296/ > /dev/null; then echo "AOT app up"; break; fi
+          for _ in $(seq 1 60); do
+            if curl -sf http://localhost:5296/ > /dev/null; then echo "AOT app up"; exit 0; fi
             sleep 2
           done
+          echo "nothing serves http://localhost:5296/ after 2 minutes"; exit 1
 
-      # Prove the AOT-published app actually serves and renders. The home page is
-      # static-SSR, so this needs no per-test WASM cold-boot — driving the full
-      # interactive suite against the AOT build is too slow/flaky on a 2-core hosted
-      # runner (the AOT runtime re-instantiates per test). Interactivity is already
-      # covered above by the Chromium/Firefox/WebKit jobs against the JIT build.
-      - name: Smoke the AOT build (serves + SSR-renders)
+      # The home page is static SSR and runs no WebAssembly. The chart test boots the AOT
+      # runtime on /chart-tooltips (InteractiveWebAssembly) and drives a keyboard tooltip,
+      # so the AOT-compiled, trimmed code runs. The full interactive suite stays on the
+      # Chromium/Firefox/WebKit jobs above, against the JIT build: against the AOT build it
+      # is too slow/flaky on a 2-core hosted runner (the AOT runtime re-instantiates per test).
+      - name: Smoke the AOT build (SSR home page + one interactive chart)
         env:
           BLAZORDX_BASEURL: http://localhost:5296
           BLAZORDX_BROWSER: chromium
-        run: dotnet test tests/BlazorDX.E2E.Tests/BlazorDX.E2E.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~SmokeE2ETests.Home_renders_the_hero_and_catalog"
+        run: dotnet test tests/BlazorDX.E2E.Tests/BlazorDX.E2E.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~SmokeE2ETests.Home_renders_the_hero_and_catalog|FullyQualifiedName~ChartTooltipsE2ETests.The_arrow_keys_open_the_active_marks_tooltip_and_focus_stays_on_the_chart"
