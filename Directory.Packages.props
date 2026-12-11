@@ -17,24 +17,24 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.3.4" />
   </ItemGroup>
   <ItemGroup Label="Runtime">
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
     <!-- Component base types for RCLs consumed by both server and browser-wasm.
          A package reference (not a framework reference) is what keeps these
          libraries usable from a WebAssembly client. -->
-    <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
     <!-- ILogger abstraction for the optional diagnostics→logging adapter. -->
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
     <!-- IHttpClientFactory for the SSRS reporting integration: a typed/named
          HttpClient is the supported way to reach the report server. -->
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <!-- IStringLocalizer<T> — the localization spike (ADR 0016). Under evaluation
          against this project's AOT/trim gate before it's adopted repo-wide; see
          docs/adr/0016-localization-rtl-strategy.md for the outcome. -->
-    <PackageVersion Include="Microsoft.Extensions.Localization" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Localization" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="Blazor Web App (demo)">
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
   </ItemGroup>
   <!-- What the packages ask of the apps that use them: the lowest version that works, not the latest. A higher one
        stops a project that names an older version itself, as a new Razor class library does (NU1605, DX-41). -->
@@ -53,7 +53,7 @@
     <PackageVersion Include="bunit" Version="2.15.2" />
     <!-- WebApplicationFactory<Program> for in-memory integration tests of the
          mock SSRS report server sample. -->
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="End-to-end (real browser)">
     <!-- Playwright drives a real Chromium/Firefox/WebKit against the running demo,

@@ -75,4 +75,18 @@
   <Import Project="$(MSBuildThisFileDirectory)build\FileLength.targets"
           Condition="Exists('$(MSBuildThisFileDirectory)build\FileLength.targets')" />
 
+  <!--
+    NuGetAuditSuppress, for the packages under src/ only (DX-71): GHSA-rqwp-67g9-2w53 (CVE-2026-136568), a high
+    denial of service in Microsoft.Extensions.Validation < 10.0.16, published 2026-12-10. The packages reach 10.0.8
+    through their Microsoft.AspNetCore.Components.Web floor (Directory.Packages.props, "Minimum versions for the
+    packages"), which is what they ask of an app, not what an app runs: a package ships no dependencies, so each app
+    resolves its own Microsoft.Extensions.Validation, and its own audit warns it while that is older than 10.0.16.
+    Raising the floor would break an app that names an older version itself (NU1605, DX-41). Everything outside src/
+    runs 10.0.16 and is audited as usual. Drop this when the floors move past 10.0.15.
+  -->
+  <ItemGroup Label="NuGet audit suppressions"
+             Condition="$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)src'))">
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-rqwp-67g9-2w53" />
+  </ItemGroup>
+
 </Project>
