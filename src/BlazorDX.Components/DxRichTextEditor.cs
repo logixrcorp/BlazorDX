@@ -32,6 +32,11 @@ public sealed class DxRichTextEditor : ComponentBase
     private readonly string editorId = $"dx-rte-{Guid.NewGuid():N}";
     private string lastEmitted = string.Empty;
 
+    // The Value last pushed into the surface or reported from it; a Value that differs is pushed in (CO-02).
+    private string seededValue = string.Empty;
+
+    /// <summary>The HTML in the editor. A Value the parent changes after mount (a load, a record switch, a reset)
+    /// replaces what is on screen; typing reports through <see cref="ValueChanged"/>.</summary>
     [Parameter] public string? Value { get; set; }
 
     [Parameter] public EventCallback<string?> ValueChanged { get; set; }
@@ -248,15 +253,16 @@ public sealed class DxRichTextEditor : ComponentBase
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // Value reaches the surface on mount and whenever the parent changes it (a load, a record switch, a reset).
+        // Typing hands back the value the editor reported, which matches, so it never resets the caret.
+        if ((Value ?? string.Empty) != seededValue)
+        {
+            await ReseedAsync(Value ?? string.Empty);
+        }
+
         if (!firstRender)
         {
             return;
-        }
-
-        if (!string.IsNullOrEmpty(Value))
-        {
-            lastEmitted = ActiveSanitizer.Sanitize(Value).Value;
-            await Interop.SetHtmlAsync(editorId, lastEmitted);
         }
 
         // Ctrl/Cmd keyboard shortcuts route through the same command/history path as the
@@ -437,7 +443,8 @@ public sealed class DxRichTextEditor : ComponentBase
     /// </summary>
     public async Task ReseedAsync(string html)
     {
-        lastEmitted = ActiveSanitizer.Sanitize(html ?? string.Empty).Value;
+        seededValue = html ?? string.Empty;
+        lastEmitted = ActiveSanitizer.Sanitize(seededValue).Value;
         await Interop.SetHtmlAsync(editorId, lastEmitted);
     }
 
@@ -494,6 +501,7 @@ public sealed class DxRichTextEditor : ComponentBase
         }
 
         lastEmitted = clean;
+        seededValue = clean;
         Value = clean;
         if (ValueChanged.HasDelegate)
         {

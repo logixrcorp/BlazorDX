@@ -152,7 +152,7 @@ public sealed class DxMapZoomTests : AsyncBunitContext
 
         double[] view = ViewBox(map);
         (double x0, double y0, double x1, double y1) = BoxOf(map, "Middle");
-        Assert.Equal(640.0 / 400, view[2] / view[3], 2);
+        Assert.Equal(640.0 / 400, view[2] / view[3], tolerance: 0.01);   // the viewBox is rounded to a tenth
         Assert.True(view[0] < x0 && view[1] < y0 && view[0] + view[2] > x1 && view[1] + view[3] > y1, $"{string.Join(' ', view)} misses Middle");
         Assert.True(view[3] < (y1 - y0) * 1.3, $"{view[3]} is far taller than Middle's {y1 - y0}");   // fitted, a tenth of margin each side
         Assert.NotEqual("Zoom 100%", Level(map));
@@ -184,6 +184,78 @@ public sealed class DxMapZoomTests : AsyncBunitContext
         view = ViewBox(map);
         (x0, _, x1, _) = BoxOf(map, "Middle");
         Assert.InRange((x0 + x1) / 2, view[0], view[0] + view[2]);
+    }
+
+    // Ctrl+H shows the active mark's tooltip, making the first mark active when none is: the view follows to the mark
+    // it shows, as it follows the arrows, so the tooltip never names a mark the view leaves out.
+    [Fact]
+    public void Ctrl_H_brings_the_mark_whose_tooltip_it_shows_into_a_zoomed_view()
+    {
+        IRenderedComponent<DxMap> map = Map();
+        Press(map, "e");
+        Button(map, "Zoom to East").Click();
+        Assert.False(InView(map, "West"), "West should start out of view");
+        Press(map, "Escape");   // no mark is active
+        Press(map, "h", ctrl: true);   // the first, West
+        TipOn(map, "West");
+
+        for (int i = 0; i < 10; i++)
+        {
+            Press(map, "ArrowRight", shift: true);
+        }
+
+        Assert.False(InView(map, "West"), "the pan should leave West out of view");
+        Press(map, "h", ctrl: true);   // brings West back with its tooltip, which hid while West was away
+        Assert.True(InView(map, "West"), "Ctrl+H should bring West back into view");
+        TipOn(map, "West");
+        Press(map, "h", ctrl: true);   // West is in view now: Ctrl+H hides its tooltip
+        Assert.Empty(map.FindAll(".dx-chart-tip"));
+    }
+
+    // The tooltip stays on its mark when the view moves under it, by keys, the wheel, a button or a drag. The browser's
+    // positioning bridge places it again over the moved mark (MapsE2ETests).
+    [Fact]
+    public void A_tooltip_stays_on_its_mark_when_the_view_moves_under_it()
+    {
+        Services.AddScoped<IChartZoomInterop>(_ => new HalfWidth());
+        IRenderedComponent<DxMap> map = Map();
+        IElement Svg() => map.Find("svg");
+        void Follows(Action move)
+        {
+            string tip = Assert.Single(map.FindAll(".dx-chart-tip")).TextContent;
+            move();
+            Assert.Equal(tip, Assert.Single(map.FindAll(".dx-chart-tip")).TextContent);
+        }
+
+        Press(map, "ArrowRight");
+        Follows(() => Press(map, "+"));
+        Follows(() => Press(map, "ArrowRight", shift: true));
+        Follows(() => Svg().TriggerEvent("onwheel", new WheelEventArgs { DeltaY = -100 }));
+        Follows(() => Button(map, "Zoom out").Click());
+        Follows(() =>
+        {
+            Svg().TriggerEvent("onpointerdown", new PointerEventArgs { ClientX = 100, ClientY = 100 });
+            Svg().TriggerEvent("onpointermove", new PointerEventArgs { ClientX = 80, ClientY = 100 });
+            Svg().TriggerEvent("onpointerup", new PointerEventArgs { ClientX = 80, ClientY = 100 });
+        });
+        Press(map, "Escape");
+        map.FindAll("path.dx-map-region")[1].MouseOver();   // the pointer's tooltip, on Middle
+        Follows(() => Press(map, "+"));
+        Follows(() => Press(map, "0"));
+    }
+
+    private static bool InView(IRenderedComponent<DxMap> map, string name)
+    {
+        (double x0, double y0, double x1, double y1) = BoxOf(map, name);
+        double[] view = ViewBox(map);
+        return (x0 + x1) / 2 > view[0] && (x0 + x1) / 2 < view[0] + view[2] && (y0 + y1) / 2 > view[1] && (y0 + y1) / 2 < view[1] + view[3];
+    }
+
+    private static void TipOn(IRenderedComponent<DxMap> map, string name)
+    {
+        Assert.StartsWith(name + ":", Assert.Single(map.FindAll(".dx-chart-tip")).TextContent, StringComparison.Ordinal);
+        Assert.StartsWith(name + ":", map.Find(".dx-map-status").TextContent, StringComparison.Ordinal);
+        Assert.True(InView(map, name), $"{string.Join(' ', ViewBox(map))} misses {name}");
     }
 
     [Fact]
@@ -240,14 +312,14 @@ public sealed class DxMapZoomTests : AsyncBunitContext
     [Fact]
     public void Zoom_to_a_split_region_fits_its_largest_piece_on_a_Web_Mercator_world_under_half_the_maps_width()
     {
-        // The demo's world map: 720 by 380 and nearly pole to pole, so Web Mercator draws the world
-        // about 345 wide and a split region's pieces sit under half the map's width apart.
+        // A wide world map, nearly pole to pole, so Web Mercator draws the world about 345 wide and a
+        // split region's pieces sit under half the map's width apart.
         GeoFeature fiji = new("FJ", "Fiji", [.. new[] { Square("a", 177, -18), Square("b", -180, -17, 1) }.SelectMany(f => f.Rings)]);
         IRenderedComponent<DxMap> map = Render<DxMap>(p => p
             .Add(c => c.Features, [Square("Pole", -60, -85, 170), fiji])
             .Add(c => c.Projection, GeoProjectionKind.WebMercator)
             .Add(c => c.Width, 720)
-            .Add(c => c.Height, 380)
+            .Add(c => c.Height, 350)
             .Add(c => c.Zoomable, true));
         (double x0, _, double x1, _) = BoxOf(map, "Fiji");
         Assert.InRange(x1 - x0, 300, 360);
@@ -289,6 +361,24 @@ public sealed class DxMapZoomTests : AsyncBunitContext
     }
 
     [Fact]
+    public void Bubbles_that_get_their_first_values_keep_the_zoom_and_the_place_it_shows()
+    {
+        IRenderedComponent<DxMap> map = Render<DxMap>(p => p
+            .Add(c => c.Features, [.. Regions, new GeoFeature("office", "Office", [], new GeoPosition(-90, 40))])
+            .Add(c => c.Points, [new MapPoint("Depot", 35, -110, 0)])
+            .Add(c => c.Zoomable, true));
+        Press(map, "+");
+        (string, string) Shown() => (map.Find("svg").GetAttribute("viewBox")!, map.Find("path").GetAttribute("d")!);
+        (string, string) before = Shown();
+        Assert.NotEqual("0 0 640 400", before.Item1);
+
+        map.Render(p => p.Add(c => c.Values, new Dictionary<string, double> { ["office"] = 5 }));   // a GeoJSON point's
+        Assert.Equal(before, Shown());
+        map.Render(p => p.Add(c => c.Points, [new MapPoint("Depot", 35, -110, 9)]));
+        Assert.Equal(before, Shown());
+    }
+
+    [Fact]
     public void A_drag_pans_the_zoomed_map_and_the_click_that_ends_it_selects_nothing()
     {
         Services.AddScoped<IChartZoomInterop>(_ => new HalfWidth());
@@ -314,6 +404,7 @@ public sealed class DxMapZoomTests : AsyncBunitContext
         Assert.Equal(before[0] + (10 * perPixel), after[0], 1);   // the content follows the pointer left and up
         Assert.Equal(before[1] + (5 * perPixel), after[1], 1);
         Assert.Null(selected);
+        Assert.Null(Svg().GetAttribute("aria-activedescendant"));   // nor does it make the region under it the active one
         Assert.Throws<MissingEventHandlerException>(() => Svg().TriggerEvent("onpointermove", new PointerEventArgs()));
 
         Svg().TriggerEvent("onpointerdown", new PointerEventArgs { ClientX = 90, ClientY = 95 });
@@ -321,6 +412,26 @@ public sealed class DxMapZoomTests : AsyncBunitContext
         map.FindAll("path.dx-map-region")[0].Click();
         Assert.Equal("West", selected?.Name);
         Assert.Equal(after, ViewBox(map));
+
+        // A key ends the drag: Enter after one selects the active mark.
+        Svg().TriggerEvent("onpointerdown", new PointerEventArgs { ClientX = 90, ClientY = 95 });
+        Svg().TriggerEvent("onpointermove", new PointerEventArgs { ClientX = 70, ClientY = 95 });
+        Svg().TriggerEvent("onpointerup", new PointerEventArgs { ClientX = 70, ClientY = 95 });
+        selected = null;
+        Press(map, "Enter");
+        Assert.Equal("West", selected?.Name);
+
+        // A drag that starts with a mark active leaves that one active, not the region it ends on.
+        Press(map, "ArrowRight");
+        string? middle = Svg().GetAttribute("aria-activedescendant");
+        Assert.NotNull(middle);
+        Svg().TriggerEvent("onpointerdown", new PointerEventArgs { ClientX = 70, ClientY = 95 });
+        Svg().TriggerEvent("onpointermove", new PointerEventArgs { ClientX = 90, ClientY = 95 });
+        Svg().TriggerEvent("onpointerup", new PointerEventArgs { ClientX = 90, ClientY = 95 });
+        selected = null;
+        map.FindAll("path.dx-map-region")[0].Click();
+        Assert.Null(selected);
+        Assert.Equal(middle, Svg().GetAttribute("aria-activedescendant"));
     }
 
     [Fact]

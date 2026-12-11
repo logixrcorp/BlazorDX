@@ -123,6 +123,26 @@ public sealed class ChartSelectionPrimitiveTests
     }
 
     [Fact]
+    public void SetActive_moves_an_open_tooltip_on_a_click_through_it_but_not_on_Enter()
+    {
+        ChartSelectionPrimitive s = new();
+        s.MoveActive("ArrowRight", 5);   // the key makes 0 active
+        s.SetHovered(3);                 // the pointer opens 3's tooltip ...
+        s.SetHovered(-1);                // ... and rests on the panel
+
+        s.SetActive(0, 5, byPointer: false);   // Enter or Space on the active point
+        Assert.Equal(3, s.TipIndex);
+
+        s.SetActive(0, 5);               // a click through the panel onto the active point
+        Assert.Equal(0, s.TipIndex);
+
+        s.SetHovered(3);
+        s.SetHovered(-1);
+        s.SetActive(2, 5);               // a click through the panel onto 2
+        Assert.Equal(2, s.TipIndex);
+    }
+
+    [Fact]
     public void ClampTo_re_anchors_the_active_index_when_the_count_shrinks()
     {
         ChartSelectionPrimitive s = new();
@@ -167,5 +187,33 @@ public sealed class ChartSelectionPrimitiveTests
         Assert.True(s.IsHovered(2));
         Assert.True(s.IsActive(0));
         Assert.False(s.IsHovered(0));
+    }
+
+    // Ctrl+H on a chart with no marks changes nothing and says so, so the key stays the browser's.
+    [Fact]
+    public void ToggleTip_with_no_points_returns_false_and_changes_nothing()
+    {
+        ChartSelectionPrimitive s = new();
+
+        Assert.False(s.ToggleTip(0));
+
+        Assert.Equal(-1, s.ActiveIndex);
+        Assert.Equal(-1, s.TipIndex);
+    }
+
+    // Escape leaves the marks: no point is active, and the next arrow key starts again from the first.
+    [Fact]
+    public void ClearActive_leaves_no_point_active()
+    {
+        ChartSelectionPrimitive s = new();
+        s.MoveActive("End", 3);
+        s.MoveActive("End", 3);
+
+        s.ClearActive();
+
+        Assert.False(s.HasActive);
+        Assert.Equal(-1, s.ActiveIndex);
+        s.MoveActive("ArrowRight", 3);
+        Assert.Equal(0, s.ActiveIndex);
     }
 }

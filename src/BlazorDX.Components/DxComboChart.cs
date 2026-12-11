@@ -19,8 +19,11 @@ namespace BlazorDX.Components;
 /// <remarks>
 /// The value axes and category labels are HTML laid out with logical CSS around a marks-only SVG,
 /// so under <c>dir="rtl"</c> the whole chart mirrors: categories run right to left, the primary
-/// axis sits on the right and the second axis on the left. The plot is one <c>role="application"</c>
-/// with a summary label, a tab stop whose arrow keys walk its marks (<see cref="TooltipTemplate"/>). The legend hides or restores a series and raises
+/// axis sits on the right and the second axis on the left. The plot is one tab stop, as a Power BI
+/// visual is (<c>role="application"</c>, roving <c>aria-activedescendant</c>): the arrow keys, Home and
+/// End move between its marks, each a named image, and the active or hovered mark shows its tooltip
+/// (<see cref="ShowTooltips"/>). Until the page is interactive (static rendering, or before hydration), and inside another chart's tooltip,
+/// the plot is an image whose marks keep their SVG titles. The legend hides or restores a series and raises
 /// <see cref="OnLegendToggled"/>, as <see cref="DxStackedBarChart"/>'s does; a series on the second
 /// axis says so in its legend entry, and each line has its own dash pattern.
 /// </remarks>
@@ -49,16 +52,50 @@ public sealed class DxComboChart : ComponentBase
 
     /// <summary>
     /// The bars and line markers to highlight, by the keys <see cref="DxBarChart.Highlight"/> takes.
-    /// The combo chart is a single image with no selection, so it takes no <c>Selected</c>.
+    /// The combo chart has no selection callback, so it takes no <c>Selected</c>.
     /// </summary>
     [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
 
     /// <summary>
     /// The tooltip's content for a bar or line marker, over its point (see
-    /// <see cref="DxHistogram.TooltipTemplate"/>): the plot is a tab stop whose arrow keys walk the
-    /// bars, then each line's markers. Unset, the tooltip shows the mark's label.
+    /// <see cref="DxBarChart.TooltipTemplate"/>): the pointer on a mark, the arrow keys on the plot, which walk the
+    /// bars, then each line's markers, or Ctrl+H open its tooltip. Unset, the tooltip shows the mark's label, with
+    /// the field names <see cref="FieldNames"/> gives.
     /// </summary>
     [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    /// <summary>
+    /// Whether a bar or line marker shows its tooltip, and its SVG <c>title</c> until then (see
+    /// <see cref="DxBarChart.ShowTooltips"/>). False turns both off. On an interactive page, outside another chart's
+    /// tooltip, the plot stays a tab stop whose arrow keys move between its named marks; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a bar or line marker shows (see <see cref="DxBarChart.FieldNames"/>):
+    /// <see cref="ChartField.Series"/>, <see cref="ChartField.Category"/> and <see cref="ChartField.Y"/>
+    /// ("Product: Revenue, Month: Jan, Sales: 120").
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the first value axis's ticks and of the values the chart's labels and default
+    /// tooltips show, as <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%",
+    /// "C0" a whole currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>, and the ticks keep as
+    /// many decimals as their step needs. A format .NET cannot read throws, as ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
+
+    /// <summary>
+    /// With <see cref="SecondaryAxis"/>, the format of the line series' values and of the second axis's ticks; unset,
+    /// <see cref="ValueFormat"/>. Without a second axis the lines read against the first and take <see cref="ValueFormat"/>.
+    /// </summary>
+    [Parameter] public string? SecondaryValueFormat { get; set; }
 
     // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
     [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
@@ -85,6 +122,7 @@ public sealed class DxComboChart : ComponentBase
         List<string> bars = names.Where(n => !allLines.Contains(n) && !hiddenSeries.Contains(n)).ToList();
         List<string> lines = allLines.Where(n => !hiddenSeries.Contains(n)).ToList();
         bool second = SecondaryAxis && lines.Count > 0;
+        string? lineFormat = second && !string.IsNullOrWhiteSpace(SecondaryValueFormat) ? SecondaryValueFormat : ValueFormat;
 
         List<string> primary = second ? bars : [.. bars, .. lines];
         (double step, int up, int down) = Scale(Min(primary), Max(primary));
@@ -105,18 +143,17 @@ public sealed class DxComboChart : ComponentBase
 
         builder.OpenElement(2, "div");
         builder.AddAttribute(3, "class", "dx-combo-plot");
-        builder.AddAttribute(4, "role", InTooltip is null ? "application" : "img");
         builder.AddAttribute(5, "aria-label", second
             ? S["ComboChartSecondAxisLabel", "Combo chart, {0} bar series and {1} line series on a second axis, across {2} categories", bars.Count, lines.Count, categories.Count]
             : S["ComboChartLabel", "Combo chart, {0} bar series and {1} line series across {2} categories", bars.Count, lines.Count, categories.Count]);
-        if (InTooltip is null)
-        {
-            tip.Keys(builder, 6, this, lookup.Keys.Count(k => !hiddenSeries.Contains(k.Series)), MarkId);   // a mark per visible point
-        }
+        // Last of the focus target's attributes: Blazor matches an element's attributes by sequence number, in order, so
+        // the chart's name, numbered lower but written after Target, would leave the page with the active mark's on Escape.
+        tip.Target(builder, 80, this, () => RendererInfo, InTooltip, ShowTooltips,
+            lookup.Keys.Count(k => !hiddenSeries.Contains(k.Series)), MarkId);   // a mark per visible point
 
         mark = 0;
 
-        Axis(builder, "dx-combo-axis", step, up, down);
+        Axis(builder, "dx-combo-axis", step, up, down, ValueFormat);
 
         builder.OpenElement(10, "svg");
         builder.AddAttribute(11, "class", "dx-chart-svg dx-combo-svg");
@@ -154,7 +191,7 @@ public sealed class DxComboChart : ComponentBase
                     builder.AddAttribute(24, "width", F(Math.Max(1, sub - 1)));
                     builder.AddAttribute(25, "height", F(h));
                     builder.AddAttribute(26, "fill", ChartSeries.Color(Points, names, bars[b]));
-                    Title(builder, Points[i], $"{bars[b]}, {categories[c]}: {ChartSeries.Num(Points[i].Y)}");
+                    Title(builder, Points[i], ChartSeries.Label(S, FieldNames, (ChartField.Series, bars[b]), (ChartField.Category, categories[c]), (ChartField.Y, Num(Points[i].Y))));
                     builder.CloseElement();
                 }
             }
@@ -174,7 +211,7 @@ public sealed class DxComboChart : ComponentBase
                 if (lookup.TryGetValue((line, categories[c]), out int i))
                 {
                     marks.Add((F((c + 0.5) * slot), F(zero - (Points[i].Y / (lineStep * (lineUp + lineDown)) * Height)),
-                        $"{line}, {categories[c]}: {ChartSeries.Num(Points[i].Y)}", "dx-combo-marker" + ChartSeries.Emphasis(Highlight, null, ChartSeries.Key(Points[i]), line), Points[i]));
+                        ChartSeries.Label(S, FieldNames, (ChartField.Series, line), (ChartField.Category, categories[c]), (ChartField.Y, ChartSeries.Num(Points[i].Y, lineFormat, Culture))), "dx-combo-marker" + ChartSeries.Emphasis(Highlight, null, ChartSeries.Key(Points[i]), line), Points[i]));
                 }
             }
 
@@ -207,7 +244,7 @@ public sealed class DxComboChart : ComponentBase
 
         if (second)
         {
-            Axis(builder, "dx-combo-axis dx-combo-axis-end", lineStep, lineUp, lineDown);
+            Axis(builder, "dx-combo-axis dx-combo-axis-end", lineStep, lineUp, lineDown, lineFormat);
         }
 
         builder.OpenElement(50, "div");
@@ -263,17 +300,18 @@ public sealed class DxComboChart : ComponentBase
 
     // Tick labels top to bottom; the column stretches to the plot's height and spreads them evenly,
     // each a zero-height box so its text centres on its gridline. A 1-2-5 step has one significant
-    // digit, so as many decimals as that digit's place keep every label distinct (0.001 -> 3).
-    private static void Axis(RenderTreeBuilder builder, string cssClass, double step, int up, int down)
+    // digit, so as many decimals as that digit's place keep every label distinct (0.001 -> 3);
+    // otherwise the label reads as ChartSeries.Num has a mark's ("6,000"). A ValueFormat replaces that ("P0": "25%").
+    private void Axis(RenderTreeBuilder builder, string cssClass, double step, int up, int down, string? valueFormat)
     {
-        string format = "0." + new string('#', Math.Max(0, -(int)Math.Floor(Math.Log10(step))));
+        string format = !string.IsNullOrWhiteSpace(valueFormat) ? valueFormat : "#,0." + new string('#', Math.Max(0, -(int)Math.Floor(Math.Log10(step))));
         builder.OpenElement(60, "div");
         builder.AddAttribute(61, "class", cssClass);
         for (int k = up; k >= -down; k--)
         {
             builder.OpenElement(62, "span");
             builder.SetKey(k);
-            builder.AddContent(63, (step * k).ToString(format, CultureInfo.InvariantCulture));
+            builder.AddContent(63, (step * k).ToString(format, Culture ?? CultureInfo.CurrentCulture));
             builder.CloseElement();
         }
 

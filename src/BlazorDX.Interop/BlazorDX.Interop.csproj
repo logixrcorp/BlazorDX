@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <!-- ILogger, for the Null* bridges' warnings about what they skipped (DX-56). -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
   <Import Project="$(MSBuildThisFileDirectory)..\..\build\Rust.targets" />

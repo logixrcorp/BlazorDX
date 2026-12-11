@@ -85,7 +85,7 @@
         <member name="M:BlazorDX.Documents.DxSpreadsheetViewer.BuildEditedWorkbook">
             <summary>
             Builds a <see cref="T:BlazorDX.Documents.Workbook"/> of the current raw content (formulas preserved as
-            <c>=…</c>). The active sheet reflects in-flight edits; other sheets pass through.
+            <c>=…</c>). Every sheet opened for editing reflects its edits; the others pass through.
             </summary>
         </member>
         <member name="P:BlazorDX.Documents.DxSpreadsheetViewer.Interop">
@@ -190,8 +190,10 @@
         </member>
         <member name="P:BlazorDX.Documents.DxWordEditor.Document">
             <summary>
-            The document being edited. Bind with <c>@bind-Document</c>: the editor seeds from
-            this on load, and re-emits it (via <see cref="P:BlazorDX.Documents.DxWordEditor.DocumentChanged"/>) on every edit.
+            The document to edit. The editor edits its own copy and takes this parameter again only
+            when the host passes a different document (a new reference whose content differs from the
+            one it passed last), so a one-way <c>Document</c> keeps the edits. Bind with
+            <c>@bind-Document</c> to read each edit back (via <see cref="P:BlazorDX.Documents.DxWordEditor.DocumentChanged"/>).
             </summary>
         </member>
         <member name="P:BlazorDX.Documents.DxWordEditor.DocumentChanged">
@@ -199,9 +201,9 @@
         </member>
         <member name="P:BlazorDX.Documents.DxWordEditor.DocxBytes">
             <summary>
-            Optional raw <c>.docx</c> bytes to load instead of <see cref="P:BlazorDX.Documents.DxWordEditor.Document"/>. When set,
-            the bytes are read with <see cref="T:BlazorDX.Documents.DocxReader"/> on first render and take precedence
-            over <see cref="P:BlazorDX.Documents.DxWordEditor.Document"/> for seeding the surface.
+            Optional raw <c>.docx</c> bytes to load instead of <see cref="P:BlazorDX.Documents.DxWordEditor.Document"/>. They are read
+            with <see cref="T:BlazorDX.Documents.DocxReader"/> when the host passes a new array (on first render, or later
+            to load another file), and win over <see cref="P:BlazorDX.Documents.DxWordEditor.Document"/> when both are new.
             </summary>
         </member>
         <member name="P:BlazorDX.Documents.DxWordEditor.OnSave">
@@ -343,7 +345,11 @@
             <summary>The workbook to display. Sheets render in workbook order as tabs.</summary>
         </member>
         <member name="P:BlazorDX.Documents.SpreadsheetViewerPrimitive.ActiveSheetIndex">
-            <summary>The zero-based index of the initially active sheet.</summary>
+            <summary>
+            The zero-based index of the active sheet. It is applied when its value changes (and on
+            first render), so a parent re-render does not move the user off the sheet they picked.
+            Bind it (<c>@bind-ActiveSheetIndex</c>) to follow the user's sheet from the host.
+            </summary>
         </member>
         <member name="P:BlazorDX.Documents.SpreadsheetViewerPrimitive.ActiveSheetIndexChanged">
             <summary>Raised when the active sheet changes (tab click or arrow keys).</summary>

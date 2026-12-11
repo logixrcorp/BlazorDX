@@ -148,6 +148,7 @@ public sealed class DxRichTextEditorTests : AsyncBunitContext
     [Fact]
     public void Toolbar_falls_back_to_the_invariant_resource()
     {
+        using CultureScope scope = CultureScope.Invariant();
         Services.AddLocalization();
 
         IRenderedComponent<DxRichTextEditor> editor = Render<DxRichTextEditor>();
@@ -156,5 +157,77 @@ public sealed class DxRichTextEditorTests : AsyncBunitContext
         Assert.Contains("Heading 1", editor.Markup);
         // Font family names are proper nouns and are deliberately not localized.
         Assert.Contains("Georgia", editor.Markup);
+    }
+
+    [Fact]
+    public void A_Value_the_parent_changes_after_mount_reaches_the_surface_and_typing_does_not_reseed_it()
+    {
+        // CO-02: Value reached the surface on the first render only, so a load, a record switch or a reset left the
+        // old text on screen, and the next keystroke wrote that text back over the parent's value.
+        FakeRichTextInterop fake = new();
+        Services.AddScoped<IRichTextInterop>(_ => fake);
+        string? bound = null;
+        IRenderedComponent<DxRichTextEditor> editor = Render<DxRichTextEditor>(p => p
+            .Add(e => e.Sanitizer, new HtmlSanitizer(html => html))
+            .Add(e => e.ValueChanged, value => bound = value));
+        Assert.Empty(fake.Sets);
+
+        editor.Render(p => p.Add(e => e.Value, "<p>draft A</p>"));   // loaded after mount
+        editor.Render(p => p.Add(e => e.Value, "<p>draft B</p>"));   // another record
+        Assert.Equal(["<p>draft A</p>", "<p>draft B</p>"], fake.Sets);
+
+        fake.Html = "<p>draft B!</p>";                              // the user types; @bind-Value echoes it back
+        editor.Find(".dx-rte-surface").Input("!");
+        editor.Render(p => p.Add(e => e.Value, bound));
+        Assert.Equal("<p>draft B!</p>", bound);
+        Assert.Equal(2, fake.Sets.Count);                           // no re-seed, so the caret stays put
+
+        editor.Render(p => p.Add(e => e.Value, string.Empty));      // form reset
+        Assert.Equal(string.Empty, fake.Sets[^1]);
+    }
+
+    [Fact]
+    public void DxWordEditor_shows_a_Document_the_host_swaps_in_after_mount()
+    {
+        FakeRichTextInterop fake = new();
+        Services.AddScoped<IRichTextInterop>(_ => fake);
+        Services.AddScoped<IGridDomInterop, NullGridDomInterop>();
+        WordDocument first = new([new WordParagraph([new WordRun("first file")])]);
+        WordDocument second = new([new WordParagraph([new WordRun("second file")])]);
+
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(p => p
+            .Add(e => e.Document, first)
+            .Add(e => e.Sanitizer, new HtmlSanitizer(html => html)));
+        editor.Render(p => p.Add(e => e.Document, second));
+
+        Assert.Equal(2, fake.Sets.Count);
+        Assert.Contains("second file", fake.Sets[^1]);
+    }
+
+    // A host without @bind-Document passes its first file again on every re-render (after OnSave, say). DxWordEditor
+    // took that for a new document, so the keystroke was wiped off the screen and the undo history cleared.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DxWordEditor_keeps_a_keystroke_when_a_host_without_bind_Document_re_renders(bool docxBytes)
+    {
+        FakeRichTextInterop fake = new();
+        Services.AddScoped<IRichTextInterop>(_ => fake);
+        Services.AddScoped<IGridDomInterop, NullGridDomInterop>();
+        WordDocument doc = new([new WordParagraph([new WordRun("first file")])]);
+        byte[] bytes = DocxWriter.Write(doc);
+        void Host(ComponentParameterCollectionBuilder<DxWordEditor> p)
+        {
+            _ = docxBytes ? p.Add(e => e.DocxBytes, bytes) : p.Add(e => e.Document, doc);
+            p.Add(e => e.Sanitizer, new HtmlSanitizer(html => html));
+        }
+
+        IRenderedComponent<DxWordEditor> editor = Render<DxWordEditor>(Host);
+        fake.Html = fake.Sets[^1].Replace("first file", "first file!", StringComparison.Ordinal);
+        editor.Find(".dx-rte-surface").Input("!");
+        editor.Render(Host);
+
+        Assert.Single(fake.Sets);
+        Assert.True(editor.Instance.CanUndo);
     }
 }

@@ -31,15 +31,17 @@ public sealed class DxChartEventsTests : AsyncBunitContext
         new(Category: "C", Y: 5),
     ];
 
+    // DX-20, Power BI's model: every chart is one tab stop; with nothing to select, its bars are named images, not buttons.
     [Fact]
-    public void Bar_chart_stays_a_decorative_img_with_no_handlers_wired()
+    public void Bar_chart_with_no_handlers_wired_is_one_tab_stop_whose_bars_are_images()
     {
         IRenderedComponent<DxBarChart> chart = Render<DxBarChart>(p => p.Add(c => c.Points, Bars()));
 
         var svg = chart.Find("svg");
-        Assert.Equal("img", svg.GetAttribute("role"));
-        Assert.Null(svg.GetAttribute("tabindex"));
-        Assert.Empty(chart.FindAll("rect.dx-bar-rect[onclick]"));
+        Assert.Equal("application", svg.GetAttribute("role"));
+        Assert.Equal("0", svg.GetAttribute("tabindex"));
+        Assert.All(chart.FindAll("rect.dx-bar-rect"), r => Assert.Equal("img", r.GetAttribute("role")));
+        Assert.Empty(chart.FindAll("rect.dx-bar-rect[blazor\\:onclick]"));
     }
 
     [Fact]
@@ -153,6 +155,42 @@ public sealed class DxChartEventsTests : AsyncBunitContext
         Assert.NotNull(selected);
         Assert.Equal(2, selected!.Value.Index);
         Assert.Equal("C", selected.Value.Point.Category);
+    }
+
+    // DX-20: the keys move over the slices drawn, in drawing order, so with a slice hidden the active one is still a
+    // drawn slice and End reaches the last; selecting it reports its index in Points.
+    [Fact]
+    public void Pie_keys_move_over_the_drawn_slices_while_one_is_hidden()
+    {
+        ChartPointEventArgs? selected = null;
+        IRenderedComponent<DxPieChart> chart = Render<DxPieChart>(p => p
+            .Add(c => c.Points, Bars())
+            .Add(c => c.OnPointSelected, e => selected = e));
+        chart.FindAll(".dx-pie-legend-btn")[0].Click();   // hide "A"
+        string Active() => chart.Find($"#{chart.Find("svg").GetAttribute("aria-activedescendant")}").GetAttribute("aria-label")!;
+
+        chart.Find("svg").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+        Assert.StartsWith("B: ", Active(), StringComparison.Ordinal);
+        chart.Find("svg").KeyDown(new KeyboardEventArgs { Key = "End" });
+        Assert.StartsWith("C: ", Active(), StringComparison.Ordinal);
+        chart.Find("svg").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        Assert.Equal(2, selected!.Value.Index);
+        Assert.Equal("C", selected.Value.Point.Category);
+    }
+
+    // DX-20: a pie with points but no slice above zero has nothing to share out: no slice (a NaN share would draw one
+    // that holds keys), so no key to cancel, and the legend still lists the points.
+    [Fact]
+    public void An_all_zero_pie_draws_no_slice_and_keeps_its_legend()
+    {
+        IRenderedComponent<DxPieChart> chart = Render<DxPieChart>(p => p
+            .Add(c => c.Points, [new ChartPoint(Category: "A", Y: 0), new ChartPoint(Category: "B", Y: 0)])
+            .Add(c => c.OnPointSelected, _ => { }));
+
+        Assert.Empty(chart.FindAll("path.dx-pie-slice"));
+        Assert.Empty(chart.FindAll("[data-dx-nav-keys]"));
+        Assert.Equal(2, chart.FindAll(".dx-pie-legend-btn").Count);
     }
 
     // ---- DxStackedBarChart: flat (category, series) index math + legend toggle ----

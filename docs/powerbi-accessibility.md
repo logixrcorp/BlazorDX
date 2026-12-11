@@ -1,8 +1,9 @@
 # DxPowerBiReport accessibility statement
 
-`DxPowerBiReport` embeds a Microsoft Power BI report in an interactive (WebAssembly /
-Interactive Server) page. Two parties shape the result: **BlazorDX** (this wrapper)
-and **Microsoft's Power BI client** (the report rendered inside its own iframe). This
+`DxPowerBiReport` embeds a Microsoft Power BI report in an Interactive WebAssembly
+page (on Interactive Server it does not embed, and logs a warning). Two parties shape
+the result: **BlazorDX** (this wrapper) and **Microsoft's Power BI client** (the
+report rendered inside its own iframe). This
 note states where each line falls, so the conformance claim is honest about what it
 can and cannot guarantee.
 

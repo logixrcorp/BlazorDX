@@ -85,8 +85,16 @@ builder.Services.AddScoped<MyAppStore>();
 ```
 
 ### Render modes & usings
-Interactive pages start with `@rendermode InteractiveWebAssembly` (or `InteractiveServer`)
-and `@using BlazorDX.Components`. Static-SSR content pages need no render mode.
+Interactive pages start with `@rendermode InteractiveWebAssembly` and `@using BlazorDX.Components`.
+Static-SSR content pages need no render mode. BlazorDX components need Interactive WebAssembly
+(`InteractiveAuto` works once the page runs on WebAssembly). Do not generate `InteractiveServer`
+pages for them: there the browser bridges do nothing and each logs a warning once. On Interactive
+Server `DxDataGrid`, `DxTreeGrid`, `DxVirtualize` and the editable `DxSpreadsheetViewer` show only
+their first window of rows; exports, downloads and printing save nothing and the grid's Copy reports
+a failure; overlays get no focus trap, focus return, scroll lock or outside-click close (`DxDialog`,
+popovers and the command palette ignore Escape) and popups are not positioned; `DxHotkeys`, drag
+(`DxScheduler`, `DxFileManager`, chart pan), `DxImageEditor`, `DxPowerBiReport` and
+`DxRichTextEditor` do nothing (typing there never reaches its bound value and empties one it was given).
 
 ---
 
@@ -272,15 +280,17 @@ simply ignored). A bar/pie/funnel/sparkline reads `Category` + `Y`; a line/area/
 Open/High/Low/Close; a waterfall reads `Y` as a delta unless `Y2` is set (an absolute total that
 resets the running total); a bubble chart reads `Y2` as radius; a heatmap reads `Series` as the row
 key and `Category` as the column key. Every mark animates in (staggered fade/rise; line/area wipe
-in left-to-right), and `DxBarChart`/`DxWaterfallChart` take an opt-in `Gradient` bool.
+in left-to-right), and `DxBarChart`/`DxWaterfallChart` take an opt-in `Gradient` bool. A one-series `DxBarChart` prints
+its values; `DxWaterfallChart` (each change, signed) and `DxStackedBarChart` (each column's total, or each
+bar's value when grouped) print theirs with `ShowValues="true"`.
 ```razor
 <DxBarChart Points="bars" Width="420" Height="220" Gradient="true" />   @* new ChartPoint(Category: "Label", Y: 18) *@
 <DxPieChart Points="bars" Donut="true" />
 <DxLineChart Points="series" Threshold="400" Width="720" Height="240" />   @* new ChartPoint(X: i, Y: v) *@
 <DxRadialGauge Value="72" Label="CPU %" Size="120" Color="#16a34a" Format="0" />
-<DxStackedBarChart Categories="quarters" Points="points" />   @* new ChartPoint(Category: "Q1", Y: 18, Series: "Direct") *@
+<DxStackedBarChart Categories="quarters" Points="points" ShowValues="true" />   @* new ChartPoint(Category: "Q1", Y: 18, Series: "Direct") *@
 <DxSparkline Points="@(new[]{ new ChartPoint(Y: 4), new ChartPoint(Y: 7) })" />
-<DxWaterfallChart Points="points" />   @* new ChartPoint(Category: "Start", Y2: 100) then new ChartPoint(Category: "Gain", Y: 30) *@
+<DxWaterfallChart Points="points" ShowValues="true" />   @* new ChartPoint(Category: "Start", Y2: 100) then new ChartPoint(Category: "Gain", Y: 30) *@
 <DxBubbleChart Points="points" MinRadius="6" MaxRadius="32" />   @* new ChartPoint(X: 1, Y: 2, Y2: 40); Y2 sizes the bubble *@
 <DxHeatmap Points="points" ShowValues="true" />   @* new ChartPoint(Category: "Mon", Series: "Team A", Y: 3) *@
 <DxBulletChart Points="rows" />   @* new BulletPoint("Revenue", Value: 84, Target: 90, Max: 100, Ranges: [40, 75]), not a ChartPoint *@
@@ -334,7 +344,9 @@ A `FilterState` holds field -> selected values (values of one field OR, fields A
 inside it shows one dismissible chip per field, Clear all, and a polite live region. Charts are
 unchanged: feed each one `filters.Apply(rows, keys, except: "<its own field>")`, so it keeps every
 value of its own field while the other fields narrow it. `Toggle(field, ChartPointEventArgs)` takes a
-string `Tag` over `Category`; selecting the same bar again clears it. `SetMatch(field, label,
+string `Tag` over `Category` and selects as Power BI does: a plain selection selects that bar alone,
+selecting the only selected bar again clears it, and Ctrl adds a bar or takes it out
+(`Toggle(field, value, e.MultiSelect)` for a map's id or a tree node's label). `SetMatch(field, label,
 predicate)` filters a field by a predicate (a range) under one chip label. Demo: `/dashboard`.
 ```razor
 <DxFilterScope State="filters">
@@ -351,10 +363,10 @@ predicate)` filters a field by a predicate (a range) under one chip label. Demo:
         .GroupBy(o => o.Region).Select(g => new ChartPoint(Category: g.Key, Y: g.Sum(o => o.Amount)))];
 }
 ```
-DxDataGrid keys selection and sort by row index: give it `@key` that changes with the other fields
-and clear its own field then (the `/dashboard` page shows how), or its ticks outlive its rows. It has
-no parameter for its ticks, so also change that `@key` when its field stops matching the rows it last
-sent (a chip removed, Clear all), or it keeps them ticked and sends them back on the next tick.
+DxDataGrid sorts and filters each new `Items` list as it did the last, and drops the ticks of rows the
+new list no longer holds, raising `SelectionChanged`. It has no parameter for its ticks, so change its
+`@key` when its field stops matching the rows it last sent (a chip removed, Clear all; the
+`/dashboard` page shows how), or it keeps them ticked and sends them back on the next tick.
 
 ### DxSlicer (Power BI-style slicer on a FilterState field)
 Inside a `DxFilterScope`, `DxSlicer` shows the scope's selection of `Field` and writes the user's
@@ -394,9 +406,9 @@ and `HigherIsBetter="false"` makes an increase bad (red) for cost, churn or resp
 
 ### Overlays, inputs, feedback
 ```razor
-<DxDialog @bind-Open="open" Title="Confirm">…</DxDialog>
+<DxDialog @bind-Open="open" AriaLabel="Confirm">…</DxDialog>
 <DxSelect TValue="string" @bind-Value="choice" />
-<DxTabs> … </DxTabs>
+<DxTabs Items="tabs" @bind-SelectedIndex="tab" />   @* tabs: IReadOnlyList<TabItem>, each new TabItem(title, content) *@
 @inject ToastService Toasts            @* Toasts.Show("Saved.", "success" | "error" | "warning"); *@
 <DxToastHost />                          @* place once per page that shows toasts *@
 <DxAlert Severity="warning">Heads up.</DxAlert>
@@ -426,8 +438,8 @@ arrow key, Backspace in an empty filter removes the last chip, Esc and Tab close
 <DxButtonGroup> <DxButton>A</DxButton> <DxButton>B</DxButton> </DxButtonGroup>
 <DxBadge Variant="success">Active</DxBadge>
 <DxChip Dismissible="true" OnDismiss="Remove">tag</DxChip>
-<DxAvatar Name="Ada Lovelace" ImageUrl="@url" />
-<DxCard Title="Summary"> … </DxCard>
+<DxAvatar Initials="AL" AltText="Ada Lovelace" ImageUrl="@url" />
+<DxCard> <Header>Summary</Header> <ChildContent>…</ChildContent> </DxCard>
 <DxSlider @bind-Value="volume" Min="0" Max="100" />
 <DxRangeSlider @bind-Low="lo" @bind-High="hi" Min="0" Max="100" />
 <DxColorPicker @bind-Value="color" Presets="palette" />
@@ -435,8 +447,8 @@ arrow key, Backspace in an empty filter removes the last chip, Esc and Tab close
 <DxFileUpload OnFilesSelected="OnFiles" Accept="image/*" />
 <DxTimePicker @bind-Value="time" />
 <DxDateRangePicker @bind-Start="from" @bind-End="to" />
-<DxTreeView Items="tree" ChildrenSelector="@(n => n.Children)" />
-<DxSplitter> <div>Left</div> <div>Right</div> </DxSplitter>
+<DxTreeView Items="tree" @bind-Selected="node" />   @* tree: IReadOnlyList<TreeNode>, each new TreeNode(text, children) *@
+<DxSplitter> <First>Left</First> <Second>Right</Second> </DxSplitter>
 <DxKanban Columns="columns" OnChange="OnChange" />
 ```
 
@@ -571,7 +583,7 @@ which has no href), `DxEditorialRelated` (a "more like this" card row; renders n
 `Entries` is empty, so it's safe to always include), `DxEditorialSeriesNav` (prev/next for a
 multi-part piece; either side may be omitted, renders nothing if both are).
 ```razor
-<DxEditorialTagList Tags="[new("Security", "/insights/articles?tag=security")]" />
+<DxEditorialTagList Tags="@([new("Security", "/insights/articles?tag=security")])" />
 <DxEditorialRelated Heading="More from Insights" Entries="related" />
 <DxEditorialSeriesNav NextTitle="Part Two" NextRoute="/insights/articles/part-two" />
 ```
@@ -585,8 +597,8 @@ by `Number`), `DxEditorialGlossaryTerm` (`Term`/`Definition`, composes `DxToolti
 ```razor
 <p>ECDH<DxEditorialFootnoteRef Number="1" /> agrees on a shared secret.</p>
 <DxEditorialGlossaryTerm Term="ECDH" Definition="Elliptic-Curve Diffie-Hellman." />
-<DxEditorialStatRow Stats="[new("256-bit", "Key size")]" />
-<DxEditorialFootnotes Entries="[new(1, "Elliptic-Curve Diffie-Hellman.")]" />
+<DxEditorialStatRow Stats="@([new("256-bit", "Key size")])" />
+<DxEditorialFootnotes Entries="@([new(1, "Elliptic-Curve Diffie-Hellman.")])" />
 ```
 
 End-of-piece add-ons: `DxEditorialShareBar` (real share-intent links to X/LinkedIn/email;
@@ -618,8 +630,11 @@ docs/learn/maps.md. `DxTileMap` needs no data: 50 states + DC as equal tiles, `V
 postal code. Both: one tab stop, arrows/Home/End move (DxMap in list order, so sort `Features` by
 name for alphabetical; DxTileMap's arrows go to the nearest tile on that side of the grid, never
 mirrored), a letter jumps to the next mark whose name starts with it (again cycles),
-Enter/Space/click raise `OnSelected(MapSelectionEventArgs(Id, Name, Value?))`, a polite status
-line, and a `<details>` data table. Link `dx-map.css`.
+Enter/Space/click raise `OnSelected(MapSelectionEventArgs(Id, Name, Value?))` (Ctrl+Enter, Ctrl+Space
+and Ctrl+click set its `MultiSelect`; with `OnSelected` the marks are buttons, with `aria-pressed` once `Selected` is passed), a
+tooltip on hover and from the keys (`TooltipTemplate` over `MapSelectionEventArgs`; Ctrl+H shows or
+hides it, Escape closes it and leaves the marks), a polite status line, and a `<details>` data table.
+Link `dx-map.css`.
 `DxMap Zoomable` (off by default; DxTileMap has none) adds zoom and pan over the viewBox: wheel
 (preventDefault, so only when opted in), +/- (or =/_) and Ctrl+Up/Down zoom, Shift+arrows and a drag
 pan (plain arrows still move between marks), 0 / Ctrl+Home / "Reset zoom" show the whole map, and
@@ -681,10 +696,11 @@ per value of the current level, `Category` = the value, `Y` = `Aggregate` (sum b
 `Value`; `context.OnPointSelected`: drills into the selected `Category`; `context.Level`: the level's
 name). Values keep first-seen order, so pass `Rows` sorted. A breadcrumb trail (`RootLabel`, default
 "All") climbs back; the last level does not drill; each level change is announced politely. Inside a
-`DxFilterScope` it writes `Set(levelName, [value])` per drilled level and clears deeper levels as it
+`DxFilterScope` it writes `Set(levelName, [value])` per drilled level and clears what it wrote as it
 climbs, so other visuals filter through `filters.Apply(rows, keys)`; removing a level's chip climbs
-it. It owns those field names in the scope. `DxBreadcrumbs.OnItemSelected` (new) is what climbs: an
-item without `Href` becomes a button raising its index. Demo: `/drilldown`.
+it. A `DxSlicer` can use the same field: its filter stays until the drill-down drills into that level.
+`DxBreadcrumbs.OnItemSelected` (new) is what climbs: an item without `Href` becomes a button raising
+its index. Demo: `/drilldown`.
 ```razor
 <DxDrillDown TRow="Sale" Rows="sales" Levels="levels" Value="s => s.Amount" RootLabel="All years">
     <DxBarChart Points="context.Points" OnPointSelected="context.OnPointSelected" />
@@ -702,18 +718,21 @@ item without `Href` becomes a button raising its index. Demo: `/drilldown`.
 ### Highlight / Selected (cross-highlighting and selected marks on every discrete-mark chart)
 Every chart with discrete marks (bar, stacked bar, combo, pie, scatter, bubble, funnel, waterfall,
 candlestick, heatmap, radar, bullet, treemap, sunburst, Sankey, chord, network, parallel coordinates,
-word cloud; `DxGraph` passes both to its kind; `DxMap` and `DxTileMap` too) takes `Highlight`
+word cloud, box plot; `DxGraph` passes both to its kind; `DxMap` and `DxTileMap` too) takes `Highlight`
 (`IReadOnlySet<string>?`): marks it leaves out fade (a word turns the muted text colour), marks it
 holds are outlined, and a polite status says "Highlighted: …". Every one but the combo takes
-`Selected` too: outlined, `aria-pressed` on the marks (a map's are images inside its one tab stop,
-so only the status says it), and the status says "Selected: North" / "Nothing selected" first,
+`Selected` too: outlined, `aria-pressed` on the marks a click selects (with no selection callback,
+as on a box plot, the marks are images inside the chart's one tab stop, so only the status says
+it), and the status says "Selected: North" / "Nothing selected" first,
 naming each key as its mark shows it (a `Tag`'s point by `Category`, a Sankey or network `Id` by
 `Label`, a map id by its name). Keys: a `ChartPoint`'s string `Tag`, else its `Category`, or its
 `Series`; a bullet row's `Tag`/`Label`; a tree node's label or an ancestor's; a Sankey or network
-node's `Id`; a map region's or point's id (a tile map's postal code); a chord node's, parallel row's
+node's `Id`; a map region's or point's id (a tile map's postal code); a box plot's group `Label` (a
+faded box's whiskers, median, outliers and violin fade with it); a chord node's, parallel row's
 or word's text; a radar series by name or a vertex by its axis (fades no series; the vertices off it
-fade, its label is underlined). Not the box plot and histogram, whose box or bin sums many rows that
-no key names, nor the line and area charts, which draw each series as one shape. Null (the
+fade, its label is underlined). Not the histogram: no row holds a bin's name, a range the chart works
+out from the lowest and highest value, so a caller would have to repeat the binning; nor the line and
+area charts, which draw each series as one shape. Null (the
 default) changes nothing. `FilterState.Highlighting` switches a scope to highlight mode (raises
 `Changed`; `DxFilterBar` then says "Highlighting …"), and `FilterState.Highlight(rows, keys, field)` is
 the field's values among the rows matching every filter, or null when all match. Pass every row in
@@ -769,9 +788,24 @@ reading and Tab order follow it; set `--dx-small-multiple-size` (240px by defaul
 </DxSmallMultiples>
 ```
 
-### TooltipTemplate (rich chart tooltips)
-Every chart takes `TooltipTemplate`: any markup or component over the mark's data, a chart included
-(Power BI's report-page tooltip). `DxBarChart`, `DxStackedBarChart`, `DxPieChart`, `DxScatterChart`,
+### Chart keys and tooltips (TooltipTemplate, FieldNames, ShowTooltips, multi-select)
+On an interactive page every chart and map is one tab stop (`role="application"`), as a Power BI
+visual is, whatever it has wired; its legend's buttons come after it (and a map's zoom buttons and
+data table, a zoomed chart's Reset zoom). The arrow keys, Home and End
+move the active mark and open its tooltip; Ctrl+H shows or hides the tooltip; Escape closes it and
+leaves the marks, with focus kept on the chart. Where a selection callback is wired, a click, Enter
+or Space selects the active mark, and Ctrl+click, Ctrl+Enter or Ctrl+Space (Cmd+click on a Mac)
+raise the same callback with `MultiSelect` true (on `ChartPointEventArgs`, `BulletPointEventArgs`,
+`ChartTreeNodeEventArgs` and `MapSelectionEventArgs`), so the app adds the mark or takes it out;
+the Sankey, chord, network, parallel-coordinates and word-cloud callbacks pass your own record, and
+their `OnSelected` passes `ChartItemEventArgs<T>` (`Item`, `MultiSelect`) after it. A mark is a `role="button"` with `aria-pressed` only where a click selects
+it, else a named `role="img"`. A chart cancels only the keys it uses, so PageUp and PageDown scroll
+the page. Before hydration, under static rendering and inside another chart's tooltip, a chart is a
+`role="img"` with no tab stop and its marks keep their SVG titles. Not the gauges, the KPI card, the
+sparkline or the Gantt chart.
+
+Every chart and map but the gauges, the KPI card, the sparkline and the Gantt chart takes
+`TooltipTemplate`: any markup or component over the mark's data, a chart included (Power BI's report-page tooltip). `DxBarChart`, `DxStackedBarChart`, `DxPieChart`, `DxScatterChart`,
 `DxBubbleChart`, `DxFunnelChart`, `DxWaterfallChart`, `DxCandlestickChart`, `DxHeatmap`,
 `DxRadarChart`, `DxLineChart`, `DxAreaChart`, `DxComboChart` and `DxHistogram` take a
 `RenderFragment<ChartPoint>` (put your own record in `ChartPoint.Tag` to draw from it; the radar's
@@ -779,15 +813,15 @@ Every chart takes `TooltipTemplate`: any markup or component over the mark's dat
 count, `Category` range). The rest take their own mark: `DxBulletChart` a `BulletPoint`, `DxBoxPlot`
 a `BoxPlotGroup`, `DxTreemap` and `DxSunburst` a `ChartTreeNodeEventArgs` (`Node`, `Path`),
 `DxSankeyChart` a `SankeyNode`, `DxChordDiagram` a `ChordNode`, `DxNetworkGraph` a `GraphNode`,
-`DxParallelCoordinates` a `ParallelCoordinateRow`, `DxWordCloud` a `WordCloudEntry`. Unset, an
-interactive chart (a selection or hover callback wired) shows the mark's label, and so do
-`DxLineChart`, `DxAreaChart`, `DxComboChart`, `DxBoxPlot` and `DxHistogram`, which are always a tab
-stop whose arrow keys move between marks (a target on each drawn point of a line or area). A
-template makes the other charts keyboard-operable without a callback: the arrow keys move between
-marks, or Tab reaches each mark of a treemap, sunburst, Sankey, chord, network, parallel-coordinates
-or word-cloud chart. A zoomable line or area chart pans with Shift+arrows and resets with Shift+Home
-or 0. The tooltip (`div.dx-chart-tip role="tooltip"`, styled in dx-chart.css) sits above the mark (below if there is no
-room), stays while the pointer is on it (crossing another mark on the way does not move it), closes
+`DxParallelCoordinates` a `ParallelCoordinateRow`, `DxWordCloud` a `WordCloudEntry`, `DxMap` and
+`DxTileMap` a `MapSelectionEventArgs`. Unset, the tooltip shows the mark's label (a line or area
+chart has a target on each drawn point). `FieldNames` (`IReadOnlyDictionary<ChartField, string>`)
+names each value in a mark's label, title and accessible name, as Power BI's default tooltip does:
+`[ChartField.Category] = "Region", [ChartField.Y] = "Sales"` reads "Region: East, Sales: 10" where
+null keeps "East: 10". `ShowTooltips="false"` shows no tooltip and no SVG title; the chart stays a tab
+stop over named marks. `DxGraph` passes all three to its kind (`TreeTooltipTemplate` for a treemap or
+sunburst). A zoomable line or area chart pans with Shift+arrows and resets with Shift+Home or 0. The tooltip (`div.dx-chart-tip role="tooltip"`, styled in dx-chart.css) sits above the mark (below if there is no
+room), stays while the pointer is on it (crossing another mark on the way does not move it; a click there selects the mark behind it), closes
 on Escape anywhere, on blur and 300 ms after the pointer leaves mark and panel, and never takes or
 moves focus. A template's panel is the mark's `aria-describedby`. Demo: `/chart-tooltips`.
 ```razor
@@ -851,7 +885,7 @@ under `Percent`). Demo: `/charts-stacked`.
 - **Drill-down:** DxDrillDown<TRow> (Year > Quarter > Month on a child chart, breadcrumb climb, writes the path to a filter scope)
 - **Filters beyond one page:** DxFilterUrl (a filter scope in the URL; `Link` for drill-through), DxFilterBookmarks (named snapshots); an app-level FilterState syncs slicers across pages
 - **Small multiples:** DxSmallMultiples<TRow> (one chart per facet on a shared Min/Max scale, responsive grid in reading order)
-- **Chart tooltips:** `TooltipTemplate` on every chart (any component over the mark's data, a chart included; hover, arrow keys or Tab; Escape closes)
+- **Chart keys and tooltips:** every chart and map but the gauges, the KPI card and the sparkline is one tab stop (arrow keys, Ctrl+H for the tooltip, Escape leaves the marks, Ctrl+Enter or Ctrl+click multi-select); `TooltipTemplate` (any component over the mark's data, a chart included), `FieldNames`, `ShowTooltips`
 - **Stacked charts:** DxStackedBarChart `Percent` (100% stacked bars, percent axis), DxAreaChart with several series (stacked, `Percent` for 100%)
 - **Scheduling:** DxCalendar, DxScheduler, DxGantt
 - **Editors/files/AI:** DxMarkdown, DxMarkdownEditor, DxRichTextEditor, DxChat, DxFileManager,

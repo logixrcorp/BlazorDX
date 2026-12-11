@@ -88,6 +88,7 @@ public sealed class DxDataGridTests : AsyncBunitContext
     [Fact]
     public void Select_all_falls_back_to_the_invariant_resource_when_no_translation_is_registered()
     {
+        using CultureScope scope = CultureScope.Invariant();
         // Services.AddLocalization() is already called in the constructor -- this proves
         // DxDataGridResources.resx's own real value round-trips, not a registered fake.
         IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
@@ -261,8 +262,13 @@ public sealed class DxDataGridTests : AsyncBunitContext
         Assert.Equal("Renamed", row.Name);
         Assert.Equal(42, row.Quantity);
 
-        // Unparseable numeric input leaves the value unchanged.
+        // Unparseable numeric input leaves the value unchanged. So does a comma, which an unformatted cell never
+        // shows: "1,5" was 15 (DX-53), and "(5)" an accountant's -5.
         accessor.SetCellText(row, 1, "not-a-number");
+        Assert.Equal(42, row.Quantity);
+        accessor.SetCellText(row, 1, "1,5");
+        Assert.Equal(42, row.Quantity);
+        accessor.SetCellText(row, 1, "(5)");
         Assert.Equal(42, row.Quantity);
     }
 
@@ -448,5 +454,95 @@ public sealed class DxDataGridTests : AsyncBunitContext
         string summary = grid.Find(".dx-grid-group .dx-grid-group-summary").TextContent;
         Assert.Contains("Quantity", summary);
         Assert.Contains("3", summary);
+    }
+
+    private static WidgetRow W(string name, int quantity) => new() { Name = name, Quantity = quantity };
+
+    private static string[] Names(IRenderedComponent<DxDataGrid<WidgetRow>> grid) =>
+        [.. grid.FindAll(".dx-grid-body .dx-grid-row").Select(row => row.QuerySelector(".dx-grid-cell:not(.dx-grid-select-cell)")!.TextContent)];
+
+    // GR-03: the totals describe the rows on screen, and follow every filter change and edit.
+    [Fact]
+    public void Footer_totals_and_group_subtotals_cover_only_the_rows_that_pass_the_filters()
+    {
+        Dictionary<int, GridAggregateKind> sum = new() { [1] = GridAggregateKind.Sum };
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
+            .Add(g => g.Items, [W("Alpha", 10), W("Beta", 20), W("Gamma", 30)])
+            .Add(g => g.Accessor, new WidgetRowGridAccessor())
+            .Add(g => g.Filterable, true)
+            .Add(g => g.Aggregations, sum));
+
+        grid.FindAll(".dx-grid-filter-input")[0].Input("Alpha");
+        Assert.Equal("Σ 10", grid.FindAll(".dx-grid-foot-cell")[1].TextContent);
+
+        IRenderedComponent<DxDataGrid<WidgetRow>> grouped = Render<DxDataGrid<WidgetRow>>(parameters => parameters
+            .Add(g => g.Items, [W("Alpha", 10), W("Alpha", 5), W("Beta", 20)])
+            .Add(g => g.Accessor, new WidgetRowGridAccessor())
+            .Add(g => g.Filterable, true)
+            .Add(g => g.Editable, true)
+            .Add(g => g.GroupByColumn, 0)
+            .Add(g => g.Aggregations, sum));
+        string Groups() => string.Join(" | ", grouped.FindAll(".dx-grid-group-cell").Select(cell =>
+            $"{cell.QuerySelector(".dx-grid-group-count")!.TextContent} {cell.QuerySelector(".dx-grid-group-summary")!.TextContent}"));
+
+        grouped.FindAll(".dx-grid-filter-input")[1].Input("10");
+        Assert.Equal("(1) Quantity Σ 10", Groups());
+        Assert.Equal("Σ 10", grouped.FindAll(".dx-grid-foot-cell")[1].TextContent);
+
+        // An edit under the filter, then the filter cleared: every group's subtotal is over its rows again.
+        grouped.FindAll(".dx-grid-cell-editable")[1].TriggerEvent("ondblclick", new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        grouped.Find(".dx-grid-edit-input").Input("100");
+        grouped.Find(".dx-grid-edit-input").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
+        grouped.FindAll(".dx-grid-filter-input")[1].Input(string.Empty);
+        Assert.Equal("(2) Quantity Σ 105 | (1) Quantity Σ 20", Groups());
+        Assert.Equal("Σ 125", grouped.FindAll(".dx-grid-foot-cell")[1].TextContent);
+    }
+
+    // GR-07, CO-04: a new Items list is new data, whatever its length: the sort and filters apply to it,
+    // and a tick stays only on a row the new list still holds.
+    [Fact]
+    public void Replacing_items_with_as_many_new_rows_sorts_them_and_drops_the_ticks()
+    {
+        IReadOnlyList<WidgetRow>? selected = null;
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
+            .Add(g => g.Items, [W("C", 3), W("A", 1), W("B", 2)])
+            .Add(g => g.Accessor, new WidgetRowGridAccessor())
+            .Add(g => g.Selectable, true)
+            .Add(g => g.SelectionChanged, rows => selected = rows));
+        grid.FindAll(".dx-grid-th-label")[0].Click();
+        grid.FindAll(".dx-grid-row .dx-grid-select")[0].Change(true);   // ticks "A"
+        Assert.Equal(["A"], selected!.Select(row => row.Name));
+
+        grid.Render(parameters => parameters.Add(g => g.Items, [W("Mango", 1), W("Peach", 2), W("Apple", 3)]));
+
+        Assert.Equal(["Apple", "Mango", "Peach"], Names(grid));
+        Assert.Equal("ascending", grid.FindAll("[role=columnheader]")[1].GetAttribute("aria-sort"));
+        Assert.DoesNotContain(grid.FindAll(".dx-grid-body .dx-grid-row"), row => row.GetAttribute("aria-selected") == "true");
+        Assert.Empty(selected!);   // the host hears that its ticked row has gone
+    }
+
+    [Fact]
+    public void Replacing_items_keeps_the_sort_the_typed_filter_and_the_ticks_on_rows_still_there()
+    {
+        WidgetRow a = W("A", 1), b = W("B", 2), c = W("C", 3), d = W("D", 10);
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
+            .Add(g => g.Items, [c, a, b, d])
+            .Add(g => g.Accessor, new WidgetRowGridAccessor())
+            .Add(g => g.Selectable, true)
+            .Add(g => g.Filterable, true));
+        grid.FindAll(".dx-grid-th-label")[0].Click();
+        grid.FindAll(".dx-grid-filter-input")[1].Input("1");   // A (1) and D (10)
+        grid.FindAll(".dx-grid-row .dx-grid-select")[1].Change(true);   // ticks D
+
+        // A new list of the same rows (as FilterState.Apply returns on every render), then one more row.
+        grid.Render(parameters => parameters.Add(g => g.Items, [d, b, a, c]));
+        Assert.Equal(["A", "D"], Names(grid));
+        Assert.Equal("true", grid.FindAll(".dx-grid-body .dx-grid-row")[1].GetAttribute("aria-selected"));
+
+        grid.Render(parameters => parameters.Add(g => g.Items, [d, b, W("E", 11), a, c]));
+        Assert.Equal(["A", "D", "E"], Names(grid));
+        Assert.Equal("ascending", grid.FindAll("[role=columnheader]")[1].GetAttribute("aria-sort"));
+        Assert.Equal("1", grid.FindAll(".dx-grid-filter-input")[1].GetAttribute("value"));
+        Assert.Equal(["false", "true", "false"], grid.FindAll(".dx-grid-body .dx-grid-row").Select(row => row.GetAttribute("aria-selected")));
     }
 }

@@ -36,13 +36,16 @@
 
 @code {
     private const string Usage = """
-        @* read-only *@
-        <DxSpreadsheetViewer Workbook="workbook" />
+        @* read-only: a formula cell shows the value saved in the file *@
+        <DxSpreadsheetViewer Workbook="values" />
 
-        @* editable: cell edits recalculate the dependency graph *@
-        <DxSpreadsheetViewer Workbook="workbook" Editable="true" />
+        @* editable: reads the formulas, and cell edits recalculate them *@
+        <DxSpreadsheetViewer Workbook="formulas" Editable="true" />
 
-        @code { private readonly Workbook workbook = XlsxReader.Read(bytes); }
+        @code {
+            private readonly Workbook values = XlsxReader.ReadValues(bytes);
+            private readonly Workbook formulas = XlsxReader.Read(bytes);
+        }
         """;
 
     // The sample goes through the file format, so the Summary sheet's formula cells show the

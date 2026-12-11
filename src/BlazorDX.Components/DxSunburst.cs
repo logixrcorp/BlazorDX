@@ -2,7 +2,6 @@ using System.Globalization;
 using BlazorDX.Primitives.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace BlazorDX.Components;
 
@@ -12,7 +11,14 @@ namespace BlazorDX.Components;
 /// <see cref="SunburstLayout"/>). Reads the same <see cref="ChartTreeNode"/> shape as
 /// <see cref="DxTreemap"/>. Pure SVG; styling via dx-chart.css.
 /// </summary>
-/// <remarks>Selection is opt-in, natural tab order — see <see cref="DxTreemap"/>'s remarks.</remarks>
+/// <remarks>
+/// The sunburst is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+/// the segments in drawing order (each segment, then the segments inside it;
+/// <see cref="Primitives.Charts.ChartSelectionPrimitive"/>), and the active or hovered segment shows its
+/// tooltip. Wiring <see cref="OnNodeSelected"/> makes the segments buttons that a click, Enter or Space
+/// select; otherwise each is a named image. Until the page is interactive (static rendering, or before
+/// hydration), and inside another chart's tooltip, the sunburst is an image whose segments keep their SVG titles.
+/// </remarks>
 public sealed class DxSunburst : ComponentBase
 {
     private static readonly string[] Palette =
@@ -24,6 +30,10 @@ public sealed class DxSunburst : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// Raised on click or Enter/Space when a segment is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+    /// <see cref="ChartTreeNodeEventArgs.MultiSelect"/>.
+    /// </summary>
     [Parameter] public EventCallback<ChartTreeNodeEventArgs> OnNodeSelected { get; set; }
 
     /// <summary>The segments to highlight, by the label of the node or any node above it (see <see cref="DxBarChart.Highlight"/>).</summary>
@@ -32,16 +42,47 @@ public sealed class DxSunburst : ComponentBase
     /// <summary>The selected segments, by the same labels as <see cref="Highlight"/> (see <see cref="DxBarChart.Selected"/>).</summary>
     [Parameter] public IReadOnlySet<string>? Selected { get; set; }
 
-    /// <summary>The tooltip's content for a segment, over its node and path (see <see cref="DxTreemap.TooltipTemplate"/>).</summary>
+    /// <summary>
+    /// The tooltip's content for a segment, over its node and path (see <see cref="DxBarChart.TooltipTemplate"/>).
+    /// It opens on hover, when the arrow keys make the segment active, and on Ctrl+H; unset, the tooltip shows
+    /// the segment's path and value.
+    /// </summary>
     [Parameter] public RenderFragment<ChartTreeNodeEventArgs>? TooltipTemplate { get; set; }
+
+    /// <summary>
+    /// Whether a segment shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off, and the hub's title too. On an interactive page, outside another chart's tooltip, the
+    /// sunburst stays a tab stop whose arrow keys move between its named segments; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a segment shows (see <see cref="DxBarChart.FieldNames"/>): <see cref="ChartField.Category"/>,
+    /// its path, and <see cref="ChartField.Y"/>, its value ("Region: East / Boston, Sales: 3").
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the values the chart's data labels and default tooltips show, as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
 
     private readonly string chartId = $"dx-sunburst-{Guid.NewGuid():N}";
     private readonly ChartSelectionPrimitive selection = new();
     private readonly ChartTip<ChartTreeNodeEventArgs> tip;
 
     public DxSunburst() => tip = new(selection, $"{chartId}-tip");
-
-    private bool Interactive => OnNodeSelected.HasDelegate || TooltipTemplate is not null;
 
     private readonly record struct Arc(ChartTreeNode Node, double Start, double End, int Depth, IReadOnlyList<string> Path, string Color);
 
@@ -97,7 +138,6 @@ public sealed class DxSunburst : ComponentBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        bool interactive = Interactive;
         List<Arc> arcs = Flatten();
         int maxDepth = Math.Max(1, MaxDepth(Root));
         double cx = Size / 2.0;
@@ -112,17 +152,21 @@ public sealed class DxSunburst : ComponentBase
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "class", "dx-chart-svg");
         builder.AddAttribute(4, "viewBox", $"0 0 {Size} {Size}");
-        builder.AddAttribute(5, "role", interactive ? "application" : "img");
         builder.AddAttribute(6, "aria-label", S["SunburstLabel", "Sunburst chart with {0} segments", arcs.Count]);
+        tip.Target(builder, 40, this, () => RendererInfo, InTooltip, ShowTooltips, arcs.Count, ArcId, OnNodeSelected.HasDelegate ? (i, multi) => SelectAsync(arcs, i, multi) : null);
 
         builder.OpenElement(7, "circle");
         builder.AddAttribute(8, "class", "dx-sunburst-hub");
         builder.AddAttribute(9, "cx", F(cx));
         builder.AddAttribute(10, "cy", F(cy));
         builder.AddAttribute(11, "r", F(hubR));
-        builder.OpenElement(12, "title");
-        builder.AddContent(13, $"{Root.Label}: {ChartSeries.Num(EffectiveValue(Root))}");
-        builder.CloseElement();
+        if (ShowTooltips)
+        {
+            builder.OpenElement(12, "title");
+            builder.AddContent(13, $"{Root.Label}: {Num(EffectiveValue(Root))}");
+            builder.CloseElement();
+        }
+
         builder.CloseElement();
 
         for (int i = 0; i < arcs.Count; i++)
@@ -130,36 +174,24 @@ public sealed class DxSunburst : ComponentBase
             Arc arc = arcs[i];
             double innerR = hubR + ((arc.Depth - 1) * ringThickness);
             double outerR = innerR + ringThickness;
-            string title = $"{string.Join(" / ", arc.Path)}: {ChartSeries.Num(EffectiveValue(arc.Node))}";
-            bool titled = true;
+            string title = ChartSeries.Label(S, FieldNames, (ChartField.Category, string.Join(" / ", arc.Path)), (ChartField.Y, Num(EffectiveValue(arc.Node))));
 
             builder.OpenElement(20, "path");
             builder.SetKey(i);
-            builder.AddAttribute(21, "class", "dx-sunburst-arc dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, [.. arc.Path]));
+            builder.AddAttribute(21, "class", "dx-sunburst-arc dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, [.. arc.Path]) + tip.State(i));
             builder.AddAttribute(22, "d", ArcPath(cx, cy, innerR, outerR, arc.Start, arc.End));
             builder.AddAttribute(23, "fill", arc.Color);
             builder.AddAttribute(24, "style", $"animation-delay:{i * 10}ms");
-
-            if (interactive)
+            bool titled = tip.Point(builder, 25, this, i, ArcId(i), new(arc.Node, arc.Path), title, TooltipTemplate is not null);
+            if (tip.Selects)
             {
-                int captured = i;
-                builder.AddAttribute(25, "tabindex", "0");
-                builder.AddAttribute(31, "role", "button");
-                builder.AddAttribute(26, "aria-label", title);
                 ChartSeries.Pressed(builder, 226, Selected, [.. arc.Path]);
-                builder.AddAttribute(27, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(arcs, captured)));
-                builder.AddAttribute(28, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(
-                    this, e => OnArcKeyDownAsync(e, arcs, captured)));
-                builder.AddAttribute(281, "data-dx-nav-keys", string.Empty);   // Space selects without scrolling the page
-                builder.AddAttribute(282, "id", $"{chartId}-p{i}");
-                tip.Own(builder, 283, this, i);
-                titled = tip.Mark(builder, 287, i, new(arc.Node, arc.Path), title, TooltipTemplate is not null);
             }
 
             if (titled)
             {
-                builder.OpenElement(29, "title");
-                builder.AddContent(30, title);
+                builder.OpenElement(33, "title");
+                builder.AddContent(34, title);
                 builder.CloseElement();
             }
 
@@ -167,7 +199,7 @@ public sealed class DxSunburst : ComponentBase
         }
 
         builder.CloseElement();
-        tip.Render(builder, 980, this, $"{chartId}-p{selection.TipIndex}", TooltipTemplate);
+        tip.Render(builder, 980, this, ArcId(selection.TipIndex), TooltipTemplate);
         ChartSeries.Announce(builder, 990, Selected, Highlight);
         builder.CloseElement();
     }
@@ -197,9 +229,8 @@ public sealed class DxSunburst : ComponentBase
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private Task SelectAsync(List<Arc> arcs, int index) =>
-        OnNodeSelected.InvokeAsync(new ChartTreeNodeEventArgs(arcs[index].Node, arcs[index].Path));
+    private string ArcId(int index) => $"{chartId}-p{index}";
 
-    private Task OnArcKeyDownAsync(KeyboardEventArgs args, List<Arc> arcs, int index) =>
-        !tip.Escape(args) && args.Key is "Enter" or " " ? SelectAsync(arcs, index) : Task.CompletedTask;
+    private Task SelectAsync(List<Arc> arcs, int index, bool multi) =>
+        OnNodeSelected.InvokeAsync(new ChartTreeNodeEventArgs(arcs[index].Node, arcs[index].Path) { MultiSelect = multi });
 }

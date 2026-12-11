@@ -2,7 +2,6 @@ using System.Globalization;
 using BlazorDX.Primitives.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace BlazorDX.Components;
 
@@ -13,8 +12,11 @@ namespace BlazorDX.Components;
 /// dx-chart.css.
 /// </summary>
 /// <remarks>
-/// Selection is a progressive enhancement (see <see cref="DxBarChart"/>'s remarks) — the
-/// interactive mark is a whole row.
+/// The chart is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+/// the rows, and the active or hovered row shows its tooltip. Wiring <see cref="OnPointSelected"/>
+/// makes the rows buttons that a click, Enter or Space select; otherwise each is a named image.
+/// Until the page is interactive (static rendering, or before hydration), and inside another chart's tooltip, the chart is an image whose
+/// rows keep their SVG titles.
 /// </remarks>
 public sealed class DxBulletChart : ComponentBase
 {
@@ -29,6 +31,10 @@ public sealed class DxBulletChart : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// Raised on click or Enter/Space when a row is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+    /// <see cref="BulletPointEventArgs.MultiSelect"/>.
+    /// </summary>
     [Parameter] public EventCallback<BulletPointEventArgs> OnPointSelected { get; set; }
 
     [Parameter] public EventCallback<BulletPointEventArgs> OnPointHovered { get; set; }
@@ -39,14 +45,49 @@ public sealed class DxBulletChart : ComponentBase
     /// <summary>The selected rows, by the same keys as <see cref="Highlight"/> (see <see cref="DxBarChart.Selected"/>).</summary>
     [Parameter] public IReadOnlySet<string>? Selected { get; set; }
 
-    /// <summary>The tooltip's content for a row, over its <see cref="BulletPoint"/> (see <see cref="DxBarChart.TooltipTemplate"/>).</summary>
+    /// <summary>
+    /// The tooltip's content for a row, over its <see cref="BulletPoint"/> (see <see cref="DxBarChart.TooltipTemplate"/>).
+    /// It opens on hover, when the arrow keys make the row active, and on Ctrl+H; unset, the tooltip shows the row's
+    /// label, value, maximum and target.
+    /// </summary>
     [Parameter] public RenderFragment<BulletPoint>? TooltipTemplate { get; set; }
+
+    /// <summary>
+    /// Whether a row shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+    /// whose arrow keys move between its named rows; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a row shows (see <see cref="DxBarChart.FieldNames"/>). A row is not a
+    /// <see cref="ChartPoint"/>, so each field takes the nearest: <see cref="ChartField.Category"/> its
+    /// <see cref="BulletPoint.Label"/>, <see cref="ChartField.Y2"/> its <see cref="BulletPoint.Target"/>,
+    /// <see cref="ChartField.Y3"/> its <see cref="BulletPoint.Max"/> and <see cref="ChartField.Y"/> its
+    /// <see cref="BulletPoint.Value"/>, last ("KPI: Revenue, Target: 90, Max: 100, Actual: 80"). Null (the default)
+    /// keeps the label as it reads without names ("Revenue: 80 of 100, target 90").
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the values the chart's data labels and default tooltips show, as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
 
     private readonly ChartTip<BulletPoint> tip;
 
     public DxBulletChart() => tip = new(selection, $"{chartId}-tip");
-
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     private int Height => Math.Max(RowHeight, Points.Count * RowHeight);
 
@@ -60,33 +101,19 @@ public sealed class DxBulletChart : ComponentBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        bool interactive = Interactive;
-
         builder.OpenElement(0, "div");
         builder.AddAttribute(1, "class", $"dx-chart {Class}".TrimEnd());
 
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "class", "dx-chart-svg");
         builder.AddAttribute(4, "viewBox", $"0 0 {Width} {Height}");
-        builder.AddAttribute(5, "role", interactive ? "application" : "img");
-        builder.AddAttribute(6, "aria-label", S["BulletChartLabel", "Bullet chart with {0} KPIs", Points.Count]);
-
-        if (interactive)
-        {
-            builder.AddAttribute(7, "tabindex", "0");
-            if (selection.HasActive)
-            {
-                builder.AddAttribute(8, "aria-activedescendant", RowId(selection.ActiveIndex));
-            }
-
-            builder.AddAttribute(9, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddAttribute(10, "data-dx-nav-keys", string.Empty);
-            tip.Focus(builder, 11, this);
-        }
+        tip.Target(builder, 5, this, () => RendererInfo, InTooltip, ShowTooltips, Points.Count, RowId,
+            OnPointSelected.HasDelegate ? SelectAsync : null, OnPointHovered.HasDelegate ? HoverAsync : null);
+        builder.AddAttribute(12, "aria-label", S["BulletChartLabel", "Bullet chart with {0} KPIs", Points.Count]);
 
         for (int i = 0; i < Points.Count; i++)
         {
-            BuildRow(builder, i, interactive);
+            BuildRow(builder, i);
         }
 
         builder.CloseElement();
@@ -95,7 +122,7 @@ public sealed class DxBulletChart : ComponentBase
         builder.CloseElement();
     }
 
-    private void BuildRow(RenderTreeBuilder builder, int index, bool interactive)
+    private void BuildRow(RenderTreeBuilder builder, int index)
     {
         BulletPoint point = Points[index];
         double y0 = index * RowHeight;
@@ -111,36 +138,20 @@ public sealed class DxBulletChart : ComponentBase
         double Scale(double v) => trackX + (Math.Clamp(v, 0, max) / max * trackW);
 
         string key = point.Tag as string ?? point.Label;
-        string rowCss = "dx-bullet-row dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, key);
-        if (interactive && selection.IsActive(index))
-        {
-            rowCss += " dx-chart-mark-active";
-        }
-
-        if (interactive && selection.IsHovered(index))
-        {
-            rowCss += " dx-chart-mark-hovered";
-        }
-
-        string title = $"{point.Label}: {ChartSeries.Num(point.Value)} of {ChartSeries.Num(point.Max)}, target {ChartSeries.Num(point.Target)}";
-        bool titled = true;
+        // A row's value is its measure, last, as ChartSeries.Label reads a label; without names it reads as it always has.
+        string title = FieldNames is null
+            ? S["BulletPointLabel", "{0}: {1} of {2}, target {3}", point.Label, Num(point.Value), Num(point.Max), Num(point.Target)]
+            : ChartSeries.Label(S, FieldNames, (ChartField.Category, point.Label), (ChartField.Y2, Num(point.Target)),
+                (ChartField.Y3, Num(point.Max)), (ChartField.Y, Num(point.Value)));
 
         builder.OpenElement(10, "g");
         builder.SetKey(index);
-        builder.AddAttribute(11, "class", rowCss);
+        builder.AddAttribute(11, "class", "dx-bullet-row dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, key) + tip.State(index));
         builder.AddAttribute(12, "style", $"animation-delay:{index * 45}ms");
-
-        if (interactive)
+        bool titled = tip.Point(builder, 113, this, index, RowId(index), point, title, TooltipTemplate is not null);
+        if (tip.Selects)
         {
-            int captured = index;
-            builder.AddAttribute(13, "id", RowId(index));
-            builder.AddAttribute(114, "role", "button");
-            builder.AddAttribute(14, "aria-label", title);
             ChartSeries.Pressed(builder, 214, Selected, key);
-            builder.AddAttribute(15, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
-            builder.AddAttribute(16, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
-            builder.AddAttribute(17, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
-            titled = tip.Mark(builder, 117, index, point, title, TooltipTemplate is not null);
         }
 
         Text(builder, 18, 4, y0 + (RowHeight / 2.0) + 4, "dx-bullet-label", point.Label, "start");
@@ -234,34 +245,12 @@ public sealed class DxBulletChart : ComponentBase
 
     private string RowId(int index) => $"{chartId}-p{index}";
 
-    private async Task OnKeyDownAsync(KeyboardEventArgs args)
-    {
-        if (tip.Escape(args) || selection.MoveActive(args.Key, Points.Count))
-        {
-            StateHasChanged();
-            return;
-        }
-
-        if ((args.Key is "Enter" or " ") && selection.HasActive)
-        {
-            await SelectAsync(selection.ActiveIndex);
-        }
-    }
-
-    private Task SelectAsync(int index)
-    {
-        selection.SetActive(index, Points.Count);
-        return OnPointSelected.HasDelegate
-            ? OnPointSelected.InvokeAsync(new BulletPointEventArgs(index, Points[index]))
-            : Task.CompletedTask;
-    }
+    private Task SelectAsync(int index, bool multi) =>
+        OnPointSelected.InvokeAsync(new BulletPointEventArgs(index, Points[index]) { MultiSelect = multi });
 
     private Task HoverAsync(int index)
     {
-        selection.SetHovered(index);
         BulletPoint point = index >= 0 && index < Points.Count ? Points[index] : default;
-        return OnPointHovered.HasDelegate
-            ? OnPointHovered.InvokeAsync(new BulletPointEventArgs(index, point))
-            : Task.CompletedTask;
+        return OnPointHovered.InvokeAsync(new BulletPointEventArgs(index, point));
     }
 }

@@ -10,25 +10,22 @@ namespace BlazorDX.Primitives.Grid;
 /// <typeparam name="TRow">The row type.</typeparam>
 public partial class DataGridPrimitive<TRow>
 {
-    // Rebuilds the flat slot list from the current (filtered) row order and grouping.
-    private void RebuildSlots()
+    // Rebuilds the flat slot list from the current (filtered) row order and grouping, then the totals over
+    // those rows. A parent's re-render (OnParametersSet) passes refreshTotals: false, so they are recomputed
+    // only when the data, the grouping or the statistics changed.
+    private void RebuildSlots(bool refreshTotals = true)
     {
         int[] order = visibleOrder = FilteredOrder();
         List<GridRowSlot> rebuilt = new(order.Length);
-
+        groups = IsGrouped ? BuildGroups(order) : [];
         if (!IsGrouped)
         {
-            groups = [];
             foreach (int rowIndex in order)
             {
                 rebuilt.Add(new GridRowSlot(false, -1, rowIndex));
             }
-
-            slots = rebuilt;
-            return;
         }
 
-        groups = BuildGroups(order);
         for (int groupIndex = 0; groupIndex < groups.Count; groupIndex++)
         {
             rebuilt.Add(new GridRowSlot(true, groupIndex, -1));
@@ -42,6 +39,10 @@ public partial class DataGridPrimitive<TRow>
         }
 
         slots = rebuilt;
+        if (refreshTotals || AggregatesStale)
+        {
+            _ = RefreshAggregatesAsync();
+        }
     }
 
     private List<Group> BuildGroups(int[] order)

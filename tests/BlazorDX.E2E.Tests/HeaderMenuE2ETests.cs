@@ -20,7 +20,7 @@ public sealed class HeaderMenuE2ETests(PlaywrightFixture fx)
         /dashboard /dialog /docs /docviewer /drilldown /ecm /elements /errors /excel /excel-edit /export /faq
         /feedback /files /filter-url /formatting /forms /gantt /grid /hotkeys /hr /htmx /htmx/doc /imageeditor
         /kanban /keyboard /kpi /layout /mail /maps /markdown /menu /overlays /paging /pickers /pivot /popover
-        /powerbi /privacy /query /rating /remote /reports /richtext /scheduler /select /select#multi-select
+        /powerbi /privacy /query /rating /remote /reports /richtext /sales /scheduler /select /select#multi-select
         /slicers /small-multiples /sortable /structure /support /theme /tiles /transfer /tree /virtualize /wizard
         /word /word-edit https://github.com/logixrcorp/BlazorDX
         """;

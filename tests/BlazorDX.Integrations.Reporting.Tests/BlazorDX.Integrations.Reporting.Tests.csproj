@@ -21,4 +21,9 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The hostile-URL table every URL guard is tested against (DX-49). -->
+    <Compile Include="..\BlazorDX.Components.Tests\HostileUrls.cs" Link="HostileUrls.cs" />
+  </ItemGroup>
+
 </Project>

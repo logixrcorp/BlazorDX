@@ -2,7 +2,6 @@ using System.Globalization;
 using BlazorDX.Primitives.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace BlazorDX.Components;
 
@@ -13,8 +12,13 @@ namespace BlazorDX.Components;
 /// <see cref="ChartPoint.Y3"/>/<see cref="ChartPoint.Y4"/> are Open/High/Low/Close. Pure SVG;
 /// styling via dx-chart.css.
 /// </summary>
-/// <remarks>Selection is a progressive enhancement — see <see cref="DxBarChart"/>'s remarks; the
-/// interactive mark is the whole wick+body group for a candle.</remarks>
+/// <remarks>
+/// The chart is one tab stop, as a Power BI visual is (see <see cref="DxBarChart"/>'s remarks): the arrow keys,
+/// Home and End move between the candles, each a named image (the whole wick and body group), and the active or
+/// hovered candle shows its tooltip (<see cref="ShowTooltips"/>). Wiring <see cref="OnPointSelected"/> makes the
+/// candles buttons that a click, Enter or Space select. Until the page is interactive (static rendering, or before
+/// hydration), and inside another chart's tooltip, the chart is an image whose candles keep their SVG titles.
+/// </remarks>
 public sealed class DxCandlestickChart : ComponentBase
 {
     /// <summary>The candles, left to right.</summary>
@@ -32,6 +36,10 @@ public sealed class DxCandlestickChart : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// Raised on click or Enter/Space when a candle is the active (keyboard-focused) point; Ctrl+click, Ctrl+Enter and
+    /// Ctrl+Space raise it with <see cref="ChartPointEventArgs.MultiSelect"/>.
+    /// </summary>
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointSelected { get; set; }
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
@@ -42,10 +50,43 @@ public sealed class DxCandlestickChart : ComponentBase
     /// <inheritdoc cref="DxBarChart.Selected"/>
     [Parameter] public IReadOnlySet<string>? Selected { get; set; }
 
-    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    /// <summary>
+    /// The tooltip's content for a candle, over its point (see <see cref="DxBarChart.TooltipTemplate"/>). It opens on
+    /// hover, when the arrow keys make the candle active, and on Ctrl+H; unset, the tooltip shows the candle's label
+    /// (its category, open, high, low and close).
+    /// </summary>
     [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
 
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
+    /// <summary>
+    /// Whether a candle shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+    /// whose arrow keys move between its named candles; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a candle shows (see <see cref="DxBarChart.FieldNames"/>): <see cref="ChartField.Category"/>,
+    /// then <see cref="ChartField.Y"/>, <see cref="ChartField.Y2"/>, <see cref="ChartField.Y3"/> and
+    /// <see cref="ChartField.Y4"/>, its open, high, low and close ("Day: Mon, Open: 10, High: 12, Low: 9, Close: 11"). A
+    /// price the map leaves out keeps its word ("high 12"). Null (the default) reads "Mon: open 10, high 12, low 9, close 11".
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the values the chart's data labels and default tooltips show, as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
 
     private readonly ChartSelectionPrimitive selection = new();
     private readonly string chartId = $"dx-candle-{Guid.NewGuid():N}";
@@ -71,7 +112,6 @@ public sealed class DxCandlestickChart : ComponentBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        bool interactive = Interactive;
         int n = Points.Count;
         double min = double.MaxValue;
         double max = double.MinValue;
@@ -99,21 +139,9 @@ public sealed class DxCandlestickChart : ComponentBase
         builder.AddAttribute(1, "xmlns", "http://www.w3.org/2000/svg");
         builder.AddAttribute(2, "class", $"dx-chart-svg dx-candlestick {Class}".TrimEnd());
         builder.AddAttribute(3, "viewBox", Inv($"0 0 {Width} {Height}"));
-        builder.AddAttribute(4, "role", interactive ? "application" : "img");
-        builder.AddAttribute(5, "aria-label", S["CandlestickChartLabel", "Candlestick chart with {0} candles", n]);
-
-        if (interactive)
-        {
-            builder.AddAttribute(6, "tabindex", "0");
-            if (selection.HasActive)
-            {
-                builder.AddAttribute(7, "aria-activedescendant", PointId(selection.ActiveIndex));
-            }
-
-            builder.AddAttribute(8, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddAttribute(9, "data-dx-nav-keys", string.Empty);
-            tip.Focus(builder, 10, this);
-        }
+        tip.Target(builder, 4, this, () => RendererInfo, InTooltip, ShowTooltips, n, PointId,
+            OnPointSelected.HasDelegate ? SelectAsync : null, OnPointHovered.HasDelegate ? HoverAsync : null);
+        builder.AddAttribute(11, "aria-label", S["CandlestickChartLabel", "Candlestick chart with {0} candles", n]);
 
         for (int i = 0; i < n; i++)
         {
@@ -121,35 +149,22 @@ public sealed class DxCandlestickChart : ComponentBase
             double x = Pad + (i * slot) + (slot / 2);
             bool up = close >= open;
             string color = up ? UpColor : DownColor;
-            string label = $"{Points[i].Category}: open {ChartSeries.Num(open)}, high {ChartSeries.Num(high)}, low {ChartSeries.Num(low)}, close {ChartSeries.Num(close)}";
-
-            string groupCss = "dx-candle dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(Points[i]), Points[i].Series);
-            if (interactive && selection.IsActive(i))
-            {
-                groupCss += " dx-chart-mark-active";
-            }
-
-            if (interactive && selection.IsHovered(i))
-            {
-                groupCss += " dx-chart-mark-hovered";
-            }
+            string label = FieldNames is null
+                ? S["CandlestickPointLabel", "{0}: open {1}, high {2}, low {3}, close {4}", Points[i].Category ?? string.Empty,
+                    Num(open), Num(high), Num(low), Num(close)]
+                : ChartSeries.Label(S, FieldNames, (ChartField.Category, Points[i].Category), Price(ChartField.Y, open, S["CandlestickOpen", "open {0}", Num(open)]),
+                    Price(ChartField.Y2, high, S["CandlestickHigh", "high {0}", Num(high)]),
+                    Price(ChartField.Y3, low, S["CandlestickLow", "low {0}", Num(low)]),
+                    Price(ChartField.Y4, close, S["CandlestickClose", "close {0}", Num(close)]));
 
             builder.OpenElement(20, "g");
             builder.SetKey(i);
-            builder.AddAttribute(21, "class", groupCss);
+            builder.AddAttribute(21, "class", "dx-candle dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(Points[i]), Points[i].Series) + tip.State(i));
             builder.AddAttribute(121, "style", Inv($"animation-delay:{i * 25}ms"));
-
-            if (interactive)
+            bool titled = tip.Point(builder, 122, this, i, PointId(i), Points[i], label, TooltipTemplate is not null);
+            if (tip.Selects)
             {
-                int captured = i;
-                builder.AddAttribute(22, "id", PointId(i));
-                builder.AddAttribute(123, "role", "button");
-                builder.AddAttribute(23, "aria-label", label);
                 ChartSeries.Pressed(builder, 223, Selected, ChartSeries.Key(Points[i]), Points[i].Series);
-                builder.AddAttribute(24, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
-                builder.AddAttribute(25, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
-                builder.AddAttribute(26, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
-                tip.Mark(builder, 126, i, Points[i], label, TooltipTemplate is not null);
             }
 
             // Wick (high → low).
@@ -172,7 +187,7 @@ public sealed class DxCandlestickChart : ComponentBase
             builder.AddAttribute(37, "height", Inv($"{h:0.#}"));
             builder.AddAttribute(38, "fill", color);
 
-            if (!interactive)
+            if (titled)
             {
                 builder.OpenElement(39, "title");
                 builder.AddContent(40, label);
@@ -190,38 +205,17 @@ public sealed class DxCandlestickChart : ComponentBase
 
     private static string Inv(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
 
+    // A price as FieldNames shows it: after its field's name, or after its word where the map leaves the field out.
+    private (ChartField, string?) Price(ChartField field, double value, string worded) =>
+        (field, FieldNames!.ContainsKey(field) ? Num(value) : worded);
+
     // ---- Interaction ----
 
     private string PointId(int index) => $"{chartId}-p{index}";
 
-    private async Task OnKeyDownAsync(KeyboardEventArgs args)
-    {
-        if (tip.Escape(args) || selection.MoveActive(args.Key, Points.Count))
-        {
-            StateHasChanged();
-            return;
-        }
+    private Task SelectAsync(int index, bool multi) =>
+        OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, Points[index]) { MultiSelect = multi });
 
-        if ((args.Key is "Enter" or " ") && selection.HasActive)
-        {
-            await SelectAsync(selection.ActiveIndex);
-        }
-    }
-
-    private Task SelectAsync(int index)
-    {
-        selection.SetActive(index, Points.Count);
-        return OnPointSelected.HasDelegate
-            ? OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, Points[index]))
-            : Task.CompletedTask;
-    }
-
-    private Task HoverAsync(int index)
-    {
-        selection.SetHovered(index);
-        ChartPoint point = index >= 0 && index < Points.Count ? Points[index] : default;
-        return OnPointHovered.HasDelegate
-            ? OnPointHovered.InvokeAsync(new ChartPointEventArgs(index, point))
-            : Task.CompletedTask;
-    }
+    private Task HoverAsync(int index) =>
+        OnPointHovered.InvokeAsync(new ChartPointEventArgs(index, index >= 0 && index < Points.Count ? Points[index] : default));
 }

@@ -90,14 +90,4 @@ public sealed partial class DxWordEditor
 
         return new WordDocument(blocks);
     }
-
-    // Run-containers a block contributes, consistent with the selection addressing elsewhere.
-    private static int ContainerCount(WordBlock block) => block switch
-    {
-        WordHeading => 1,
-        WordParagraph => 1,
-        WordList list => list.Items.Count,
-        WordTable table => table.Rows.Sum(r => r.Cells.Count),
-        _ => 0, // image / container-less
-    };
 }

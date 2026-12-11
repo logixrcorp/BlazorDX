@@ -485,4 +485,116 @@ public sealed class FormulaEngineTests
         Assert.Equal(FormulaError.Na, result[0][0].ErrorValue);
         Assert.Equal(FormulaError.Na, result[0][1].ErrorValue);   // propagates
     }
+
+    // ---- Excel's limits, for formulas from untrusted files (DX-48) -----------
+
+    // A formula nested past the limit used to recurse until the stack overflowed, which ends
+    // the process: no catch stops it. Excel allows 64 levels; so does the parser now.
+    [Theory]
+    [InlineData("(", ")")]
+    [InlineData("ABS(", ")")]
+    [InlineData("-", "")]
+    [InlineData("1^", "")]
+    public void A_formula_nested_deeper_than_64_levels_is_a_name_error(string open, string close)
+    {
+        string Nest(int levels) =>
+            "=" + string.Concat(Enumerable.Repeat(open, levels)) + "1" + string.Concat(Enumerable.Repeat(close, levels));
+
+        Assert.Equal(1, Num(Eval(Nest(64))));
+        Assert.Equal("#NAME?", Eval(Nest(65)).ToDisplayString());
+    }
+
+    [Fact]
+    public void A_formula_longer_than_8192_characters_is_a_name_error()
+    {
+        // One string literal: shallow, so only the length can refuse it.
+        string Formula(int length) => "=\"" + new string('x', length - 3) + "\"";
+
+        Assert.Equal(CellValueKind.Text, Eval(Formula(8192)).Kind);
+        Assert.Equal("#NAME?", Eval(Formula(8193)).ToDisplayString());
+    }
+
+    [Fact]
+    public void The_longest_flat_chain_evaluates_on_a_small_stack()
+    {
+        // =A1+1+1+... at 8,191 characters parses into a tree 4,094 operators deep. Evaluating
+        // it one stack frame per operator overflowed a 1 MB stack; it must fit in 256 KB.
+        string chain = "=A1" + string.Concat(Enumerable.Repeat("+1", 4_094));
+        string[][] sheet = [["1", chain]];
+        CellValue recalculated = default, incremental = default, evaluated = default;
+        Exception? error = null;
+
+        var thread = new Thread(
+            () =>
+            {
+                try
+                {
+                    recalculated = FormulaEngine.Recalculate(sheet)[0][1];
+                    incremental = new IncrementalWorkbook(sheet).GetValue(0, 1);
+                    evaluated = FormulaEngine.Evaluate(chain, Computed(["1"]));
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                }
+            },
+            maxStackSize: 256 * 1024);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(error);
+        Assert.Equal(4_095, Num(recalculated));
+        Assert.Equal(4_095, Num(incremental));
+        Assert.Equal(4_095, Num(evaluated));
+    }
+
+    // ---- Ranges stay inside Excel's grid and read only the sheet (DX-48) ----
+
+    [Theory]
+    [InlineData("XFE1")]               // one column past XFD, Excel's last
+    [InlineData("A1048577")]           // one row past Excel's last
+    [InlineData("A2147483647")]
+    [InlineData("AAAAAAAAAAAAAAA1")]   // more letters than an int column index holds
+    public void Address_parse_rejects_cells_outside_the_excel_grid(string text) =>
+        Assert.False(CellAddress.TryParse(text, out _));
+
+    [Fact]
+    public void Address_parse_accepts_the_last_excel_cell()
+    {
+        Assert.True(CellAddress.TryParse("XFD1048576", out CellAddress addr));
+        Assert.Equal(1_048_575, addr.Row);
+        Assert.Equal(16_383, addr.Column);
+    }
+
+    [Fact]
+    public void A_reference_past_the_excel_grid_is_a_name_error()
+    {
+        // As in Excel, where XFE1 is a name, not a cell. This range's size overflowed an array.
+        Assert.Equal("#NAME?", Eval("=SUM(A1:A2147483647)").ToDisplayString());
+        Assert.Equal("#NAME?", Eval("=XFE1").ToDisplayString());
+    }
+
+    [Fact]
+    public void A_range_reads_only_the_cells_the_sheet_has()
+    {
+        // B1:XFD1048576 names 17 billion cells and the sheet has four. Walking them all took
+        // about 20 s per formula, then sizing a list for them wrapped to a negative int and threw.
+        string[][] sheet = [["1", "3"], ["=SUM(B1:XFD1048576)", "4"]];
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        Assert.Equal(7, Num(FormulaEngine.Recalculate(sheet)[1][0]));
+        Assert.Equal(7, Num(new IncrementalWorkbook(sheet).GetValue(1, 0)));
+        Assert.Equal(7, Num(FormulaEngine.Evaluate("=SUM(B1:XFD1048576)", Computed(sheet))));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
+    }
+
+    [Fact]
+    public void And_and_or_skip_empty_cells_in_a_range()
+    {
+        // As Excel does. Cells past the sheet are empty too, so reading only the sheet's
+        // cells cannot change an answer.
+        ICellGrid grid = Computed(["TRUE"], ["TRUE"], [""]);
+        Assert.True(FormulaEngine.Evaluate("=AND(A1:A5)", grid).AsRawBool);
+        Assert.Equal("#VALUE!", FormulaEngine.Evaluate("=OR(A3:A5)", grid).ToDisplayString());
+    }
 }

@@ -21,8 +21,8 @@ namespace BlazorDX.Components;
 /// RRULE-style recurring events are expanded in C# (see <see cref="SchedulerPrimitive"/>), and the
 /// time grid supports pointer drag-to-move / drag-to-create via a thin TypeScript bridge
 /// (<see cref="ISchedulerInterop"/>) with edge auto-scroll — all date math and state stay in C#.
-/// The overlap layout is computed in pure C# (the once-planned Rust overlap-lane kernel is not
-/// wired up and the date math does not need it).
+/// Events that overlap in time sit side by side in lanes, laid out in pure C# (the once-planned Rust
+/// overlap-lane kernel is not wired up and the date math does not need it).
 /// </remarks>
 public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
 {
@@ -325,9 +325,11 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
             builder.AddAttribute(1221, "data-dx-key", block.SourceIndex);
         }
 
+        // Overlapping blocks share the column in lanes (dx-scheduler.css reads --dx-lane and --dx-lanes).
+        string lanes = block.LaneCount > 1 ? $"--dx-lane:{block.Lane};--dx-lanes:{block.LaneCount};" : string.Empty;
         builder.AddAttribute(123, "style",
             string.Create(CultureInfo.InvariantCulture,
-                $"top:{top:0.#}px;height:{height:0.#}px;{EventAccent(ev.Color)}"));
+                $"top:{top:0.#}px;height:{height:0.#}px;{lanes}{EventAccent(ev.Color)}"));
         builder.AddAttribute(124, "aria-label", EventLabel(ev));
         builder.AddAttribute(125, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(ev)));
         // A key on an event button stays with it, as on any button: bubbling to the grid moved its
@@ -522,9 +524,9 @@ public sealed class DxScheduler : SchedulerPrimitive, IAsyncDisposable
         }
 
         // Drag lives on the time grid only (Week/Day); the Month grid keeps click-to-select.
-        // RegisterTimeGrid is idempotent, so re-wiring every render keeps the geometry
-        // (day count, hours, row height) in sync as the view changes. Off-browser this is a
-        // no-op via NullSchedulerInterop.
+        // Registering again updates the geometry (day count, hours, row height) in place and
+        // keeps a drag in progress, so calling it every render keeps it in sync as the view
+        // changes. Off-browser this is a no-op via NullSchedulerInterop.
         if (View == SchedulerView.Month)
         {
             if (dragWired)

@@ -7,9 +7,11 @@ namespace BlazorDX.Primitives.Grid;
 /// Server-side data binding for <see cref="DataGridPrimitive{TRow}"/>. Kept in its own
 /// partial: when <see cref="DataSource"/> is set the grid enters <see cref="RemoteMode"/>,
 /// where it no longer holds all rows. It fetches only the virtualization window, caches
-/// loaded rows by absolute index, and pushes sort/filter down to the source. Grouping,
-/// aggregates, in-memory selection, and inline edit are in-memory features and are
-/// disabled in remote mode.
+/// loaded rows by absolute index, and pushes sort/filter down to the source. Exports and
+/// Copy page through the source for every row that passes the filters, and keyboard
+/// navigation walks the remote rows. In-memory grouping and footer aggregates, selection,
+/// and inline edit are disabled in remote mode (an <see cref="IGridGroupDataSource{TRow}"/>
+/// groups and subtotals server-side).
 /// </summary>
 /// <typeparam name="TRow">The row type.</typeparam>
 public partial class DataGridPrimitive<TRow>
@@ -67,7 +69,7 @@ public partial class DataGridPrimitive<TRow>
     {
         if (RemoteGrouped)
         {
-            // Sort/filter changed: re-summarize groups server-side (rows refetch lazily on expand).
+            // Sort/filter changed: re-summarize groups server-side and refetch the open groups' rows.
             await RefreshRemoteGroupsAsync();
             return;
         }
@@ -125,6 +127,7 @@ public partial class DataGridPrimitive<TRow>
         }
 
         remoteTotal = page.TotalCount;
+        ClampActiveCell();   // the first rows (or a new total) give keyboard navigation somewhere to stand
         if (remoteRows.Count > RemoteCacheCap)
         {
             remoteRows.Clear();   // crude bound; keeps memory flat on huge scrolls

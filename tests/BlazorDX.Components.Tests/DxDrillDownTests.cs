@@ -204,6 +204,81 @@ public sealed class DxDrillDownTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task In_a_scope_a_filter_someone_else_set_on_a_level_survives_the_drill_down()
+    {
+        FilterState state = new();
+        state.Set("Year", ["2024"]);        // a slicer's, the URL's: there before the drill-down is
+        state.Set("Month", ["Jan"]);
+        IRenderedComponent<DxFilterScope> cut = Render<DxFilterScope>(p => p.Add(s => s.State, state).AddChildContent(Drill));
+        Assert.Equal("Month:Jan;Year:2024", state.ToQuery());
+        await cut.InvokeAsync(() => state.Toggle("Year", "2025"));
+        Assert.Equal("Month:Jan;Year:2024,2025", state.ToQuery());
+
+        // Drilling replaces its level's filter; climbing removes it, and only it.
+        cut.FindAll("rect.dx-bar-rect")[1].Click();   // 2025
+        Assert.Equal("Month:Jan;Year:2025", state.ToQuery());
+        cut.Find("button.dx-breadcrumb-button").Click();
+        Assert.Equal("Month:Jan", state.ToQuery());
+
+        // Drilling into the value a slicer already filters to writes nothing, so climbing removes nothing.
+        await cut.InvokeAsync(() => state.Set("Year", ["2025"]));
+        cut.FindAll("rect.dx-bar-rect")[1].Click();
+        cut.Find("button.dx-breadcrumb-button").Click();
+        Assert.Equal("Month:Jan;Year:2025", state.ToQuery());
+    }
+
+    [Theory]
+    [InlineData(null, "Year:2024,2025")]                        // a slicer adds 2024: the quarter was the drill's, and goes
+    [InlineData("Quarter:Q2;Year:2024", "Quarter:Q2;Year:2024")] // a bookmark or link: its quarter stays, though the same one
+    public async Task In_a_scope_a_new_filter_on_a_drilled_level_climbs_the_drill_down_and_stays(string? query, string expected)
+    {
+        FilterState state = new();
+        IRenderedComponent<DxFilterScope> cut = Render<DxFilterScope>(p => p.Add(s => s.State, state).AddChildContent(Drill));
+        cut.FindAll("rect.dx-bar-rect")[1].Click();   // 2025
+        cut.FindAll("rect.dx-bar-rect")[1].Click();   // Q2
+
+        await cut.InvokeAsync(() =>
+        {
+            if (query is null)
+            {
+                state.Toggle("Year", "2024");
+            }
+            else
+            {
+                state.LoadQuery(query);
+            }
+        });
+
+        Assert.Equal(expected, state.ToQuery());
+        Assert.Equal(["All"], Crumbs(cut));
+    }
+
+    [Fact]
+    public void In_a_scope_two_drill_downs_over_the_same_levels_do_not_clear_each_other()
+    {
+        FilterState state = new();
+        IRenderedComponent<DxFilterScope> cut = Render<DxFilterScope>(p => p.Add(s => s.State, state).AddChildContent(b =>
+        {
+            b.OpenRegion(0);
+            Drill(b);
+            b.CloseRegion();
+            b.OpenRegion(1);
+            Drill(b);
+            b.CloseRegion();
+        }));
+        string[] Trails() => [.. cut.FindComponents<DxDrillDown<Sale>>().Select(d => string.Join(">", Crumbs(d)))];
+        void Select(int drill, int bar) => cut.FindComponents<DxDrillDown<Sale>>()[drill].FindAll("rect.dx-bar-rect")[bar].Click();
+
+        Select(0, 1);   // 2025
+        Assert.Equal("Year:2025", state.ToQuery());
+        Assert.Equal(["All>2025", "All"], Trails());
+
+        Select(1, 0);   // 2024 in the other: the first climbs, and leaves it
+        Assert.Equal("Year:2024", state.ToQuery());
+        Assert.Equal(["All", "All>2024"], Trails());
+    }
+
+    [Fact]
     public void No_levels_is_an_error()
     {
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => Render<DxDrillDown<Sale>>(p => p

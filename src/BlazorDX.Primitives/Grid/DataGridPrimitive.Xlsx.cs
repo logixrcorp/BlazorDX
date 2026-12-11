@@ -10,11 +10,14 @@ public partial class DataGridPrimitive<TRow>
 {
     /// <summary>
     /// Builds a real .xlsx workbook of the grid in display-column order over the
-    /// currently filtered rows in their sorted order. Cell text comes from the
+    /// currently filtered rows of <c>Items</c> in their sorted order. Cell text comes from the
     /// generated accessor — no reflection. Hidden columns, group headers, and
-    /// aggregates are excluded, matching the CSV export.
+    /// aggregates are excluded, matching the CSV export, and so is a remote grid's
+    /// data, which its export button (<see cref="ExportXlsxAsync"/>) fetches.
     /// </summary>
-    protected byte[] BuildXlsx()
+    protected byte[] BuildXlsx() => BuildXlsx(VisibleItems());
+
+    private byte[] BuildXlsx(IReadOnlyList<TRow> source)
     {
         List<string> headers = new();
         List<int> exportedColumns = new();
@@ -31,12 +34,12 @@ public partial class DataGridPrimitive<TRow>
         }
 
         List<IReadOnlyList<string>> rows = new();
-        foreach (int rowIndex in visibleOrder)
+        foreach (TRow row in source)
         {
             string[] cells = new string[exportedColumns.Count];
             for (int c = 0; c < exportedColumns.Count; c++)
             {
-                cells[c] = Accessor.GetCellText(Items[rowIndex], exportedColumns[c]);
+                cells[c] = Accessor.GetCellText(row, exportedColumns[c]);
             }
 
             rows.Add(cells);
@@ -45,7 +48,12 @@ public partial class DataGridPrimitive<TRow>
         return XlsxWriter.Write(headers, rows);
     }
 
-    /// <summary>Generates the workbook and triggers a client-side download.</summary>
-    protected Task ExportXlsxAsync() =>
-        Dom.DownloadBytesAsync(ExcelFileName, XlsxWriter.MimeType, BuildXlsx()).AsTask();
+    /// <summary>Generates the workbook of every row that passes the filters and triggers a client-side download.</summary>
+    protected async Task ExportXlsxAsync()
+    {
+        if (await ExportRowsAsync() is { } rows)
+        {
+            await Dom.DownloadBytesAsync(ExcelFileName, XlsxWriter.MimeType, BuildXlsx(rows));
+        }
+    }
 }

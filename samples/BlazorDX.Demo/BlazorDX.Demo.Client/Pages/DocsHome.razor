@@ -23,6 +23,14 @@
             </a>
         </div>
 
+        <h2 id="mcp">Connect your assistant to these docs</h2>
+        <p class="dx-demo-meta"><code>https://blazordx.com/mcp</code> is an MCP server over these docs,
+           with no sign-in. <code>search_docs</code> finds components and guide sections,
+           <code>get_component</code> returns a component's parameters and an example, and
+           <code>read_guide</code> returns a section of the context guide. To add it to Claude Code:</p>
+        <CodeBlock Language="bash" Code="@Mcp" />
+        <p class="dx-demo-meta">In VS Code, Cursor or another MCP client, add an HTTP server with that URL.</p>
+
         <h2>Install</h2>
         <CodeBlock Language="bash" Code="@Install" />
 
@@ -31,6 +39,15 @@
            (Rust in the browser, C# on the server) and the browser bridges. Call it in the server and
            the client project, because WebAssembly pages also prerender on the server.</p>
         <CodeBlock Language="csharp" Code="@Register" />
+
+        <h2>Render mode</h2>
+        <p class="dx-demo-meta">The components need Interactive WebAssembly, or Interactive Auto once
+           the page runs on WebAssembly. On Interactive Server they render and take clicks, but what
+           needs the browser does nothing and logs a warning: the grids show only their first window
+           of rows, exports, downloads and printing save nothing, the grid's Copy reports a failure,
+           overlays get no focus trap, popups are not positioned, and the editors, drag and
+           <code>DxHotkeys</code> do not work.
+           <a href="https://github.com/logixrcorp/BlazorDX#render-mode">The README</a> lists each one.</p>
 
         <h2>Your first component</h2>
         <p class="dx-demo-meta">Mark a row type with <code>[GridRow]</code>. The source generator writes
@@ -52,6 +69,10 @@
     // Public so the quick start on the home page shows the same code.
     // tests/BlazorDX.Components.Tests/QuickStartTests.cs reads Register from this file,
     // makes its builder.Services calls and renders its own copy of the Row and Usage grid.
+    public const string Mcp = """
+        claude mcp add --transport http blazordx https://blazordx.com/mcp
+        """;
+
     public const string Install = """
         dotnet add package BlazorDX.Components   # includes the source generator
         dotnet add package BlazorDX.Analyzers    # optional build rules

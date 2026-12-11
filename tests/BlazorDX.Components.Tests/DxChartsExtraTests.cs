@@ -43,6 +43,22 @@ public sealed class DxChartsExtraTests : AsyncBunitContext
         Assert.True(cx1 > cx0);   // x=100 is to the right of x=0
     }
 
+    // DX-20: a dot's label gives its category too, the key it is selected and highlighted by (Power BI: "the field name
+    // and value for each field used in the visual"), with FieldNames or without: the names are all they change. A dot
+    // without one shows its X and Y alone.
+    [Fact]
+    public void Scatter_FieldNames_name_its_category_X_and_Y()
+    {
+        using CultureScope _ = CultureScope.Invariant();
+        Dictionary<ChartField, string> names = new() { [ChartField.Category] = "Product", [ChartField.X] = "Price", [ChartField.Y] = "Units" };
+        IRenderedComponent<DxScatterChart> chart = Render<DxScatterChart>(p => p
+            .Add(c => c.Points, [new(4.5, 820, Category: "Widget"), new(3, 9)]).Add(c => c.FieldNames, names));
+        IRenderedComponent<DxScatterChart> plain = Render<DxScatterChart>(p => p.Add(c => c.Points, chart.Instance.Points));
+
+        Assert.Equal(["Product: Widget, Price: 4.5, Units: 820", "Price: 3, Units: 9"], chart.FindAll("circle.dx-scatter-dot title").Select(t => t.TextContent));
+        Assert.Equal(["Widget (4.5, 820)", "(3, 9)"], plain.FindAll("circle.dx-scatter-dot title").Select(t => t.TextContent));
+    }
+
     private static IReadOnlyList<ChartPoint> Points() =>
     [
         new(Category: "Q1", Y: 10, Series: "A"),

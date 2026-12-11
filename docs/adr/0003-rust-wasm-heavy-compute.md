@@ -18,7 +18,13 @@ only compact `int[]` row-index permutations across the boundary, never row
 objects.
 
 `BlazorDX.Compute` also ships a **managed C# fallback** for every routine, so the
-grid works in static SSR and Interactive Server where the Rust module is absent.
+grid's sorts and totals also run where the Rust module is absent: static SSR and
+prerendering. That does not make Interactive Server work. The grid's scrolling,
+focus, export and clipboard go through DOM bridges that only WebAssembly can call,
+so there the grid shows only its first window of rows and those features do
+nothing, each logging a warning once. BlazorDX components need Interactive
+WebAssembly (or Interactive Auto once the page runs on WebAssembly); the README's
+"Render mode" section lists what does nothing on Interactive Server.
 
 ## Consequences
 

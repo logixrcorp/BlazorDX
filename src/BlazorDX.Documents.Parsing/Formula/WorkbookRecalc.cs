@@ -142,44 +142,52 @@ public static class WorkbookRecalc
     private static List<int> CollectDependencies(ExpressionNode node, int rowCount, int columnCount)
     {
         var deps = new List<int>();
-        Walk(node, deps, rowCount, columnCount);
+        CollectReferences(node, rowCount, columnCount, deps);
         return deps;
     }
 
-    private static void Walk(ExpressionNode node, List<int> deps, int rowCount, int columnCount)
+    // Adds the index (row * columnCount + column) of every in-bounds cell a formula reads;
+    // IncrementalWorkbook shares it. It keeps its own stack rather than recursing, since a
+    // chain like =A1+A2+...+An parses one level deeper per operator.
+    internal static void CollectReferences(ExpressionNode root, int rowCount, int columnCount, ICollection<int> deps)
     {
-        switch (node)
+        var pending = new Stack<ExpressionNode>();
+        pending.Push(root);
+        while (pending.TryPop(out ExpressionNode? node))
         {
-            case CellReferenceNode c:
-                AddIfInBounds(c.Address, deps, rowCount, columnCount);
-                break;
-            case RangeNode range:
-                foreach (CellAddress addr in range.Range.Addresses())
-                {
-                    AddIfInBounds(addr, deps, rowCount, columnCount);
-                }
+            switch (node)
+            {
+                case CellReferenceNode c:
+                    AddIfInBounds(c.Address, deps, rowCount, columnCount);
+                    break;
+                case RangeNode range:
+                    foreach (CellAddress addr in range.Range.AddressesWithin(rowCount, columnCount))
+                    {
+                        deps.Add((addr.Row * columnCount) + addr.Column);
+                    }
 
-                break;
-            case UnaryMinusNode u:
-                Walk(u.Operand, deps, rowCount, columnCount);
-                break;
-            case BinaryNode b:
-                Walk(b.Left, deps, rowCount, columnCount);
-                Walk(b.Right, deps, rowCount, columnCount);
-                break;
-            case FunctionCallNode f:
-                foreach (ExpressionNode arg in f.Arguments)
-                {
-                    Walk(arg, deps, rowCount, columnCount);
-                }
+                    break;
+                case UnaryMinusNode u:
+                    pending.Push(u.Operand);
+                    break;
+                case BinaryNode b:
+                    pending.Push(b.Left);
+                    pending.Push(b.Right);
+                    break;
+                case FunctionCallNode f:
+                    foreach (ExpressionNode arg in f.Arguments)
+                    {
+                        pending.Push(arg);
+                    }
 
-                break;
-            default:
-                break;
+                    break;
+                default:
+                    break;
+            }
         }
     }
 
-    private static void AddIfInBounds(CellAddress addr, List<int> deps, int rowCount, int columnCount)
+    private static void AddIfInBounds(CellAddress addr, ICollection<int> deps, int rowCount, int columnCount)
     {
         if (addr.Row >= 0 && addr.Row < rowCount && addr.Column >= 0 && addr.Column < columnCount)
         {

@@ -36,33 +36,35 @@ carry it further:
 
 ## Code
 
-- **The text** (`FilterState.ToQuery`, `:178`): `Product:Gizmos;Region:East,North;Amount~420–700`.
+- **The text** (`FilterState.ToQuery`, `:197`): `Product:Gizmos;Region:East,North;Amount~420–700`.
   `;` separates fields, `,` values, `:` a field from its values; a field set by `SetMatch` carries
   its label after `~`. Those characters and `%` are percent-encoded inside a name or value, so a value
   holding a comma reads back whole. `NavigationManager` escapes the whole text once more for the URL.
-- **Ranges survive** (`SetRange`, `:151`): a slicer's range was a predicate no text can carry. It is
+- **Ranges survive** (`SetRange`, `:170`): a slicer's range was a predicate no text can carry. It is
   now `SetRange(field, from, to)`, a `SetMatch` whose label is "from–to"; reading a `~` label back
   rebuilds the range from it (numbers, or ISO dates when neither bound is a number). `DxSlicer`'s
   number and date ranges call it, so their URL and bookmarks round-trip.
-- **Reading is a trust boundary** (`LoadQuery`, `:191`): the text comes from whoever sent the link.
+- **Reading is a trust boundary** (`LoadQuery`, `:210`): the text comes from whoever sent the link.
   It keeps at most 4096 characters, 32 fields and 200 values a field; it drops a name or value over
-  200 characters or holding a control or bidirectional-override character (`Unescape`, `:242`), a
+  200 characters or holding a control or bidirectional-override character (`Unescape`, `:261`), a
   field the page's `Fields` does not name, and a `~` label that is not a range. Values only ever
   reach the page as text (Blazor escapes it), never as markup. It replaces the selection and raises
   `Changed` once, and not at all when nothing differs.
 - **Keeping the URL in step** (`DxFilterUrl`): on load the URL's filters replace the state's
-  (`OnParametersSet`, `:90`); a URL without the parameter keeps the state, so an app-level one
-  carries over. After the first render (never while prerendering, `:101`) and on each change, `Write`
-  (`:106`) calls `NavigateTo(..., replace: true)`, so a filter change adds no history entry. A
+  (`OnParametersSet`, `DxFilterUrl.cs:78`); a URL without the parameter keeps the state, so an app-level one
+  carries over. After the first render (never while prerendering, `:105`) and on each change, `Write`
+  (`:110`) calls `NavigateTo(..., replace: true)`, so a filter change adds no history entry. A
   navigation to the same path (a link, Back or Forward) reads the URL again (`OnLocationChanged`,
-  `:123`); one to another path is left alone, because the router is about to replace the page and an
-  app-level state must not be cleared by the page it is leaving.
-- **Drill-through** (`Link`, `:48`): copies the filters through their text, sets the field drilled
+  `:128`); one to another path is left alone, because the router is about to replace the page and an
+  app-level state must not be cleared by the page it is leaving. On Blazor Server the browser
+  confirms each write a round trip later; the confirmation of a write that a newer one has replaced
+  is ignored (`Read`, `:130`), so it cannot undo the newer change.
+- **Drill-through** (`Link`, `:52`): copies the filters through their text, sets the field drilled
   through to its value, and appends them to the page's URL. The page's own state does not change.
   A page with a fragment (`#`) or its own filter parameter throws `ArgumentException`.
-- **Bookmarks** (`DxFilterBookmarks`): `Save` (`:42`) stores `ToQuery()` under the typed name (the
+- **Bookmarks** (`DxFilterBookmarks`): `SaveAsync` (`DxFilterBookmarks.cs:42`) stores `ToQuery()` under the typed name (the
   same name replaces it; no name picks the first free "Bookmark n", `:46`); a bookmark's button calls
-  `LoadQuery` (`:62`); × deletes it (`:69`). `Bookmarks` is any `IList<FilterBookmark>`: by default
+  `LoadQuery` (`:64`); × deletes it (`:69`). `Bookmarks` is any `IList<FilterBookmark>`: by default
   the component's own, or one the app keeps, and `BookmarksChanged` hands it over to persist.
 
 ## Why (accessibility + non-negotiables)
@@ -84,7 +86,7 @@ carry it further:
   through JS interop would skip it if it ever shows.
 - **Verified by** [`FilterUrlTests.cs`](../../tests/BlazorDX.Components.Tests/FilterUrlTests.cs)
   (round trip with separators inside values and ranges, every bound of the trust boundary, markup in a
-  value, load, replace, same-path and other-path navigations, a range slicer from the URL, the
+  value, load, replace, a write confirmed late, same-path and other-path navigations, a range slicer from the URL, the
   drill-through link read back, bookmarks), [`FilterUrlE2ETests.cs`](../../tests/BlazorDX.E2E.Tests/FilterUrlE2ETests.cs)
   (history length and focus across a tick, a reload, drill-through, slicers and bookmarks shared by
   two pages) and the axe gate on `/filter-url`, `/filter-url?dir=rtl` and `/filter-url/orders` in

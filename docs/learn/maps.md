@@ -173,15 +173,17 @@ of interest.
 
 - **One tab stop, virtual focus (ADR 0012).** The SVG is a `role="application"` with
   `aria-activedescendant`, as the charts are: arrow keys, Home and End move through the regions,
-  then the points; Enter, Space or a click raises `OnSelected`. The SVG carries `data-dx-nav-keys`,
-  so the library's nav-keys listener (`BlazorDX.Components.lib.module.js`) cancels the page
-  scroll of exactly those keys and never Tab, so focus can always leave the map (WCAG 2.1.2). The focused shape gets a thick outline in the text colour, redrawn on top of
+  then the points, and open the active mark's tooltip; Ctrl+H shows or hides it, and Escape closes
+  it and leaves the marks. Enter, Space or a click raises `OnSelected`; Ctrl+Enter, Ctrl+Space or
+  Ctrl+click (Cmd+click on a Mac) set `MultiSelect`. The SVG's `data-dx-nav-keys` names the keys it uses, so the library's
+  listener (`BlazorDX.Components.lib.module.js`) cancels exactly those keys and never Tab, so focus can always leave the map (WCAG 2.1.2). The focused shape gets a thick outline in the text colour, redrawn on top of
   its neighbours with a `<use>`; a region's ring stays under the bubbles.
 - **Highlight and selection (DX-19).** `Highlight` and `Selected` take region, point or postal-code
   ids, as the charts take keys ([cross-highlighting.md](cross-highlighting.md)): the marks a
   highlight leaves out fade and the held or selected ones are outlined in the text colour (rules in
-  `dx-map.css`). A mark is an image in the map's one tab stop and may not carry `aria-pressed`, so a
-  polite status names the selection and the highlight by their names ("Selected: Texas").
+  `dx-map.css`). With `OnSelected` a mark is a button, with `aria-pressed` once `Selected` is passed; without
+  it, an image in the map's one tab stop, which may not carry it. Either way a polite status names the selection and the
+  highlight by their names ("Selected: Texas").
 - **Typeahead.** With 177 countries, stepping is slow, so a letter moves to the next region or
   point whose name starts with it (in any case), and pressing it again cycles through them; a key
   with Ctrl, Alt or Meta is left to the browser, and the listener never cancels a letter.

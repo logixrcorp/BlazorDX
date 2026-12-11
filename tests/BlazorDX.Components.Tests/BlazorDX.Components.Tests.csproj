@@ -13,6 +13,9 @@
     <ProjectReference Include="..\..\src\BlazorDX.Components\BlazorDX.Components.csproj" />
     <ProjectReference Include="..\..\src\BlazorDX.Documents\BlazorDX.Documents.csproj" />
     <ProjectReference Include="..\..\src\BlazorDX.Htmx\BlazorDX.Htmx.csproj" />
+    <!-- DemoSampleTests checks the /reports and /powerbi code samples against these. -->
+    <ProjectReference Include="..\..\src\BlazorDX.Integrations.PowerBI\BlazorDX.Integrations.PowerBI.csproj" />
+    <ProjectReference Include="..\..\src\BlazorDX.Integrations.Reporting\BlazorDX.Integrations.Reporting.csproj" />
     <ProjectReference Include="..\..\src\BlazorDX.SourceGen\BlazorDX.SourceGen.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

@@ -32,8 +32,9 @@ public static class FormulaEngine
 {
     /// <summary>
     /// Parses and evaluates a single formula against <paramref name="grid"/>. A
-    /// leading <c>=</c> is optional. A syntax error resolves to <c>#NAME?</c> rather
-    /// than throwing, so callers always receive a value.
+    /// leading <c>=</c> is optional. A syntax error, or a formula past Excel's limits (8,192
+    /// characters, 64 levels of nesting), resolves to <c>#NAME?</c> rather than throwing, so
+    /// callers always receive a value.
     /// </summary>
     public static CellValue Evaluate(string formula, ICellGrid grid)
     {

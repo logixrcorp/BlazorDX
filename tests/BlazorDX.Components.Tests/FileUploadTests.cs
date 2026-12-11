@@ -27,6 +27,24 @@ public sealed class FileUploadTests : AsyncBunitContext
     }
 
     [Fact]
+    public void A_selection_over_MaxFiles_keeps_the_first_MaxFiles_files()
+    {
+        // CO-05: GetMultipleFiles(MaxFiles) throws past the limit, so the selection was dropped (and the list emptied).
+        IReadOnlyList<IBrowserFile>? captured = null;
+        IRenderedComponent<DxFileUpload> upload = Render<DxFileUpload>(p => p
+            .Add(u => u.MaxFiles, 2)
+            .Add(u => u.OnFilesSelected, EventCallback.Factory.Create<IReadOnlyList<IBrowserFile>>(this, f => captured = f)));
+
+        upload.FindComponent<InputFile>().UploadFiles(
+            InputFileContent.CreateFromText("a", "a.txt"),
+            InputFileContent.CreateFromText("b", "b.txt"),
+            InputFileContent.CreateFromText("c", "c.txt"));
+
+        Assert.Equal(["a.txt", "b.txt"], captured?.Select(f => f.Name));
+        Assert.Equal(2, upload.FindAll(".dx-upload-item").Count);
+    }
+
+    [Fact]
     public void Removing_a_file_drops_it_from_the_list()
     {
         IRenderedComponent<DxFileUpload> upload = Render<DxFileUpload>();

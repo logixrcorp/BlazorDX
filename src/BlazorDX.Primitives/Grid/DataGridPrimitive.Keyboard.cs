@@ -9,7 +9,9 @@ namespace BlazorDX.Primitives.Grid;
 /// 1000-line cap — this is the navigation concern, not the data concern.
 ///
 /// The active cell is addressed by a slot position (into the full, virtualized
-/// slot list) plus a display-column position. Focus stays on the grid body and
+/// slot list, whichever mode fills it: Items, a remote window or server groups) plus a
+/// display-column position. A group header is a slot too, so the arrows reach it and
+/// Right/Left open and close it. Focus stays on the grid body and
 /// the active cell is pointed to with <c>aria-activedescendant</c>, so navigation
 /// works regardless of which rows are currently realized in the DOM. When the
 /// active cell crosses the rendered window the grid scrolls it back into view.
@@ -24,7 +26,8 @@ public partial class DataGridPrimitive<TRow>
     /// <summary>
     /// When true, the grid supports arrow-key cell navigation: arrows move the
     /// active cell, Home/End jump to the row edges, Ctrl+Home/End to the grid
-    /// corners, and PageUp/PageDown move by a viewport.
+    /// corners, and PageUp/PageDown move by a viewport. Up and Down also stop on
+    /// group headers, where Right opens a closed group and Left closes an open one.
     /// </summary>
     [Parameter] public bool KeyboardNavigation { get; set; }
 
@@ -32,20 +35,30 @@ public partial class DataGridPrimitive<TRow>
     protected string ActiveCellId => $"{ContainerId}-active";
 
     /// <summary>The original data-row index of the active cell, or -1 when none.</summary>
-    protected int ActiveRow =>
-        activeSlot >= 0 && activeSlot < slots.Count && !slots[activeSlot].IsGroupHeader
-            ? slots[activeSlot].RowIndex
-            : -1;
+    protected int ActiveRow => HasActiveSlot && !SlotAt(activeSlot).IsGroupHeader ? SlotAt(activeSlot).RowIndex : -1;
+
+    /// <summary>The group index of the active group header, or -1 when the active cell is not one.</summary>
+    protected int ActiveGroup => HasActiveSlot && SlotAt(activeSlot).IsGroupHeader ? SlotAt(activeSlot).GroupIndex : -1;
 
     /// <summary>The display-column position of the active cell, or -1 when none.</summary>
     protected int ActiveColumn => activeColumn;
 
-    /// <summary>Whether keyboard navigation is on and an active cell currently exists.</summary>
-    protected bool HasActiveCell => KeyboardNavigation && ActiveRow >= 0 && activeColumn >= 0;
+    /// <summary>Whether keyboard navigation is on and an active cell (or group header) currently exists.</summary>
+    protected bool HasActiveCell => KeyboardNavigation && HasActiveSlot && activeColumn >= 0;
 
     /// <summary>Whether the cell at (row, display column) is the active cell.</summary>
     protected bool IsActiveCell(int rowIndex, int displayColumn) =>
         KeyboardNavigation && rowIndex == ActiveRow && displayColumn == activeColumn;
+
+    /// <summary>Whether the header of group <paramref name="groupIndex"/> is the active cell.</summary>
+    protected bool IsActiveGroup(int groupIndex) => KeyboardNavigation && groupIndex == ActiveGroup;
+
+    private bool HasActiveSlot => activeSlot >= 0 && activeSlot < SlotCount;
+
+    // The slot at a position of the list the grid renders: Items' slots, a remote window's rows
+    // (one per absolute index) or the server groups' headers and loaded rows.
+    private GridRowSlot SlotAt(int position) =>
+        RemoteGrouped ? remoteGroupSlots[position] : RemoteMode ? new GridRowSlot(false, -1, position) : slots[position];
 
     /// <summary>
     /// Re-anchors the active cell onto a real, visible data cell after the data or
@@ -65,7 +78,7 @@ public partial class DataGridPrimitive<TRow>
             activeColumn = FirstVisibleColumnPosition();
         }
 
-        if (activeSlot < 0 || activeSlot >= slots.Count || slots[activeSlot].IsGroupHeader)
+        if (!HasActiveSlot)
         {
             activeSlot = FirstDataSlot();
         }
@@ -80,7 +93,16 @@ public partial class DataGridPrimitive<TRow>
             return;
         }
 
+        // On a group header, Right opens a closed group and Left closes an open one.
+        if (ActiveGroup >= 0 && ((args.Key == "ArrowRight" && !GroupExpanded(ActiveGroup))
+            || (args.Key == "ArrowLeft" && GroupExpanded(ActiveGroup))))
+        {
+            await ToggleGroup(ActiveGroup);
+            return;
+        }
+
         int page = Math.Max(1, (ViewportHeight / RowHeight) - 1);
+
         switch (args.Key)
         {
             case "ArrowDown": MoveActiveRow(1); break;
@@ -130,73 +152,43 @@ public partial class DataGridPrimitive<TRow>
         }
     }
 
-    private void MoveActiveRow(int delta)
-    {
-        int dir = Math.Sign(delta);
-        if (dir == 0)
-        {
-            return;
-        }
+    // Every slot, group headers too, is a stop; at the top or bottom stay on the last reachable one.
+    private void MoveActiveRow(int delta) =>
+        activeSlot = SlotCount == 0 ? -1 : Math.Clamp(activeSlot + delta, 0, SlotCount - 1);
 
-        int position = activeSlot;
-        for (int step = 0; step < Math.Abs(delta); step++)
-        {
-            int next = NextDataSlot(position, dir);
-            if (next < 0)
-            {
-                break;   // hit the top/bottom; stay on the last reachable row
-            }
-
-            position = next;
-        }
-
-        activeSlot = position;
-    }
-
-    private int NextDataSlot(int from, int dir)
-    {
-        for (int i = from + dir; i >= 0 && i < slots.Count; i += dir)
-        {
-            if (!slots[i].IsGroupHeader)
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
+    // The first data slot, or the first group header when every group is closed (-1 when empty).
     private int FirstDataSlot()
     {
-        for (int i = 0; i < slots.Count; i++)
+        for (int i = 0; i < SlotCount; i++)
         {
-            if (!slots[i].IsGroupHeader)
+            if (!SlotAt(i).IsGroupHeader)
             {
                 return i;
             }
         }
 
-        return -1;
+        return SlotCount > 0 ? 0 : -1;
     }
 
+    // The last data slot, or the last group header when no group is open (-1 when empty).
     private int LastDataSlot()
     {
-        for (int i = slots.Count - 1; i >= 0; i--)
+        for (int i = SlotCount - 1; i >= 0; i--)
         {
-            if (!slots[i].IsGroupHeader)
+            if (!SlotAt(i).IsGroupHeader)
             {
                 return i;
             }
         }
 
-        return -1;
+        return SlotCount - 1;
     }
 
     private int SlotOfRow(int rowIndex)
     {
-        for (int i = 0; i < slots.Count; i++)
+        for (int i = 0; i < SlotCount; i++)
         {
-            if (!slots[i].IsGroupHeader && slots[i].RowIndex == rowIndex)
+            if (!SlotAt(i).IsGroupHeader && SlotAt(i).RowIndex == rowIndex)
             {
                 return i;
             }
@@ -246,8 +238,8 @@ public partial class DataGridPrimitive<TRow>
 
     // Scrolls the container so the active slot sits inside the viewport. The
     // current scroll position is approximated from the windowing state, so no
-    // extra interop round-trip is needed. A no-op off-browser, where there is no
-    // scroll position to set.
+    // extra interop round-trip is needed. Off-browser (Interactive Server) the Null
+    // bridge skips the scroll and logs that it did.
     private async Task EnsureActiveVisibleAsync()
     {
         if (activeSlot < 0)
@@ -276,10 +268,10 @@ public partial class DataGridPrimitive<TRow>
     }
 
     // Registers the JS keydown guard that suppresses native arrow/page scrolling
-    // (so cell navigation stays in control) without blocking text inputs. Browser-only.
+    // (so cell navigation stays in control) without blocking text inputs. Off-browser the Null bridge logs the skip.
     private async Task EnsureArrowSuppressionAsync()
     {
-        if (suppressKeysRegistered || !KeyboardNavigation || !OperatingSystem.IsBrowser())
+        if (suppressKeysRegistered || !KeyboardNavigation)
         {
             return;
         }

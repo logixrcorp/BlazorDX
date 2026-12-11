@@ -204,7 +204,8 @@ public sealed class ExportE2ETests(PlaywrightFixture fx)
         IPage page = await fx.NewPageAsync();
         try
         {
-            await page.GotoAsync($"{fx.BaseUrl}/charts?dir={dir}", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60_000 });
+            // The client render, once its draw-ins end: a bullet row's scale(0.96) holds its labels 24 px inside the svg.
+            await page.GotoInteractiveAsync($"{fx.BaseUrl}/charts?dir={dir}", ".dx-chart-svg");
 
             // Per label: its text, its box's left and right and its svg's, 1 when it reads RTL.
             string[] labels = await page.EvaluateAsync<string[]>(

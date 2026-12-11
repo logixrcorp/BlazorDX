@@ -34,7 +34,7 @@
 
     <h2 style="margin-top:32px">Orders</h2>
     <p class="dx-demo-meta">Showing @Rows.Count of @orders.Count orders.</p>
-    <DxDataGrid @key="gridKey" TRow="SaleRow" Items="Rows" Accessor="accessor" RowHeight="32" ViewportHeight="320" />
+    <DxDataGrid TRow="SaleRow" Items="Rows" Accessor="accessor" RowHeight="32" ViewportHeight="320" />
 </DxFilterScope>
 
 @code {
@@ -63,15 +63,11 @@
     private readonly FilterState filters = new();
     private string[] dates = [];
     private string[] amounts = [];
-    private int gridKey;
 
     protected override void OnInitialized()
     {
         dates = [.. orders.Select(keys["Date"])];
         amounts = [.. orders.Select(o => o.Amount).Distinct().Order().Select(a => a.ToString(CultureInfo.InvariantCulture))];
-
-        // DxDataGrid keeps its sort by row index, so it starts over when the filter changes its rows.
-        filters.Changed += () => gridKey++;
     }
 
     private IReadOnlyList<SaleRow> Rows => filters.Apply(orders, keys);

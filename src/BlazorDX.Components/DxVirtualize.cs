@@ -9,7 +9,8 @@ namespace BlazorDX.Components;
 /// keeping the DOM small for arbitrarily large lists. This is the grid's
 /// virtualization windowing, generalized into a reusable component for any
 /// fixed-height list (option lists, logs, timelines). Reuses the shared scroll/DOM
-/// bridge; off-browser it renders the initial window.
+/// bridge; off-browser it renders the initial window, and on Interactive Server the bridge
+/// logs that scrolling past it was skipped.
 /// </summary>
 /// <typeparam name="TItem">The item type.</typeparam>
 public sealed class DxVirtualize<TItem> : ComponentBase, IAsyncDisposable
@@ -120,7 +121,7 @@ public sealed class DxVirtualize<TItem> : ComponentBase, IAsyncDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || scrollSubscribed || !OperatingSystem.IsBrowser())
+        if (!firstRender || scrollSubscribed)
         {
             return;
         }

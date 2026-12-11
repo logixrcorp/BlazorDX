@@ -124,9 +124,9 @@ a.dx-btn { text-decoration: none; }
 body .dx-btn-secondary { border-color: var(--dx-control-border); }
 
 /* --- Component defaults the site changes ------------------------------ */
-/* Bars that show one measure share one hue, unless a point sets its own var(). Only a
-   single-series DxBarChart prints values on its bars. */
-.dx-chart-svg:has(.dx-bar-value) .dx-bar-rect:not([fill^="var"]) { fill: var(--dx-accent); }
+/* Bars that show one measure share one hue, unless a point sets its own var(). A bar chart that
+   prints values has one series, unless it is a stacked chart (ShowValues). */
+:not(.dx-stacked-chart) > .dx-chart-svg:has(.dx-bar-value) .dx-bar-rect:not([fill^="var"]) { fill: var(--dx-accent); }
 :is(.dx-figures, .app-cols) .dx-chart-svg { border: 0; border-radius: 0; }
 .dx-grid .dx-grid-group { background: var(--dx-surface-alt); }
 .dx-main :is(.dx-chat-role, .dx-docview-kind, .dx-docview-badge, .dx-cmdk-group) { text-transform: none; letter-spacing: 0; }
@@ -378,3 +378,49 @@ figcaption { margin-top: 10px; color: var(--dx-text-muted); font-size: 14px; }
 }
 @media (min-width: 1000px) { .app-mail { grid-template-columns: 160px 340px 1fr; } }
 @media (max-width: 719px) { .app-messages { max-height: 45vh; overflow: auto; } }   /* keeps the open message near */
+
+/* --- Sales report (/sales) --------------------------------------------- */
+.dx-main:has(.report) { max-width: 1440px; }
+.report {
+    --dx-accent: #00805a;
+    --dx-grid-accent: var(--dx-accent);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 24px;
+    padding: 12px;
+    border: 1px solid var(--dx-border);
+    border-radius: var(--dx-radius);
+    background: var(--dx-surface-alt);
+    font-size: 13px;
+}
+.report aside { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 4px 16px; align-content: start; }
+.report .dx-filterbar { grid-column: 1 / -1; min-height: 40px; margin: 0; }
+.report .dx-slicer { min-width: 0; padding: 4px; border: 0; background: none; gap: 2px; }
+.report .dx-slicer-label { font-size: 14px; }
+.report :is(.dx-slicer-search, .dx-slicer-bar) { display: none; }   /* four short lists: the filter bar clears them */
+.report-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.report-page > * { min-width: 0; margin: 0; }
+.report-page > div { display: grid; }
+.report-page > section { box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--dx-border); border-radius: var(--dx-radius); background: var(--dx-surface); }
+.report-page h2 { margin: 0 0 8px; font-size: 14px; }
+.report .dx-card { box-shadow: none; }
+.report .dx-kpi-change { font-size: 12.5px; }
+.report .dx-pivot { width: 100%; }
+.report .dx-pivot :is(th, td) { padding-block: 5px; }
+.report :is(.dx-chart-svg, .dx-map-svg) { border: 0; border-radius: 0; }
+.report .dx-pie-legend { flex-flow: row wrap; gap: 4px 16px; font-size: 12px; }
+.report-scroll { margin: -4px; padding: 4px; overflow-x: auto; }   /* as .dx-demo-chart, but the chart may grow with its card */
+.report-scroll[style] > * { min-inline-size: calc(var(--w) * 0.75); max-inline-size: calc(var(--w) * 1.4); margin-inline: auto; }
+.report .dx-small-multiples-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.report-off .dx-bar-rect { opacity: 0.3; }
+.report aside > p { margin: 0; font-weight: 600; }
+@media (min-width: 600px) {
+    .report-page { grid-template-columns: repeat(24, minmax(0, 1fr)); }
+    .report-page > * { grid-column: span var(--m, 24); }
+}
+@media (min-width: 1100px) { .report-page > * { grid-column: span var(--c); } }
+@media (min-width: 1360px) {
+    .report { grid-template-columns: 150px minmax(0, 1fr); }
+    .report aside { grid-template-columns: 1fr; gap: 12px; }
+}

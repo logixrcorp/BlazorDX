@@ -102,4 +102,33 @@ public sealed class MarkdownRendererTests
         // ...while a genuine relative path still renders a link.
         Assert.Contains("<a href=\"/path\"", Render("[x](/path)"));
     }
+
+    // CO-06: "/<tab>/evil.example" passed as a relative path; a browser drops the tab and goes off-site.
+    [Theory]
+    [MemberData(nameof(HostileUrls.Script), MemberType = typeof(HostileUrls))]
+    [MemberData(nameof(HostileUrls.OffOrigin), MemberType = typeof(HostileUrls))]
+    public void Links_a_browser_reads_as_a_script_or_another_site_are_dropped(string hostile)
+    {
+        string html = Render($"[x]({hostile})");
+        Assert.DoesNotContain("<a", html);
+        Assert.Contains("x", html);
+    }
+
+    // CO-06: emphasis ran over the finished link markup, href values included, and inside snake_case words.
+    [Fact]
+    public void Emphasis_never_lands_inside_a_url_or_a_snake_case_word()
+    {
+        Assert.Contains("<a href=\"https://example.com/a_b_c\" rel=\"noopener noreferrer\">docs</a>",
+            Render("[docs](https://example.com/a_b_c)"));
+        Assert.Contains("<a href=\"/docs/my_doc\" rel=\"noopener noreferrer\">my_doc</a>",
+            Render("[my_doc](/docs/my_doc)"));
+        Assert.Contains("<a href=\"https://x.io/a*b*c\" rel=\"noopener noreferrer\">the <em>one</em> api</a>",
+            Render("[the *one* api](https://x.io/a*b*c)"));
+        Assert.Equal("<p>Call query_orders_v2 or my_tool_name.</p>", Render("Call query_orders_v2 or my_tool_name."));
+
+        // Emphasis around a whole link, and underscore emphasis between non-word characters, still render.
+        Assert.Contains("<strong><a href=\"https://x.io/a_b\" rel=\"noopener noreferrer\">Docs</a></strong>",
+            Render("**[Docs](https://x.io/a_b)**"));
+        Assert.Contains("(<em>see</em>)", Render("(_see_)"));
+    }
 }

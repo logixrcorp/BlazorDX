@@ -13,7 +13,11 @@ namespace BlazorDX.Components;
 /// <see cref="ChartPoint.Y"/>). Pure SVG. Styling is token-driven (see dx-chart.css).
 /// </summary>
 /// <remarks>
-/// Selection is a progressive enhancement — see <see cref="DxBarChart"/>'s remarks.
+/// The chart is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+/// the dots, and the active or hovered dot shows its tooltip. Wiring <see cref="OnPointSelected"/>
+/// makes the dots buttons that a click, Enter or Space select; otherwise each is a named image.
+/// Until the page is interactive (static rendering, or before hydration), and inside another chart's tooltip, the chart is an image whose
+/// dots keep their SVG titles.
 /// Rectangular (both-axes) zoom/pan is a separate progressive enhancement, opt in via
 /// <see cref="Zoomable"/> — wheel to zoom (uniform on both axes, center-anchored),
 /// drag to brush-zoom into a region, Shift+drag to pan, keyboard alternative. See
@@ -21,10 +25,9 @@ namespace BlazorDX.Components;
 /// <see cref="DxLineChart"/>/<see cref="DxAreaChart"/> (X-only, since Y always covers
 /// the full dataset for those), a scatter plot's X and Y are both genuinely
 /// continuous, so this crops the SVG <c>viewBox</c> on both axes via
-/// <see cref="ChartRectZoomPrimitive"/>. When <see cref="Zoomable"/> and point
-/// selection are both wired, plain arrow keys/Home/End keep navigating points as
-/// before — zoom/pan then requires a modifier (Shift+Arrow pans, Ctrl+Arrow/+/-/Home
-/// zooms/resets).
+/// <see cref="ChartRectZoomPrimitive"/>. The plain arrow keys, Home and End stay the dots';
+/// zoom/pan takes a modifier or a key of its own (Shift+Arrow pans, Ctrl+ArrowUp/ArrowDown,
+/// + and - zoom, Ctrl+Home and 0 reset).
 /// </remarks>
 public sealed class DxScatterChart : ComponentBase
 {
@@ -56,6 +59,10 @@ public sealed class DxScatterChart : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// Raised on click or Enter/Space when a dot is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+    /// <see cref="ChartPointEventArgs.MultiSelect"/>.
+    /// </summary>
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointSelected { get; set; }
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
@@ -66,8 +73,43 @@ public sealed class DxScatterChart : ComponentBase
     /// <inheritdoc cref="DxBarChart.Selected"/>
     [Parameter] public IReadOnlySet<string>? Selected { get; set; }
 
-    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    /// <summary>
+    /// The tooltip's content for a dot, over its point (see <see cref="DxBarChart.TooltipTemplate"/>). It opens on
+    /// hover, when the arrow keys make the dot active, and on Ctrl+H; unset, the tooltip shows the dot's category where
+    /// it has one, and its X and Y.
+    /// </summary>
     [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    /// <summary>
+    /// Whether a dot shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+    /// whose arrow keys move between its named dots; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a dot shows (see <see cref="DxBarChart.FieldNames"/>): <see cref="ChartField.Category"/>
+    /// where it has one, then <see cref="ChartField.X"/> and <see cref="ChartField.Y"/> ("Product: Widget, Price: 4.5,
+    /// Units: 820"). Null (the default) shows the same values without names ("Widget (4.5, 820)", or "(4.5, 820)" for a
+    /// dot without a category).
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the Y values the chart's labels and default tooltips show (X keeps <c>#,0.##</c>), as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
 
     private readonly ChartTip<ChartPoint> tip;
 
@@ -81,8 +123,6 @@ public sealed class DxScatterChart : ComponentBase
     [Parameter] public EventCallback<ChartZoomChanged2DEventArgs> OnZoomChanged2D { get; set; }
 
     [Inject] private IChartZoomInterop ChartZoomInterop { get; set; } = default!;
-
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     protected override void OnParametersSet()
     {
@@ -108,43 +148,36 @@ public sealed class DxScatterChart : ComponentBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        bool interactive = Interactive;
-        bool active = interactive || Zoomable;
         bool zoomed = zoom.IsZoomed;
+        bool zooms = Zoomable && InTooltip is null;   // a chart in a tooltip is a picture
 
         builder.OpenElement(0, "div");
         builder.AddAttribute(1, "class", $"dx-chart {Class}".TrimEnd());
 
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "id", chartId);
-        builder.AddAttribute(4, "class", Zoomable ? "dx-chart-svg dx-chart-zoomable" : "dx-chart-svg");
+        builder.AddAttribute(4, "class", zooms ? "dx-chart-svg dx-chart-zoomable" : "dx-chart-svg");
         builder.AddAttribute(5, "viewBox", ViewBox());
         builder.AddAttribute(6, "width", Width);
         builder.AddAttribute(7, "height", Height);
         builder.AddAttribute(8, "preserveAspectRatio", "none");
-        builder.AddAttribute(9, "role", active ? "application" : "img");
         builder.AddAttribute(10, "aria-label",
             zoomed ? $"Scatter plot of {Points.Count} points, zoomed in" : $"Scatter plot of {Points.Count} points");
 
-        if (active)
-        {
-            builder.AddAttribute(11, "tabindex", "0");
-            if (interactive && selection.HasActive)
-            {
-                builder.AddAttribute(12, "aria-activedescendant", PointId(selection.ActiveIndex));
-            }
-
-            builder.AddAttribute(13, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddAttribute(14, "data-dx-nav-keys", string.Empty);
-            tip.Focus(builder, 114, this);
-        }
-
-        if (Zoomable)
+        // Before Target: the attribute diff walks sequence numbers in rising order, so one written after Target's 109..115
+        // is dropped in the browser when Target's attributes change (Escape drops aria-activedescendant).
+        if (zooms)
         {
             builder.AddAttribute(15, "onwheel", EventCallback.Factory.Create<WheelEventArgs>(this, OnWheel));
             builder.AddEventPreventDefaultAttribute(16, "onwheel", true);
             builder.AddAttribute(17, "ondblclick", EventCallback.Factory.Create(this, ResetAsync));
+        }
 
+        tip.Target(builder, 109, this, () => RendererInfo, InTooltip, ShowTooltips, Points.Count, PointId,
+            OnPointSelected.HasDelegate ? SelectAsync : null, OnPointHovered.HasDelegate ? HoverAsync : null, zooms ? OnKeyDownAsync : null);
+
+        if (zooms)
+        {
             builder.OpenElement(18, "rect");
             builder.AddAttribute(19, "class", "dx-chart-zoom-surface");
             builder.AddAttribute(20, "x", 0);
@@ -161,7 +194,7 @@ public sealed class DxScatterChart : ComponentBase
 
         if (Points.Count > 0)
         {
-            BuildPoints(builder, interactive);
+            BuildPoints(builder);
         }
 
         if (isBrushing)
@@ -223,7 +256,7 @@ public sealed class DxScatterChart : ComponentBase
         }
     }
 
-    private void BuildPoints(RenderTreeBuilder builder, bool interactive)
+    private void BuildPoints(RenderTreeBuilder builder)
     {
         for (int i = 0; i < Points.Count; i++)
         {
@@ -231,20 +264,9 @@ public sealed class DxScatterChart : ComponentBase
             double cx = ProjectX(point.X);
             double cy = ProjectY(point.Y);
 
-            string css = "dx-scatter-dot dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(point), point.Series);
-            if (interactive && selection.IsActive(i))
-            {
-                css += " dx-chart-mark-active";
-            }
-
-            if (interactive && selection.IsHovered(i))
-            {
-                css += " dx-chart-mark-hovered";
-            }
-
             builder.OpenElement(70, "circle");
             builder.SetKey(i);
-            builder.AddAttribute(71, "class", css);
+            builder.AddAttribute(71, "class", "dx-scatter-dot dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(point), point.Series) + tip.State(i));
             builder.AddAttribute(72, "cx", F(cx));
             builder.AddAttribute(73, "cy", F(cy));
             builder.AddAttribute(74, "r", F(Radius));
@@ -254,23 +276,21 @@ public sealed class DxScatterChart : ComponentBase
                 builder.AddAttribute(75, "fill", fill);
             }
 
-            if (interactive)
+            string pair = ChartSeries.Pair(point.X, point.Y, ValueFormat, Culture);
+            string label = FieldNames is null
+                ? point.Category is { } category ? $"{category} {pair}" : pair
+                : ChartSeries.Label(S, FieldNames, (ChartField.Category, point.Category), (ChartField.X, ChartSeries.Num(point.X, null, Culture)), (ChartField.Y, Num(point.Y)));
+            bool titled = tip.Point(builder, 176, this, i, PointId(i), point, label, TooltipTemplate is not null);
+            if (tip.Selects)
             {
-                int captured = i;
-                string label = ChartSeries.Pair(point.X, point.Y);
-                builder.AddAttribute(76, "id", PointId(i));
-                builder.AddAttribute(177, "role", "button");
-                builder.AddAttribute(77, "aria-label", label);
                 ChartSeries.Pressed(builder, 277, Selected, ChartSeries.Key(point), point.Series);
-                builder.AddAttribute(78, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
-                builder.AddAttribute(79, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
-                builder.AddAttribute(80, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
-                if (tip.Mark(builder, 180, i, point, label, TooltipTemplate is not null))
-                {
-                    builder.OpenElement(81, "title");
-                    builder.AddContent(82, label);
-                    builder.CloseElement();
-                }
+            }
+
+            if (titled)
+            {
+                builder.OpenElement(81, "title");
+                builder.AddContent(82, label);
+                builder.CloseElement();
             }
 
             builder.CloseElement();
@@ -482,98 +502,54 @@ public sealed class DxScatterChart : ComponentBase
         return (x, y, Math.Abs(sx1 - sx0), Math.Abs(sy1 - sy0));
     }
 
-    private async Task OnKeyDownAsync(KeyboardEventArgs args)
+    // The dots' keys first, as DxLineChart's: Ctrl+H, Escape, and the plain arrows, Home and End; then Enter and Space,
+    // which select the active dot where the chart selects. Shift+arrows pan; Ctrl+ArrowUp/ArrowDown, + and - zoom;
+    // Ctrl+Home and 0 reset.
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
     {
-        if (Interactive)
+        if (tip.Toggle(e) || (!e.ShiftKey && !e.CtrlKey && tip.Key(e)))
         {
-            // Modifier-gated zoom/pan takes priority so a modified arrow isn't ALSO
-            // treated as a (modifier-blind) selection move by ChartSelectionPrimitive.
-            if (Zoomable && (args.ShiftKey || args.CtrlKey) && await TryHandleZoomKeyModifiedAsync(args))
-            {
-                return;
-            }
-
-            if (tip.Escape(args) || selection.MoveActive(args.Key, Points.Count))
-            {
-                StateHasChanged();
-                return;
-            }
-
-            if ((args.Key is "Enter" or " ") && selection.HasActive)
-            {
-                await SelectAsync(selection.ActiveIndex);
-            }
-
+            await RevealAsync();
             return;
         }
 
-        if (Zoomable)
+        if (e.Key is "Enter" or " ")
         {
-            await HandleZoomKeyPlainAsync(args);
+            await tip.KeyDownAsync(e);
+            return;
         }
-    }
 
-    // Not interactive: plain arrows pan (Left/Right = X, Up/Down = Y), +/-/Ctrl+ArrowUp/Down
-    // zoom, Home/0 reset -- the DxLineChart scheme extended to two axes.
-    private Task HandleZoomKeyPlainAsync(KeyboardEventArgs e)
-    {
         switch (e.Key)
         {
-            case "ArrowLeft": zoom.PanByFraction(-0.1, 0); break;
-            case "ArrowRight": zoom.PanByFraction(0.1, 0); break;
+            case "ArrowLeft" when e.ShiftKey: zoom.PanByFraction(-0.1, 0); break;
+            case "ArrowRight" when e.ShiftKey: zoom.PanByFraction(0.1, 0); break;
+            case "ArrowUp" when e.ShiftKey: zoom.PanByFraction(0, 0.1); break;
+            case "ArrowDown" when e.ShiftKey: zoom.PanByFraction(0, -0.1); break;
             case "ArrowUp" when e.CtrlKey: zoom.ZoomIn(); break;
-            case "ArrowUp": zoom.PanByFraction(0, 0.1); break;
             case "ArrowDown" when e.CtrlKey: zoom.ZoomOut(); break;
-            case "ArrowDown": zoom.PanByFraction(0, -0.1); break;
             case "+" or "=": zoom.ZoomIn(); break;
             case "-" or "_": zoom.ZoomOut(); break;
-            case "Home" or "0": zoom.Reset(); break;
-            default: return Task.CompletedTask;
+            case "Home" when e.CtrlKey: zoom.Reset(); break;
+            case "0": zoom.Reset(); break;
+            default:   // a modified key no zoom uses moves the active mark, as DxLineChart's does
+                if (tip.Key(e))
+                {
+                    await RevealAsync();
+                }
+
+                return;
         }
 
-        return RaiseZoomChangedAsync();
+        await RaiseZoomChangedAsync();
     }
 
-    // Interactive: plain arrows/Home/End are reserved for selection.MoveActive (handled by
-    // the caller). Zoom/pan needs a modifier: Shift+Arrow pans, Ctrl+ArrowUp/Down (or
-    // Ctrl+/-) zooms, Ctrl+Home resets. Returns whether the key was handled.
-    private async Task<bool> TryHandleZoomKeyModifiedAsync(KeyboardEventArgs e)
-    {
-        bool handled = true;
-
-        if (e.ShiftKey)
-        {
-            switch (e.Key)
-            {
-                case "ArrowLeft": zoom.PanByFraction(-0.1, 0); break;
-                case "ArrowRight": zoom.PanByFraction(0.1, 0); break;
-                case "ArrowUp": zoom.PanByFraction(0, 0.1); break;
-                case "ArrowDown": zoom.PanByFraction(0, -0.1); break;
-                default: handled = false; break;
-            }
-        }
-        else if (e.CtrlKey)
-        {
-            switch (e.Key)
-            {
-                case "ArrowUp" or "+" or "=": zoom.ZoomIn(); break;
-                case "ArrowDown" or "-" or "_": zoom.ZoomOut(); break;
-                case "Home" or "0": zoom.Reset(); break;
-                default: handled = false; break;
-            }
-        }
-        else
-        {
-            handled = false;
-        }
-
-        if (handled)
-        {
-            await RaiseZoomChangedAsync();
-        }
-
-        return handled;
-    }
+    // A key made a dot active that the zoom leaves outside the view: pan to it, as DxLineChart does. Its place on each
+    // axis is where the viewBox reads its drawn centre (the projection pads the plot, the viewBox does not); | pans both.
+    private Task RevealAsync() =>
+        tip.Reveal(zoom.X, i => zoom.X.DataMin + (ProjectX(Points[i].X) / Width * (zoom.X.DataMax - zoom.X.DataMin)))
+            | tip.Reveal(zoom.Y, i => zoom.Y.DataMin + ((Height - ProjectY(Points[i].Y)) / Height * (zoom.Y.DataMax - zoom.Y.DataMin)))
+            ? RaiseZoomChangedAsync()
+            : Task.CompletedTask;
 
     private Task ResetAsync()
     {
@@ -587,24 +563,16 @@ public sealed class DxScatterChart : ComponentBase
                 zoom.X.VisibleMin, zoom.X.VisibleMax, zoom.Y.VisibleMin, zoom.Y.VisibleMax, zoom.IsZoomed))
             : Task.CompletedTask;
 
-    // ---- Selection / hover (unchanged) ----
+    // ---- Selection / hover ----
 
     private string PointId(int index) => $"{chartId}-p{index}";
 
-    private Task SelectAsync(int index)
-    {
-        selection.SetActive(index, Points.Count);
-        return OnPointSelected.HasDelegate
-            ? OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, Points[index]))
-            : Task.CompletedTask;
-    }
+    private Task SelectAsync(int index, bool multi) =>
+        OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, Points[index]) { MultiSelect = multi });
 
     private Task HoverAsync(int index)
     {
-        selection.SetHovered(index);
         ChartPoint point = index >= 0 && index < Points.Count ? Points[index] : default;
-        return OnPointHovered.HasDelegate
-            ? OnPointHovered.InvokeAsync(new ChartPointEventArgs(index, point))
-            : Task.CompletedTask;
+        return OnPointHovered.InvokeAsync(new ChartPointEventArgs(index, point));
     }
 }

@@ -289,6 +289,13 @@ public sealed class DxReportViewerTests : BunitContext
         Assert.Equal("RenderEndpoint", ex.ParamName);
     }
 
+    // DI-16: backslashes, tabs and leading control characters got past the check, not past the browser.
+    [Theory]
+    [MemberData(nameof(HostileUrls.Script), MemberType = typeof(HostileUrls))]
+    [MemberData(nameof(HostileUrls.OffOrigin), MemberType = typeof(HostileUrls))]
+    public void IsRelativeUrl_refuses_what_a_browser_reads_as_a_scheme_or_another_origin(string hostile) =>
+        Assert.False(DxReportViewer.IsRelativeUrl(hostile));
+
     [Fact]
     public void Relative_paths_are_accepted_and_stay_same_origin()
     {

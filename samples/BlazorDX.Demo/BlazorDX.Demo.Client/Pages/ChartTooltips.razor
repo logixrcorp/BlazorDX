@@ -9,12 +9,12 @@
 <h1>BlazorDX chart tooltips</h1>
 
 <p class="dx-demo-meta">
-    Point at a mark, or Tab to a chart and move with the arrow keys (or Tab to a treemap's cell): a
-    tooltip opens next to the mark.
-    It stays while the pointer is on it, so the pointer can move onto it, and Escape closes it. It
-    never takes focus. A chart's <code>TooltipTemplate</code> renders anything over the point,
-    another chart included (Power BI's report-page tooltip); without one, an interactive chart's
-    tooltip shows the mark's label. Every number here is made up.
+    Point at a mark, or Tab to a chart and move with the arrow keys: a tooltip opens next to the mark.
+    Each chart is one tab stop, as a Power BI visual is. Ctrl+H shows or hides the tooltip, and Escape
+    closes it and leaves the chart's marks. It stays while the pointer is on it, so the pointer can
+    move onto it, and it never takes focus. A chart's <code>TooltipTemplate</code> renders anything
+    over the point, another chart included (Power BI's report-page tooltip); without one, the tooltip
+    shows the mark's label. Every number here is made up.
 </p>
 
 <h2 id="revenue-by-region">Revenue by region, each region's quarters and months in its tooltip</h2>
@@ -69,6 +69,24 @@
             <TooltipTemplate>@string.Join(" › ", context.Path): @context.Node.Value.ToString("C0", Money)k</TooltipTemplate>
         </DxTreemap>
     </section>
+    <section>
+        <h2 id="field-names">Field names and multi-select</h2>
+        <p class="dx-demo-meta">
+            <code>FieldNames</code> names each value, as Power BI's default tooltip does. Click a bar to
+            select it; Ctrl+click, Ctrl+Enter or Ctrl+Space (Cmd+click on a Mac) adds it or takes it out.
+            The handler reads <code>MultiSelect</code>.
+        </p>
+        <DxBarChart Points="regionBars" Width="320" Height="200" FieldNames="regionFields" Selected="picked" OnPointSelected="Pick" />
+        <p class="dx-demo-meta">Selected: <strong>@(picked.Count == 0 ? "nothing yet" : string.Join(", ", picked))</strong></p>
+    </section>
+    <section>
+        <h2 id="tooltips-off">Tooltips off</h2>
+        <p class="dx-demo-meta">
+            <code>ShowTooltips="false"</code> shows no tooltip and no SVG title, as a Power BI visual's
+            Tooltips switch does. The chart is still one tab stop over named bars.
+        </p>
+        <DxBarChart Points="regionBars" Width="320" Height="200" ShowTooltips="false" />
+    </section>
 </div>
 
 @code {
@@ -112,6 +130,31 @@
     ]);
 
     private string selected = "nothing yet";
+
+    private static readonly Dictionary<ChartField, string> regionFields = new() { [ChartField.Category] = "Region", [ChartField.Y] = "Revenue" };
+
+    private readonly SortedSet<string> picked = new(StringComparer.Ordinal);
+
+    // Power BI's selection: a plain click selects the bar alone, or clears it when it is the only one selected; Ctrl adds
+    // the bar or takes it out.
+    private void Pick(ChartPointEventArgs e)
+    {
+        string region = e.Point.Category ?? string.Empty;
+        if (!e.MultiSelect)
+        {
+            bool again = picked.Count == 1 && picked.Contains(region);
+            picked.Clear();
+            if (again)
+            {
+                return;
+            }
+        }
+
+        if (!picked.Remove(region))
+        {
+            picked.Add(region);
+        }
+    }
 
     private static IReadOnlyList<ChartPoint> Quarters(Region region) =>
         [.. region.Months.Chunk(3).Select((q, i) => new ChartPoint(Category: "Q" + (i + 1).ToString(CultureInfo.InvariantCulture), Y: q.Sum()))];

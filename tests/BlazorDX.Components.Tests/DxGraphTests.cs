@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using BlazorDX.Components;
 using BlazorDX.Compute;
 using BlazorDX.Interop;
@@ -171,6 +172,49 @@ public sealed class DxGraphTests : AsyncBunitContext
 
         Assert.Empty(chart.FindAll("rect.dx-bar-rect"));
         Assert.Single(chart.FindAll("polyline.dx-chart-line"));
+    }
+
+    // Every kind that shows tooltips: all but the sparkline and the gauges.
+    public static TheoryData<GraphKind> TipKinds =>
+        [.. Enum.GetValues<GraphKind>().Except([GraphKind.Sparkline, GraphKind.RadialGauge, GraphKind.LinearGauge])];
+
+    // DxGraph hands ShowTooltips, FieldNames and the template for its data's shape to the kind it renders (ADR 0022).
+    [Theory]
+    [MemberData(nameof(TipKinds))]
+    public void DxGraph_passes_ShowTooltips_FieldNames_and_its_tooltip_template_to_its_kind(GraphKind kind)
+    {
+        IRenderedComponent<DxGraph> named = Draw(kind, p => p
+            .Add(c => c.FieldNames, new Dictionary<ChartField, string> { [ChartField.Y] = "Sales" })
+            .Add(c => c.TooltipTemplate, _ => b => b.AddContent(0, "point template"))
+            .Add(c => c.TreeTooltipTemplate, _ => b => b.AddContent(0, "node template")));
+        IElement mark = named.Find("[role=application] [aria-label]");
+        Assert.Contains("Sales: ", mark.GetAttribute("aria-label"), StringComparison.Ordinal);
+        mark.MouseOver();
+        Assert.Equal(
+            kind is GraphKind.Treemap or GraphKind.Sunburst ? "node template" : "point template",
+            named.Find(".dx-chart-tip[role=tooltip]").TextContent);
+
+        Assert.NotEmpty(Draw(kind, _ => { }).FindAll("title"));
+        Assert.Empty(Draw(kind, p => p.Add(c => c.ShowTooltips, false)).FindAll("title"));
+    }
+
+    // Data every kind with tooltips draws two marks or more from: a candle's prices, a radar's three axes, a stacked bar's
+    // categories, a tree and raw values.
+    private IRenderedComponent<DxGraph> Draw(GraphKind kind, Action<ComponentParameterCollectionBuilder<DxGraph>> more)
+    {
+        IRenderedComponent<DxGraph> chart = Render<DxGraph>(p =>
+        {
+            p.Add(c => c.Kind, kind)
+                .Add(c => c.Points, [new(X: 0, Y: 10, Category: "A", Series: "S1", Y2: 12, Y3: 9, Y4: 11), new(X: 1, Y: 20, Category: "B", Series: "S1", Y2: 22, Y3: 19, Y4: 21)])
+                .Add(c => c.Axes, ["A", "B", "C"])
+                .Add(c => c.Categories, ["A", "B"])
+                .Add(c => c.Root, new ChartTreeNode("All", Children: [new("East", 3), new("West", 4)]))
+                .Add(c => c.RawValues, [1, 2, 2, 3, 5])
+                .Add(c => c.Bins, 2);
+            more(p);
+        });
+        chart.WaitForAssertion(() => Assert.True(chart.FindAll("[role=application] [aria-label]").Count >= 2));   // a line draws after its downsample
+        return chart;
     }
 
     [Fact]

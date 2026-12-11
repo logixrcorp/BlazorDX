@@ -20,14 +20,18 @@ public readonly record struct DrillDownContext(
 /// inside the drilled path into one point per value of the current level, the child chart's
 /// selection drills into a value, and a <see cref="DxBreadcrumbs"/> trail climbs back. Each level
 /// change is announced in a polite live region. Inside a <see cref="DxFilterScope"/> it writes the
-/// path there (one field per drilled level, named after it), so the other visuals filter to it;
-/// it owns those fields, and clears a level the scope no longer holds (a removed chip) and every
-/// level below. Styling: dx-drilldown.css with dx-structure.css's breadcrumbs.
+/// path there (one field per drilled level, named after it), so the other visuals filter to it.
+/// Climbing clears only what drilling wrote: a filter a slicer, a chart, a bookmark or the URL set
+/// on a level's field stays. A level the scope no longer holds (a removed chip) climbs it.
+/// Styling: dx-drilldown.css with dx-structure.css's breadcrumbs.
 /// </summary>
 /// <typeparam name="TRow">The row type.</typeparam>
 public sealed class DxDrillDown<TRow> : ComponentBase
 {
     private readonly List<string> path = [];
+
+    // What drilling wrote to the scope, by field: the value, and the selection it made there.
+    private readonly Dictionary<string, (string Value, IReadOnlySet<string> Selection)> written = [];
     private string announcement = string.Empty;
 
     /// <summary>The rows to aggregate; values appear in first-seen order, so pass them sorted.</summary>
@@ -76,10 +80,6 @@ public sealed class DxDrillDown<TRow> : ComponentBase
         {
             Climb(keep);
         }
-        else
-        {
-            ClearBelow();
-        }
     }
 
     private void Drill(ChartPointEventArgs selected)
@@ -89,23 +89,29 @@ public sealed class DxDrillDown<TRow> : ComponentBase
             return;
         }
 
+        string field = Levels[path.Count].Name;
+        IReadOnlySet<string>? before = Filters?.Values(field);
         path.Add(value);
         Announce();
-        Filters?.Set(Levels[path.Count - 1].Name, [value]);
+        Filters?.Set(field, [value]);
+        if (Filters?.Values(field) is { } selection && !ReferenceEquals(selection, before))
+        {
+            written[field] = (value, selection);
+        }
     }
 
     private void Climb(int depth)
     {
         path.RemoveRange(depth, path.Count - depth);
         Announce();
-        ClearBelow();
-    }
-
-    private void ClearBelow()
-    {
-        for (int i = path.Count; i < Levels.Count; i++)
+        foreach (string field in written.Keys.Except(Levels.Take(depth).Select(l => l.Name)).ToArray())
         {
-            Filters?.Clear(Levels[i].Name);
+            // The same set, so no one has set the field since (even to the same value), and no Toggle has changed it.
+            if (written.Remove(field, out (string Value, IReadOnlySet<string> Selection) own)
+                && ReferenceEquals(Filters?.Values(field), own.Selection) && own.Selection.SetEquals([own.Value]))
+            {
+                Filters.Clear(field);
+            }
         }
     }
 

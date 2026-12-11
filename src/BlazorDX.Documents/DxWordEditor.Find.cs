@@ -143,9 +143,10 @@ public sealed partial class DxWordEditor
 
     private async Task ReplaceAsync(bool all)
     {
-        if (findText.Length == 0)
+        if (CountMatches(Current, findText, caseSensitive) == 0)
         {
-            return;
+            matchCount = 0;
+            return; // nothing to replace (or no find text): the document, history and dirty flag stay
         }
 
         WordDocument updated = ReplaceInDocument(Current, findText, replaceText, caseSensitive, all);
@@ -213,95 +214,8 @@ public sealed partial class DxWordEditor
             return string.Concat(text.AsSpan(0, idx), replace, text.AsSpan(idx + find.Length));
         }
 
-        WordRun MapRun(WordRun run) => run with { Text = MapText(run.Text) };
+        IReadOnlyList<WordRun> MapRuns(IReadOnlyList<WordRun> runs) => [.. runs.Select(run => run with { Text = MapText(run.Text) })];
 
-        WordRun[] MapRuns(IReadOnlyList<WordRun> runs)
-        {
-            var mapped = new WordRun[runs.Count];
-            for (int i = 0; i < runs.Count; i++)
-            {
-                mapped[i] = MapRun(runs[i]);
-            }
-
-            return mapped;
-        }
-
-        var blocks = new WordBlock[document.Blocks.Count];
-        for (int i = 0; i < document.Blocks.Count; i++)
-        {
-            blocks[i] = document.Blocks[i] switch
-            {
-                WordHeading h => new WordHeading(h.Level, MapRuns(h.Runs)),
-                WordParagraph p => new WordParagraph(MapRuns(p.Runs)),
-                WordList l => new WordList(l.Ordered, MapItems(l.Items, MapRuns), l.Levels),
-                WordTable t => new WordTable(MapRows(t.Rows, MapRuns)),
-                WordBlock other => other,
-            };
-        }
-
-        return new WordDocument(blocks);
-    }
-
-    private static IReadOnlyList<IReadOnlyList<WordRun>> MapItems(
-        IReadOnlyList<IReadOnlyList<WordRun>> items, Func<IReadOnlyList<WordRun>, WordRun[]> mapRuns)
-    {
-        var mapped = new IReadOnlyList<WordRun>[items.Count];
-        for (int i = 0; i < items.Count; i++)
-        {
-            mapped[i] = mapRuns(items[i]);
-        }
-
-        return mapped;
-    }
-
-    private static IReadOnlyList<WordTableRow> MapRows(
-        IReadOnlyList<WordTableRow> rows, Func<IReadOnlyList<WordRun>, WordRun[]> mapRuns)
-    {
-        var mapped = new WordTableRow[rows.Count];
-        for (int r = 0; r < rows.Count; r++)
-        {
-            var cells = new WordTableCell[rows[r].Cells.Count];
-            for (int c = 0; c < rows[r].Cells.Count; c++)
-            {
-                cells[c] = new WordTableCell(mapRuns(rows[r].Cells[c].Runs));
-            }
-
-            mapped[r] = new WordTableRow(cells);
-        }
-
-        return mapped;
-    }
-
-    private static void ForEachRunList(WordDocument document, Action<IReadOnlyList<WordRun>> action)
-    {
-        foreach (WordBlock block in document.Blocks)
-        {
-            switch (block)
-            {
-                case WordHeading h:
-                    action(h.Runs);
-                    break;
-                case WordParagraph p:
-                    action(p.Runs);
-                    break;
-                case WordList l:
-                    foreach (IReadOnlyList<WordRun> item in l.Items)
-                    {
-                        action(item);
-                    }
-
-                    break;
-                case WordTable t:
-                    foreach (WordTableRow row in t.Rows)
-                    {
-                        foreach (WordTableCell cell in row.Cells)
-                        {
-                            action(cell.Runs);
-                        }
-                    }
-
-                    break;
-            }
-        }
+        return document with { Blocks = [.. document.Blocks.Select(b => MapContainers(b, MapRuns))] };
     }
 }

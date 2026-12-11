@@ -2,7 +2,6 @@ using System.Globalization;
 using BlazorDX.Primitives.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace BlazorDX.Components;
 
@@ -12,10 +11,14 @@ namespace BlazorDX.Components;
 /// Set <see cref="Donut"/> for a donut. Styling is token-driven (see dx-chart.css).
 /// </summary>
 /// <remarks>
-/// Selection is a progressive enhancement (see <see cref="DxBarChart"/>'s remarks for the exact
-/// model). The legend is always click/keyboard-operable — clicking an entry hides that slice
+/// The chart is one tab stop, as a Power BI visual is (see <see cref="DxBarChart"/>'s remarks): the
+/// arrow keys, Home and End move between the slices, each a named image, and the active or hovered
+/// slice shows its tooltip (<see cref="ShowTooltips"/>). Wiring <see cref="OnPointSelected"/> makes
+/// the slices buttons that a click, Enter or Space select. The legend is always click/keyboard-operable,
+/// its buttons tab stops after the chart's — clicking an entry hides that slice
 /// (redistributing the circle over what remains) and raises <see cref="OnLegendToggled"/>; this
-/// does not require wiring <see cref="OnPointSelected"/>.
+/// does not require wiring <see cref="OnPointSelected"/>. Until the page is interactive (static rendering, or
+/// before hydration), and inside another chart's tooltip, the chart is an image whose slices keep their SVG titles.
 /// </remarks>
 public sealed class DxPieChart : ComponentBase
 {
@@ -31,6 +34,10 @@ public sealed class DxPieChart : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// Raised on click or Enter/Space when a slice is the active (keyboard-focused) point; Ctrl+click, Ctrl+Enter and
+    /// Ctrl+Space raise it with <see cref="ChartPointEventArgs.MultiSelect"/>.
+    /// </summary>
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointSelected { get; set; }
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
@@ -44,8 +51,38 @@ public sealed class DxPieChart : ComponentBase
     /// <inheritdoc cref="DxBarChart.Selected"/>
     [Parameter] public IReadOnlySet<string>? Selected { get; set; }
 
-    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    /// <summary>
+    /// The tooltip's content for a slice, over its point (see <see cref="DxBarChart.TooltipTemplate"/>). It opens on
+    /// hover, when the arrow keys make the slice active, and on Ctrl+H; unset, the tooltip shows the slice's label
+    /// (its category and share).
+    /// </summary>
     [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    /// <summary>
+    /// Whether a slice shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+    /// whose arrow keys move between its named slices; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a slice shows (see <see cref="DxBarChart.FieldNames"/>): <see cref="ChartField.Category"/>
+    /// and <see cref="ChartField.Y"/>, its value with its share of the whole after it ("Region: East, Sales: 10 (25%)").
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the values the chart's data labels and default tooltips show, as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
 
     // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
     [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
@@ -54,10 +91,11 @@ public sealed class DxPieChart : ComponentBase
 
     public DxPieChart() => tip = new(selection, $"{chartId}-tip");
 
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
-
     private static readonly string[] Palette =
         ["#2563eb", "#16a34a", "#d97706", "#dc2626", "#7c3aed", "#0891b2", "#db2777", "#65a30d"];
+
+    // The slices this render draws, in drawing (and keyboard) order, each with its Points index.
+    private List<(int Index, ChartPoint Point)> slices = [];
 
     protected override void OnParametersSet() => selection.ClampTo(Visible().Count);
 
@@ -85,7 +123,6 @@ public sealed class DxPieChart : ComponentBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        bool interactive = Interactive;
         List<(int Index, ChartPoint Point)> visible = Visible();
 
         builder.OpenElement(0, "div");
@@ -101,70 +138,34 @@ public sealed class DxPieChart : ComponentBase
         builder.AddAttribute(4, "viewBox", $"0 0 {Size} {Size}");
         builder.AddAttribute(5, "width", Size);
         builder.AddAttribute(6, "height", Size);
-        builder.AddAttribute(7, "role", interactive ? "application" : "img");
-        builder.AddAttribute(8, "aria-label", S["PieChartLabel", "Pie chart with {0} slices", visible.Count]);
-
-        if (interactive)
-        {
-            builder.AddAttribute(9, "tabindex", "0");
-            if (selection.HasActive)
-            {
-                builder.AddAttribute(10, "aria-activedescendant", PointId(selection.ActiveIndex));
-            }
-
-            builder.AddAttribute(11, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddAttribute(12, "data-dx-nav-keys", string.Empty);
-            tip.Focus(builder, 13, this);
-        }
-
-        if (total <= 0)
-        {
-            builder.CloseElement();
-            builder.CloseElement();
-            BuildLegend(builder, 0);
-            builder.CloseElement();
-            return;
-        }
+        // A pie with nothing to share out (no slice above zero) draws no slice.
+        slices = total > 0 ? visible : [];
+        tip.Target(builder, 7, this, () => RendererInfo, InTooltip, ShowTooltips, slices.Count, PointId,
+            OnPointSelected.HasDelegate ? SelectAsync : null, OnPointHovered.HasDelegate ? HoverAsync : null);
+        builder.AddAttribute(14, "aria-label", S["PieChartLabel", "Pie chart with {0} slices", visible.Count]);
 
         double angle = -Math.PI / 2; // start at 12 o'clock
-        foreach ((int index, ChartPoint point) in visible)
+        for (int m = 0; m < slices.Count; m++)
         {
-            bool titled = true;
+            (int index, ChartPoint point) = slices[m];
             double fraction = Math.Max(0, point.Y) / total;
             double sweep = fraction * 2 * Math.PI;
             double end = angle + sweep;
             string color = point.Color ?? Palette[index % Palette.Length];
-            string label = $"{point.Category}: {Pct(fraction)}";
-
-            string css = "dx-pie-slice dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(point), point.Series);
-            if (interactive && selection.IsActive(index))
-            {
-                css += " dx-chart-mark-active";
-            }
-
-            if (interactive && selection.IsHovered(index))
-            {
-                css += " dx-chart-mark-hovered";
-            }
+            // Named, Y gives its own value with the share after it ("Sales: 10 (25%)"), not the share under its name.
+            string label = ChartSeries.Label(S, FieldNames, (ChartField.Category, point.Category ?? string.Empty),
+                (ChartField.Y, FieldNames is null ? Pct(fraction) : $"{Num(point.Y)} ({Pct(fraction)})"));
 
             builder.OpenElement(20, "path");
             builder.SetKey(index);
-            builder.AddAttribute(21, "class", css);
+            builder.AddAttribute(21, "class", "dx-pie-slice dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(point), point.Series) + tip.State(m));
             builder.AddAttribute(22, "d", Arc(cx, cy, r, angle, end, fraction));
             builder.AddAttribute(23, "fill", color);
             builder.AddAttribute(123, "style", $"animation-delay:{index * 30}ms");
-
-            if (interactive)
+            bool titled = tip.Point(builder, 124, this, m, PointId(m), point, label, TooltipTemplate is not null);
+            if (tip.Selects)
             {
-                int captured = index;
-                builder.AddAttribute(24, "id", PointId(index));
-                builder.AddAttribute(125, "role", "button");
-                builder.AddAttribute(25, "aria-label", label);
                 ChartSeries.Pressed(builder, 225, Selected, ChartSeries.Key(point), point.Series);
-                builder.AddAttribute(26, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
-                builder.AddAttribute(27, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
-                builder.AddAttribute(28, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
-                titled = tip.Mark(builder, 128, index, point, label, TooltipTemplate is not null);
             }
 
             if (titled)
@@ -179,7 +180,7 @@ public sealed class DxPieChart : ComponentBase
             angle = end;
         }
 
-        if (Donut)
+        if (Donut && slices.Count > 0)
         {
             builder.OpenElement(31, "circle");
             builder.AddAttribute(32, "class", "dx-pie-hole");
@@ -256,42 +257,20 @@ public sealed class DxPieChart : ComponentBase
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static string Pct(double fraction) => fraction.ToString("0.#%", CultureInfo.CurrentCulture);
+    private string Pct(double fraction) => fraction.ToString("0.#%", Culture ?? CultureInfo.CurrentCulture);
 
     // ---- Interaction ----
 
     private string PointId(int index) => $"{chartId}-p{index}";
 
-    private async Task OnKeyDownAsync(KeyboardEventArgs args)
-    {
-        int count = Visible().Count;
-        if (tip.Escape(args) || selection.MoveActive(args.Key, count))
-        {
-            StateHasChanged();
-            return;
-        }
-
-        if ((args.Key is "Enter" or " ") && selection.HasActive)
-        {
-            await SelectAsync(selection.ActiveIndex);
-        }
-    }
-
-    private Task SelectAsync(int index)
-    {
-        selection.SetActive(index, Points.Count);
-        return OnPointSelected.HasDelegate
-            ? OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, Points[index]))
-            : Task.CompletedTask;
-    }
+    // index is a draw-order position; the event reports the Points index it stands for.
+    private Task SelectAsync(int index, bool multi) =>
+        OnPointSelected.InvokeAsync(new ChartPointEventArgs(slices[index].Index, slices[index].Point) { MultiSelect = multi });
 
     private Task HoverAsync(int index)
     {
-        selection.SetHovered(index);
-        ChartPoint point = index >= 0 && index < Points.Count ? Points[index] : default;
-        return OnPointHovered.HasDelegate
-            ? OnPointHovered.InvokeAsync(new ChartPointEventArgs(index, point))
-            : Task.CompletedTask;
+        bool valid = index >= 0 && index < slices.Count;
+        return OnPointHovered.InvokeAsync(new ChartPointEventArgs(valid ? slices[index].Index : index, valid ? slices[index].Point : default));
     }
 
     private Task ToggleLegendAsync(string category)

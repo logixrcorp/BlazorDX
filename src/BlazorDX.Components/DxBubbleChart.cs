@@ -15,9 +15,13 @@ namespace BlazorDX.Components;
 /// <see cref="ChartPoint.Y2"/> draws at <see cref="MinRadius"/>. Pure SVG; styling via dx-chart.css.
 /// </summary>
 /// <remarks>
-/// Selection is a progressive enhancement — see <see cref="DxBarChart"/>'s remarks. Rectangular
+/// The chart is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+/// the bubbles, and the active or hovered bubble shows its tooltip. Wiring
+/// <see cref="OnPointSelected"/> makes the bubbles buttons that a click, Enter or Space select;
+/// otherwise each is a named image. Until the page is interactive (static rendering, or before
+/// hydration), and inside another chart's tooltip, the chart is an image whose bubbles keep their SVG titles. Rectangular
 /// (both-axes) zoom/pan is a separate progressive enhancement — see <see cref="DxScatterChart"/>'s
-/// remarks for the full design (this chart follows the identical pattern). Bubble radius is always
+/// remarks for the full design and its keys (this chart follows the identical pattern). Bubble radius is always
 /// computed from the full, unfiltered <see cref="Points"/> list and is never affected by zoom —
 /// only a bubble's center position, and which bubbles fall inside the cropped view, change.
 /// </remarks>
@@ -51,6 +55,10 @@ public sealed class DxBubbleChart : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// Raised on click or Enter/Space when a bubble is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+    /// <see cref="ChartPointEventArgs.MultiSelect"/>.
+    /// </summary>
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointSelected { get; set; }
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
@@ -61,8 +69,43 @@ public sealed class DxBubbleChart : ComponentBase
     /// <inheritdoc cref="DxBarChart.Selected"/>
     [Parameter] public IReadOnlySet<string>? Selected { get; set; }
 
-    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    /// <summary>
+    /// The tooltip's content for a bubble, over its point (see <see cref="DxBarChart.TooltipTemplate"/>). It opens on
+    /// hover, when the arrow keys make the bubble active, and on Ctrl+H; unset, the tooltip shows the bubble's
+    /// category where it has one, its X and Y, and its size.
+    /// </summary>
     [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    /// <summary>
+    /// Whether a bubble shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+    /// whose arrow keys move between its named bubbles; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a bubble shows (see <see cref="DxBarChart.FieldNames"/>): <see cref="ChartField.Category"/>
+    /// where it has one, <see cref="ChartField.X"/> and <see cref="ChartField.Y"/>, then <see cref="ChartField.Y2"/>, its
+    /// size ("Store: Omaha, Price: 4.5, Sales: 820, Units: 30"). Null (the default) shows the same values without names
+    /// ("Omaha (4.5, 820): size 30", or "(4.5, 820): size 30" for a bubble without a category).
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the Y values the chart's labels and default tooltips show (X and size keep <c>#,0.##</c>), as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
 
     private readonly ChartTip<ChartPoint> tip;
 
@@ -76,8 +119,6 @@ public sealed class DxBubbleChart : ComponentBase
     [Parameter] public EventCallback<ChartZoomChanged2DEventArgs> OnZoomChanged2D { get; set; }
 
     [Inject] private IChartZoomInterop ChartZoomInterop { get; set; } = default!;
-
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     private static readonly string[] Palette =
         ["#2563eb", "#16a34a", "#d97706", "#dc2626", "#7c3aed", "#0891b2", "#db2777", "#65a30d"];
@@ -106,43 +147,36 @@ public sealed class DxBubbleChart : ComponentBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        bool interactive = Interactive;
-        bool active = interactive || Zoomable;
         bool zoomed = zoom.IsZoomed;
+        bool zooms = Zoomable && InTooltip is null;   // a chart in a tooltip is a picture
 
         builder.OpenElement(0, "div");
         builder.AddAttribute(1, "class", $"dx-chart {Class}".TrimEnd());
 
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "id", chartId);
-        builder.AddAttribute(4, "class", Zoomable ? "dx-chart-svg dx-chart-zoomable" : "dx-chart-svg");
+        builder.AddAttribute(4, "class", zooms ? "dx-chart-svg dx-chart-zoomable" : "dx-chart-svg");
         builder.AddAttribute(5, "viewBox", ViewBox());
         builder.AddAttribute(6, "width", Width);
         builder.AddAttribute(7, "height", Height);
         builder.AddAttribute(8, "preserveAspectRatio", "none");
-        builder.AddAttribute(9, "role", active ? "application" : "img");
         builder.AddAttribute(10, "aria-label",
             zoomed ? $"Bubble chart of {Points.Count} points, zoomed in" : $"Bubble chart of {Points.Count} points");
 
-        if (active)
-        {
-            builder.AddAttribute(11, "tabindex", "0");
-            if (interactive && selection.HasActive)
-            {
-                builder.AddAttribute(12, "aria-activedescendant", PointId(selection.ActiveIndex));
-            }
-
-            builder.AddAttribute(13, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddAttribute(14, "data-dx-nav-keys", string.Empty);
-            tip.Focus(builder, 114, this);
-        }
-
-        if (Zoomable)
+        // Before Target: the attribute diff walks sequence numbers in rising order, so one written after Target's 109..115
+        // is dropped in the browser when Target's attributes change (Escape drops aria-activedescendant).
+        if (zooms)
         {
             builder.AddAttribute(15, "onwheel", EventCallback.Factory.Create<WheelEventArgs>(this, OnWheel));
             builder.AddEventPreventDefaultAttribute(16, "onwheel", true);
             builder.AddAttribute(17, "ondblclick", EventCallback.Factory.Create(this, ResetAsync));
+        }
 
+        tip.Target(builder, 109, this, () => RendererInfo, InTooltip, ShowTooltips, Points.Count, PointId,
+            OnPointSelected.HasDelegate ? SelectAsync : null, OnPointHovered.HasDelegate ? HoverAsync : null, zooms ? OnKeyDownAsync : null);
+
+        if (zooms)
+        {
             builder.OpenElement(18, "rect");
             builder.AddAttribute(19, "class", "dx-chart-zoom-surface");
             builder.AddAttribute(20, "x", 0);
@@ -159,7 +193,7 @@ public sealed class DxBubbleChart : ComponentBase
 
         if (Points.Count > 0)
         {
-            BuildPoints(builder, interactive);
+            BuildPoints(builder);
         }
 
         if (isBrushing)
@@ -219,7 +253,7 @@ public sealed class DxBubbleChart : ComponentBase
         }
     }
 
-    private void BuildPoints(RenderTreeBuilder builder, bool interactive)
+    private void BuildPoints(RenderTreeBuilder builder)
     {
         // Radius is always computed from the FULL, unfiltered point list -- a third,
         // independent data dimension that zoom must never affect.
@@ -235,43 +269,22 @@ public sealed class DxBubbleChart : ComponentBase
             double size = point.Y2 ?? minSize;
             double radius = MinRadius + ((size - minSize) / spanSize * (MaxRadius - MinRadius));
 
-            string css = "dx-bubble-dot dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(point), point.Series);
-            if (interactive && selection.IsActive(i))
-            {
-                css += " dx-chart-mark-active";
-            }
-
-            if (interactive && selection.IsHovered(i))
-            {
-                css += " dx-chart-mark-hovered";
-            }
-
             string color = point.Color ?? Palette[i % Palette.Length];
-            bool titled = true;
-            string label = point.Y2 is { } sz
-                ? $"{point.Category ?? ChartSeries.Pair(point.X, point.Y)}: size {ChartSeries.Num(sz)}"
-                : point.Category ?? ChartSeries.Pair(point.X, point.Y);
+            string label = Label(point);
 
             builder.OpenElement(70, "circle");
             builder.SetKey(i);
-            builder.AddAttribute(71, "class", css);
+            builder.AddAttribute(71, "class", "dx-bubble-dot dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(point), point.Series) + tip.State(i));
             builder.AddAttribute(72, "cx", F(cx));
             builder.AddAttribute(73, "cy", F(cy));
             builder.AddAttribute(74, "r", F(radius));
             builder.AddAttribute(75, "fill", color);
             builder.AddAttribute(76, "style", $"animation-delay:{i * 10}ms");
 
-            if (interactive)
+            bool titled = tip.Point(builder, 177, this, i, PointId(i), point, label, TooltipTemplate is not null);
+            if (tip.Selects)
             {
-                int captured = i;
-                builder.AddAttribute(77, "id", PointId(i));
-                builder.AddAttribute(178, "role", "button");
-                builder.AddAttribute(78, "aria-label", label);
                 ChartSeries.Pressed(builder, 278, Selected, ChartSeries.Key(point), point.Series);
-                builder.AddAttribute(79, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
-                builder.AddAttribute(80, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
-                builder.AddAttribute(81, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
-                titled = tip.Mark(builder, 181, i, point, label, TooltipTemplate is not null);
             }
 
             if (titled)
@@ -283,6 +296,20 @@ public sealed class DxBubbleChart : ComponentBase
 
             builder.CloseElement();
         }
+    }
+
+    // Every field a bubble uses, its size last: with FieldNames each named, without them "Omaha (1, 2): size 7".
+    private string Label(ChartPoint point)
+    {
+        if (FieldNames is null)
+        {
+            string pair = ChartSeries.Pair(point.X, point.Y, ValueFormat, Culture);
+            string name = point.Category is { } category ? $"{category} {pair}" : pair;
+            return point.Y2 is { } size ? S["BubblePointLabel", "{0}: size {1}", name, ChartSeries.Num(size, null, Culture)] : name;
+        }
+
+        return ChartSeries.Label(S, FieldNames, (ChartField.Category, point.Category), (ChartField.X, ChartSeries.Num(point.X, null, Culture)),
+            (ChartField.Y, Num(point.Y)), (ChartField.Y2, point.Y2 is { } y2 ? ChartSeries.Num(y2, null, Culture) : null));
     }
 
     private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
@@ -479,91 +506,52 @@ public sealed class DxBubbleChart : ComponentBase
         return (x, y, Math.Abs(sx1 - sx0), Math.Abs(sy1 - sy0));
     }
 
-    private async Task OnKeyDownAsync(KeyboardEventArgs args)
+    // The bubbles' keys first, then the zoom's, as DxScatterChart.OnKeyDownAsync.
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
     {
-        if (Interactive)
+        if (tip.Toggle(e) || (!e.ShiftKey && !e.CtrlKey && tip.Key(e)))
         {
-            if (Zoomable && (args.ShiftKey || args.CtrlKey) && await TryHandleZoomKeyModifiedAsync(args))
-            {
-                return;
-            }
-
-            if (tip.Escape(args) || selection.MoveActive(args.Key, Points.Count))
-            {
-                StateHasChanged();
-                return;
-            }
-
-            if ((args.Key is "Enter" or " ") && selection.HasActive)
-            {
-                await SelectAsync(selection.ActiveIndex);
-            }
-
+            await RevealAsync();
             return;
         }
 
-        if (Zoomable)
+        if (e.Key is "Enter" or " ")
         {
-            await HandleZoomKeyPlainAsync(args);
+            await tip.KeyDownAsync(e);
+            return;
         }
-    }
 
-    private Task HandleZoomKeyPlainAsync(KeyboardEventArgs e)
-    {
         switch (e.Key)
         {
-            case "ArrowLeft": zoom.PanByFraction(-0.1, 0); break;
-            case "ArrowRight": zoom.PanByFraction(0.1, 0); break;
+            case "ArrowLeft" when e.ShiftKey: zoom.PanByFraction(-0.1, 0); break;
+            case "ArrowRight" when e.ShiftKey: zoom.PanByFraction(0.1, 0); break;
+            case "ArrowUp" when e.ShiftKey: zoom.PanByFraction(0, 0.1); break;
+            case "ArrowDown" when e.ShiftKey: zoom.PanByFraction(0, -0.1); break;
             case "ArrowUp" when e.CtrlKey: zoom.ZoomIn(); break;
-            case "ArrowUp": zoom.PanByFraction(0, 0.1); break;
             case "ArrowDown" when e.CtrlKey: zoom.ZoomOut(); break;
-            case "ArrowDown": zoom.PanByFraction(0, -0.1); break;
             case "+" or "=": zoom.ZoomIn(); break;
             case "-" or "_": zoom.ZoomOut(); break;
-            case "Home" or "0": zoom.Reset(); break;
-            default: return Task.CompletedTask;
+            case "Home" when e.CtrlKey: zoom.Reset(); break;
+            case "0": zoom.Reset(); break;
+            default:   // a modified key no zoom uses moves the active mark, as DxLineChart's does
+                if (tip.Key(e))
+                {
+                    await RevealAsync();
+                }
+
+                return;
         }
 
-        return RaiseZoomChangedAsync();
+        await RaiseZoomChangedAsync();
     }
 
-    private async Task<bool> TryHandleZoomKeyModifiedAsync(KeyboardEventArgs e)
-    {
-        bool handled = true;
-
-        if (e.ShiftKey)
-        {
-            switch (e.Key)
-            {
-                case "ArrowLeft": zoom.PanByFraction(-0.1, 0); break;
-                case "ArrowRight": zoom.PanByFraction(0.1, 0); break;
-                case "ArrowUp": zoom.PanByFraction(0, 0.1); break;
-                case "ArrowDown": zoom.PanByFraction(0, -0.1); break;
-                default: handled = false; break;
-            }
-        }
-        else if (e.CtrlKey)
-        {
-            switch (e.Key)
-            {
-                case "ArrowUp" or "+" or "=": zoom.ZoomIn(); break;
-                case "ArrowDown" or "-" or "_": zoom.ZoomOut(); break;
-                case "Home" or "0": zoom.Reset(); break;
-                default: handled = false; break;
-            }
-        }
-        else
-        {
-            handled = false;
-        }
-
-        if (handled)
-        {
-            await RaiseZoomChangedAsync();
-        }
-
-        return handled;
-    }
+    // A key made a bubble active that the zoom leaves outside the view: pan to it, as DxLineChart does. Its place on each
+    // axis is where the viewBox reads its drawn centre (the projection pads the plot, the viewBox does not); | pans both.
+    private Task RevealAsync() =>
+        tip.Reveal(zoom.X, i => zoom.X.DataMin + (ProjectX(Points[i].X) / Width * (zoom.X.DataMax - zoom.X.DataMin)))
+            | tip.Reveal(zoom.Y, i => zoom.Y.DataMin + ((Height - ProjectY(Points[i].Y)) / Height * (zoom.Y.DataMax - zoom.Y.DataMin)))
+            ? RaiseZoomChangedAsync()
+            : Task.CompletedTask;
 
     private Task ResetAsync()
     {
@@ -577,24 +565,16 @@ public sealed class DxBubbleChart : ComponentBase
                 zoom.X.VisibleMin, zoom.X.VisibleMax, zoom.Y.VisibleMin, zoom.Y.VisibleMax, zoom.IsZoomed))
             : Task.CompletedTask;
 
-    // ---- Selection / hover (unchanged) ----
+    // ---- Selection / hover ----
 
     private string PointId(int index) => $"{chartId}-p{index}";
 
-    private Task SelectAsync(int index)
-    {
-        selection.SetActive(index, Points.Count);
-        return OnPointSelected.HasDelegate
-            ? OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, Points[index]))
-            : Task.CompletedTask;
-    }
+    private Task SelectAsync(int index, bool multi) =>
+        OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, Points[index]) { MultiSelect = multi });
 
     private Task HoverAsync(int index)
     {
-        selection.SetHovered(index);
         ChartPoint point = index >= 0 && index < Points.Count ? Points[index] : default;
-        return OnPointHovered.HasDelegate
-            ? OnPointHovered.InvokeAsync(new ChartPointEventArgs(index, point))
-            : Task.CompletedTask;
+        return OnPointHovered.InvokeAsync(new ChartPointEventArgs(index, point));
     }
 }

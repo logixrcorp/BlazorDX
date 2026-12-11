@@ -5,8 +5,21 @@ namespace BlazorDX.Primitives.Grid;
 /// <summary>A requested sort key: the column's index and header, and direction.</summary>
 public readonly record struct GridSortKey(int Column, string Field, bool Descending);
 
-/// <summary>A requested column text filter: the column's index and header, and the text.</summary>
-public readonly record struct GridColumnFilter(int Column, string Field, string Text);
+/// <summary>
+/// A requested column text filter: the column's index and header, and the text. It keeps the rows
+/// whose column text contains <see cref="Text"/>, case-insensitively, as the grid's own filter does,
+/// or, when <see cref="Exact"/> is set, the rows whose column text equals it.
+/// </summary>
+public readonly record struct GridColumnFilter(int Column, string Field, string Text)
+{
+    /// <summary>
+    /// When true, the filter keeps only the rows whose column text equals <see cref="Text"/>, compared
+    /// as the source compares the column when it groups by it. The grid sets it on the filter that
+    /// scopes an expanded server group to its key, so that group "Alpha" does not also fetch
+    /// "Alphabet"'s rows, nor the blank group every row.
+    /// </summary>
+    public bool Exact { get; init; }
+}
 
 /// <summary>
 /// A windowed data request the grid sends to an <see cref="IGridDataSource{TRow}"/>:
@@ -71,8 +84,9 @@ public sealed record GridGroupPage(IReadOnlyList<GridGroupSummary> Groups);
 /// A server-side data source that can also group. When a grid is bound to one of these and
 /// a group column is chosen, the grid asks the server for group summaries (key + count +
 /// aggregates) up front, then lazily fetches each group's rows through the inherited
-/// <see cref="IGridDataSource{TRow}.GetRowsAsync"/> — with the group's key added as a
-/// filter on the grouped column — only when that group is expanded. So grouping and
+/// <see cref="IGridDataSource{TRow}.GetRowsAsync"/> — with the group's key added as an
+/// <see cref="GridColumnFilter.Exact"/> filter on the grouped column — only when that group is
+/// expanded. So grouping and
 /// subtotals scale to data far larger than memory.
 /// </summary>
 /// <typeparam name="TRow">The row type, bound through the generated accessor.</typeparam>

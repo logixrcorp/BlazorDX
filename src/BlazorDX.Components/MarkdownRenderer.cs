@@ -20,7 +20,9 @@ public static class MarkdownRenderer
     private static readonly Regex Link = new(@"\[([^\]]+)\]\(([^)]+)\)", RegexOptions.Compiled);
     private static readonly Regex Bold = new(@"\*\*([^*]+)\*\*", RegexOptions.Compiled);
     private static readonly Regex ItalicStar = new(@"\*([^*]+)\*", RegexOptions.Compiled);
-    private static readonly Regex ItalicUnderscore = new("_([^_]+)_", RegexOptions.Compiled);
+    // GFM: an underscore opens or closes emphasis only next to a non-word character, so snake_case stays.
+    private static readonly Regex ItalicUnderscore = new(@"(?<!\w)_([^_]+)_(?!\w)", RegexOptions.Compiled);
+    private static readonly Regex EmptyHref = new("href=\"\"", RegexOptions.Compiled);
     private static readonly Regex Heading = new(@"^(#{1,6})\s+(.*)$", RegexOptions.Compiled);
     private static readonly Regex UnorderedItem = new(@"^[-*]\s+(.*)$", RegexOptions.Compiled);
     private static readonly Regex OrderedItem = new(@"^\d+\.\s+(.*)$", RegexOptions.Compiled);
@@ -218,41 +220,50 @@ public static class MarkdownRenderer
 
     private static string FormatSpans(string encoded)
     {
+        // Links go in with an empty href and get their URL back last, so emphasis never runs inside a
+        // URL (CO-06). User text cannot hold a raw '"' (HtmlEncode made it &quot;), so every href=""
+        // here is one of these links, in order.
+        List<string> hrefs = new();
         encoded = Link.Replace(encoded, m =>
         {
             string text = m.Groups[1].Value;
             string href = m.Groups[2].Value;
-            return IsSafeHref(href)
-                ? $"<a href=\"{href}\" rel=\"noopener noreferrer\">{text}</a>"
-                : text;   // unsafe scheme: drop the link, keep the text
+            if (!IsSafeHref(href))
+            {
+                return text;   // unsafe scheme: drop the link, keep the text
+            }
+
+            hrefs.Add(href);
+            return $"<a href=\"\" rel=\"noopener noreferrer\">{text}</a>";
         });
 
         encoded = Bold.Replace(encoded, "<strong>$1</strong>");
         encoded = ItalicStar.Replace(encoded, "<em>$1</em>");
         encoded = ItalicUnderscore.Replace(encoded, "<em>$1</em>");
-        return encoded;
+
+        int next = 0;
+        return EmptyHref.Replace(encoded, _ => $"href=\"{hrefs[next++]}\"");
     }
 
-    // Allow only http(s)/mailto and relative (/, #, ./) targets. The href has
-    // already been HTML-encoded, so ':' survives for this scheme check.
+    // Allow only http(s)/mailto and relative (/, #, ./) targets. The href has already been
+    // HTML-encoded, so ':' survives for this scheme check, and it is read as the browser reads it:
+    // "/<TAB>/host" is "//host" there.
     private static bool IsSafeHref(string href)
     {
-        string trimmed = href.TrimStart();
+        string url = DxUrl.Normalize(href);
 
-        // Scheme-relative ("//host" or the "/\" variant browsers also accept) resolves to an
-        // off-site URL despite looking relative — exclude it before the relative allowance below.
-        if (trimmed.StartsWith("//", StringComparison.Ordinal) || trimmed.StartsWith("/\\", StringComparison.Ordinal))
+        // Scheme-relative ("//host", or "/\host" and the like, which browsers also accept) resolves to
+        // an off-site URL despite looking relative: exclude it before the relative allowance below.
+        if (DxUrl.IsSchemeRelative(url))
         {
             return false;
         }
 
-        if (trimmed.StartsWith('/') || trimmed.StartsWith('#') || trimmed.StartsWith("./", StringComparison.Ordinal))
+        if (url.StartsWith('/') || url.StartsWith('#') || url.StartsWith("./", StringComparison.Ordinal))
         {
             return true;
         }
 
-        return trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            || trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-            || trimmed.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase);
+        return DxUrl.Scheme(url) is "http" or "https" or "mailto";
     }
 }

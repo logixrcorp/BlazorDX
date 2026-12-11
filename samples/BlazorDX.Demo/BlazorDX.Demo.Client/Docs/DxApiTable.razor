@@ -1,12 +1,6 @@
-@using System.Reflection
-@using Microsoft.AspNetCore.Components
-
 @*
-    Auto-generated API reference: reflects the [Parameter] properties of a component
-    type (name, type, default) and takes each one's description from the library's
-    XML doc comments, which the server reads (ApiDocs in the demo host). The docs pages
-    render statically, so this runs only on the server. Reflection happens in the DOCS
-    app only; the BlazorDX libraries themselves stay reflection-free.
+    Auto-generated API reference from ApiReference (reflection plus the libraries' XML doc
+    comments). The docs pages render statically, so this runs only on the server.
 *@
 
 @if (rows.Count > 0)
@@ -18,7 +12,7 @@
                 <tr><th>Parameter</th><th>Type</th><th>Default</th><th>Description</th></tr>
             </thead>
             <tbody>
-                @foreach (Row row in rows)
+                @foreach (ApiRow row in rows)
                 {
                     <tr>
                         <td><code>@row.Name</code></td>
@@ -40,96 +34,10 @@ else
     /// <summary>The component type to document.</summary>
     [Parameter, EditorRequired] public Type ComponentType { get; set; } = default!;
 
-    private readonly List<Row> rows = new();
-
-    private readonly record struct Row(string Name, string Type, string Default, string Description);
+    private List<ApiRow> rows = [];
 
     // Member id -> summary, merged across the libraries' XML docs (registered in the demo host's Program.cs).
     [Inject(Key = "api-docs")] private IReadOnlyDictionary<string, string> Docs { get; set; } = default!;
 
-    protected override void OnParametersSet() => BuildRows();
-
-    private void BuildRows()
-    {
-        rows.Clear();
-
-        object? instance = null;
-        if (!ComponentType.IsGenericTypeDefinition && !ComponentType.ContainsGenericParameters)
-        {
-            try { instance = Activator.CreateInstance(ComponentType); }
-            catch { /* no parameterless ctor; defaults shown as — */ }
-        }
-
-        foreach (PropertyInfo prop in ComponentType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        {
-            if (prop.GetCustomAttribute<ParameterAttribute>() is null)
-            {
-                continue;
-            }
-
-            rows.Add(new Row(prop.Name, FriendlyType(prop.PropertyType), DefaultOf(prop, instance), DescriptionOf(prop)));
-        }
-
-        rows.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.Ordinal));
-    }
-
-    private string DescriptionOf(PropertyInfo prop)
-    {
-        Type declaring = prop.DeclaringType!;
-        if (declaring.IsGenericType && !declaring.IsGenericTypeDefinition)
-        {
-            declaring = declaring.GetGenericTypeDefinition();
-        }
-
-        return Docs.TryGetValue($"P:{declaring.FullName}.{prop.Name}", out string? text) ? text : string.Empty;
-    }
-
-    private static string DefaultOf(PropertyInfo prop, object? instance)
-    {
-        if (instance is null)
-        {
-            return "—";
-        }
-
-        object? value = prop.GetValue(instance);
-        return value switch
-        {
-            null => "null",
-            string s => s.Length == 0 ? "\"\"" : $"\"{s}\"",
-            bool b => b ? "true" : "false",
-            Enum e => e.ToString(),
-            int or long or double or decimal => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "—",
-            _ => "—",
-        };
-    }
-
-    private static readonly Dictionary<Type, string> Aliases = new()
-    {
-        [typeof(bool)] = "bool", [typeof(int)] = "int", [typeof(long)] = "long",
-        [typeof(double)] = "double", [typeof(decimal)] = "decimal", [typeof(string)] = "string",
-        [typeof(object)] = "object",
-    };
-
-    private static string FriendlyType(Type t)
-    {
-        Type? underlying = Nullable.GetUnderlyingType(t);
-        if (underlying is not null)
-        {
-            return FriendlyType(underlying) + "?";
-        }
-
-        if (t.IsGenericParameter)
-        {
-            return t.Name;
-        }
-
-        if (t.IsGenericType)
-        {
-            string name = t.Name[..t.Name.IndexOf('`')];
-            string args = string.Join(", ", t.GetGenericArguments().Select(FriendlyType));
-            return $"{name}<{args}>";
-        }
-
-        return Aliases.TryGetValue(t, out string? alias) ? alias : t.Name;
-    }
+    protected override void OnParametersSet() => rows = ApiReference.For(ComponentType, Docs);
 }

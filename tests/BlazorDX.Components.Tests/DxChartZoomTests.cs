@@ -1,8 +1,13 @@
 using System.Globalization;
+using System.Reflection;
 using BlazorDX.Components;
 using BlazorDX.Compute;
 using BlazorDX.Interop;
 using Bunit;
+using Bunit.Rendering;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.Components.RenderTree;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -102,6 +107,40 @@ public sealed class DxChartZoomTests : AsyncBunitContext
         Assert.NotNull(raised);
         Assert.True(raised!.Value.IsZoomed);
         Assert.True(raised.Value.VisibleMax - raised.Value.VisibleMin < 99);
+    }
+
+    // A key that makes a mark outside a zoomed view active pans to it, and the app hears of the pan as of any other.
+    [Theory]
+    [InlineData(typeof(DxLineChart))]
+    [InlineData(typeof(DxAreaChart))]
+    [InlineData(typeof(DxScatterChart))]
+    [InlineData(typeof(DxBubbleChart))]
+    public void A_key_that_pans_to_the_active_mark_raises_the_zoom_callback(Type type)
+    {
+        int raised = 0;
+        bool twoAxes = type.GetProperty("OnZoomChanged2D") is not null;
+        IRenderedComponent<ContainerFragment> chart = Render(b =>
+        {
+            b.OpenComponent(0, type);
+            b.AddComponentParameter(1, "Points", Series());
+            b.AddComponentParameter(2, "Zoomable", true);
+            b.AddComponentParameter(3, twoAxes ? "OnZoomChanged2D" : "OnZoomChanged", twoAxes
+                ? EventCallback.Factory.Create<ChartZoomChanged2DEventArgs>(this, () => raised++)
+                : (object)EventCallback.Factory.Create<ChartZoomChangedEventArgs>(this, () => raised++));
+            b.CloseComponent();
+        });
+        for (int i = 0; i < 4; i++)
+        {
+            chart.Find("svg").KeyDown(new KeyboardEventArgs { Key = "+" });   // about the middle: the first point leaves the view
+        }
+
+        string zoomed = chart.Find("svg").GetAttribute("viewBox")!;
+        int before = raised;
+
+        chart.Find("svg").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+
+        Assert.NotEqual(zoomed, chart.Find("svg").GetAttribute("viewBox"));
+        Assert.Equal(before + 1, raised);
     }
 
     // ---- Drag-pan (needs a live width measurement — once per gesture, at pointerdown) ----
@@ -219,12 +258,14 @@ public sealed class DxChartZoomTests : AsyncBunitContext
         chart.Find("svg").TriggerEvent("onwheel", new WheelEventArgs { DeltaY = -100 });
         (double x0Before, _, _) = ParseViewBox(chart.Find("svg").GetAttribute("viewBox")!);
 
-        chart.Find("svg").TriggerEvent("onkeydown", new KeyboardEventArgs { Key = "ArrowRight" });   // a point's tooltip
-        Assert.Equal(x0Before, ParseViewBox(chart.Find("svg").GetAttribute("viewBox")!).X0);
+        // The plain arrow makes the first point active, left of the zoomed view: the view pans to it (ADR 0022).
+        chart.Find("svg").TriggerEvent("onkeydown", new KeyboardEventArgs { Key = "ArrowRight" });
+        (double x0Shown, _, _) = ParseViewBox(chart.Find("svg").GetAttribute("viewBox")!);
+        Assert.True(x0Shown < x0Before);
         chart.Find("svg").TriggerEvent("onkeydown", new KeyboardEventArgs { Key = "ArrowRight", ShiftKey = true });
 
         (double x0After, _, _) = ParseViewBox(chart.Find("svg").GetAttribute("viewBox")!);
-        Assert.True(x0After > x0Before);
+        Assert.True(x0After > x0Shown);
     }
 
     [Fact]
@@ -326,9 +367,36 @@ public sealed class DxChartZoomTests : AsyncBunitContext
         Assert.Equal("application", chart.Find("svg").GetAttribute("role"));
     }
 
+    // The page cancels the arrows, Home and End with any modifier on a chart, so a key no zoom uses moves the active
+    // point, as on a chart without zoom, rather than do nothing.
+    [Theory]
+    [InlineData(typeof(DxLineChart))]
+    [InlineData(typeof(DxAreaChart))]
+    public void A_zoomable_line_or_area_chart_hands_a_modified_key_no_zoom_uses_to_its_points(Type type)
+    {
+        IRenderedComponent<ContainerFragment> chart = Render(b =>
+        {
+            b.OpenComponent(0, type);
+            b.AddComponentParameter(1, "Points", Series(5));
+            b.AddComponentParameter(2, "Zoomable", true);
+            b.CloseComponent();
+        });
+        string full = chart.Find("svg").GetAttribute("viewBox")!;
+        void Press(string key, bool ctrl = false, bool shift = false) =>
+            chart.Find("svg").KeyDown(new KeyboardEventArgs { Key = key, CtrlKey = ctrl, ShiftKey = shift });
+
+        Press("ArrowRight");
+        Press("End", ctrl: true);
+        Assert.EndsWith("-p4", chart.Find("svg").GetAttribute("aria-activedescendant"), StringComparison.Ordinal);
+        Press("Home");
+        Press("End", shift: true);
+        Assert.EndsWith("-p4", chart.Find("svg").GetAttribute("aria-activedescendant"), StringComparison.Ordinal);
+        Assert.Equal(full, chart.Find("svg").GetAttribute("viewBox"));
+    }
+
     // ---- DxScatterChart: rectangular (both-axes) zoom/pan -- full coverage, since this is
     // the reference implementation for the both-axes gesture set (brush-zoom, shift-pan, the
-    // interactive/zoomable keyboard fork). See docs/adr/0020-scatter-bubble-2d-zoom-strategy.md. ----
+    // zoom keys beside the marks' arrows, ADR 0022). See docs/adr/0020-scatter-bubble-2d-zoom-strategy.md. ----
 
     // X domain [0,100], Y domain [0,50] -- round numbers so brush/pan math is exactly verifiable.
     private static IReadOnlyList<ChartPoint> RectPoints() =>
@@ -350,14 +418,15 @@ public sealed class DxChartZoomTests : AsyncBunitContext
             double.Parse(parts[3], CultureInfo.InvariantCulture));
     }
 
+    // DX-20: one tab stop whatever is wired, as a Power BI visual is; it zooms only with Zoomable.
     [Fact]
     public void Scatter_chart_stays_non_zoomable_by_default()
     {
         IRenderedComponent<DxScatterChart> chart = Render<DxScatterChart>(p => p.Add(c => c.Points, RectPoints()));
 
         var svg = chart.Find("svg");
-        Assert.Equal("img", svg.GetAttribute("role"));
-        Assert.Null(svg.GetAttribute("tabindex"));
+        Assert.Equal("application", svg.GetAttribute("role"));
+        Assert.Equal("0", svg.GetAttribute("tabindex"));
         Assert.Equal("0 0 640 280", svg.GetAttribute("viewBox"));
         Assert.DoesNotContain("dx-chart-zoomable", svg.GetAttribute("class"));
         Assert.Empty(chart.FindAll(".dx-chart-zoom-reset"));
@@ -530,8 +599,8 @@ public sealed class DxChartZoomTests : AsyncBunitContext
     [Fact]
     public void Zooming_the_Y_axis_shows_the_correct_half_of_the_data()
     {
-        // Panning toward higher Y (ArrowUp, non-interactive) must SHRINK the viewBox y0
-        // (move it toward the top) -- getting the SVG Y-inversion backwards would show
+        // Panning toward higher Y (Shift+ArrowUp; the plain arrows move between the dots since DX-20) must
+        // SHRINK the viewBox y0 (move it toward the top) -- getting the SVG Y-inversion backwards would show
         // the wrong half of the data.
         IRenderedComponent<DxScatterChart> chart = Render<DxScatterChart>(p => p
             .Add(c => c.Points, RectPoints())
@@ -540,7 +609,7 @@ public sealed class DxChartZoomTests : AsyncBunitContext
         chart.Find("svg").TriggerEvent("onkeydown", new KeyboardEventArgs { Key = "ArrowUp", CtrlKey = true }); // zoom in
         (_, double y0Before, _, double hBefore) = ParseViewBox2D(chart.Find("svg").GetAttribute("viewBox")!);
 
-        chart.Find("svg").TriggerEvent("onkeydown", new KeyboardEventArgs { Key = "ArrowUp" }); // pan toward higher Y
+        chart.Find("svg").TriggerEvent("onkeydown", new KeyboardEventArgs { Key = "ArrowUp", ShiftKey = true }); // pan toward higher Y
 
         (_, double y0After, _, double hAfter) = ParseViewBox2D(chart.Find("svg").GetAttribute("viewBox")!);
 
@@ -574,6 +643,115 @@ public sealed class DxChartZoomTests : AsyncBunitContext
         Assert.Equal(activeBefore, activeAfter);
         (double x0After, _, _, _) = ParseViewBox2D(chart.Find("svg").GetAttribute("viewBox")!);
         Assert.True(x0After > x0Before);
+    }
+
+    // DX-20: every scatter and bubble chart is a tab stop whose plain arrows, Home and End move between its marks, so its
+    // zoom keys are the ones a mark leaves alone, whatever is wired: Shift+arrows pan, Ctrl+ArrowUp, + and - zoom, and
+    // Ctrl+Home and 0 reset.
+    [Theory]
+    [InlineData(typeof(DxScatterChart), false)]
+    [InlineData(typeof(DxScatterChart), true)]
+    [InlineData(typeof(DxBubbleChart), false)]
+    [InlineData(typeof(DxBubbleChart), true)]
+    public void A_zoomable_scatter_or_bubble_charts_zoom_keys_leave_the_plain_arrows_to_its_marks(Type type, bool selecting)
+    {
+        IRenderedComponent<ContainerFragment> chart = Render(b =>
+        {
+            b.OpenComponent(0, type);
+            b.AddComponentParameter(1, "Points", RectPoints());
+            b.AddComponentParameter(2, "Zoomable", true);
+            if (selecting)
+            {
+                b.AddComponentParameter(3, "OnPointSelected", EventCallback.Factory.Create<ChartPointEventArgs>(this, _ => { }));
+            }
+
+            b.CloseComponent();
+        });
+        string full = chart.Find("svg").GetAttribute("viewBox")!;
+        double Width() => ParseViewBox2D(chart.Find("svg").GetAttribute("viewBox")!).Width;
+        void Press(string key, bool ctrl = false, bool shift = false) =>
+            chart.Find("svg").KeyDown(new KeyboardEventArgs { Key = key, CtrlKey = ctrl, ShiftKey = shift });
+
+        Press("ArrowRight");
+        Press("End");
+        Assert.Equal(full, chart.Find("svg").GetAttribute("viewBox"));   // the dots' keys, not a pan
+        Assert.EndsWith("-p4", chart.Find("svg").GetAttribute("aria-activedescendant"), StringComparison.Ordinal);
+
+        Press("+");
+        double zoomedIn = Width();
+        Assert.True(zoomedIn < ParseViewBox2D(full).Width);
+        (double x0, _, _, _) = ParseViewBox2D(chart.Find("svg").GetAttribute("viewBox")!);
+        Press("ArrowRight", shift: true);
+        Assert.True(ParseViewBox2D(chart.Find("svg").GetAttribute("viewBox")!).X0 > x0);
+        Press("ArrowUp", ctrl: true);
+        Assert.True(Width() < zoomedIn);
+        Press("-");
+        Assert.InRange(Width(), zoomedIn - 0.2, zoomedIn + 0.2);   // the viewBox keeps one decimal
+        Press("Home");
+        Assert.NotEqual(full, chart.Find("svg").GetAttribute("viewBox"));   // the first dot, not a reset
+        Assert.EndsWith("-p0", chart.Find("svg").GetAttribute("aria-activedescendant"), StringComparison.Ordinal);
+        Press("Home", ctrl: true);
+        Assert.Equal(full, chart.Find("svg").GetAttribute("viewBox"));
+        Press("=");
+        Press("0");
+        Assert.Equal(full, chart.Find("svg").GetAttribute("viewBox"));
+
+        // The page cancels the arrows, Home and End with any modifier, so one no zoom uses moves the active dot, as on
+        // a chart without zoom, rather than do nothing.
+        Press("End", ctrl: true);
+        Assert.EndsWith("-p4", chart.Find("svg").GetAttribute("aria-activedescendant"), StringComparison.Ordinal);
+        Press("Home", shift: true);
+        Assert.EndsWith("-p0", chart.Find("svg").GetAttribute("aria-activedescendant"), StringComparison.Ordinal);
+        Press("ArrowRight", ctrl: true);
+        Assert.EndsWith("-p1", chart.Find("svg").GetAttribute("aria-activedescendant"), StringComparison.Ordinal);
+        Assert.Equal(full, chart.Find("svg").GetAttribute("viewBox"));
+    }
+
+    // DX-20: the browser applies Blazor's attribute diff, which walks an element's attributes in rising sequence order.
+    // Escape takes the active mark's attributes off the svg (ChartTip.Target writes 109 to 115), and an attribute
+    // written after them with a lower number went with them: the chart lost its name, and a zoomable one its wheel's
+    // preventDefault, so the page scrolled as the chart zoomed. bUnit's markup does not show that, so this reads the
+    // frames the svg is built from.
+    [Theory]
+    [InlineData(typeof(DxScatterChart))]
+    [InlineData(typeof(DxBubbleChart))]
+    public void A_zoomable_scatter_or_bubble_charts_svg_writes_its_attributes_in_rising_sequence_order(Type type)
+    {
+        object? instance = null;
+        IRenderedComponent<ContainerFragment> chart = Render(b =>
+        {
+            b.OpenComponent(0, type);
+            b.AddComponentParameter(1, "Points", RectPoints());
+            b.AddComponentParameter(2, "Zoomable", true);
+            b.AddComponentReferenceCapture(3, c => instance = c);
+            b.CloseComponent();
+        });
+        chart.Find("svg").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });   // an active mark: Target writes all it has
+
+        (int Sequence, string Name)[] attributes = AttributeRuns(instance!).First(e => e.Element == "svg").Attributes;
+
+        Assert.Contains(attributes, a => a.Name == "aria-label");
+        Assert.Contains(attributes, a => a.Name == "aria-activedescendant");
+        Assert.Contains(attributes, a => a.Name == "onwheel");
+        Assert.True(attributes.Zip(attributes.Skip(1)).All(p => p.First.Sequence < p.Second.Sequence), string.Join(", ", attributes));
+    }
+
+    // Each element the component's next render writes, with its attributes in the order it writes them.
+    internal static IEnumerable<(string Element, (int Sequence, string Name)[] Attributes)> AttributeRuns(object component)
+    {
+#pragma warning disable BL0006 // the frames themselves, which only the renderer reads
+        RenderTreeBuilder tree = new();
+        typeof(ComponentBase).GetMethod("BuildRenderTree", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(component, [tree]);
+        RenderTreeFrame[] frames = [.. tree.GetFrames().Array.Take(tree.GetFrames().Count)];
+        for (int i = 0; i < frames.Length; i++)
+        {
+            if (frames[i].FrameType == RenderTreeFrameType.Element)
+            {
+                yield return (frames[i].ElementName,
+                    [.. frames.Skip(i + 1).TakeWhile(f => f.FrameType == RenderTreeFrameType.Attribute).Select(f => (f.Sequence, f.AttributeName))]);
+            }
+        }
+#pragma warning restore BL0006
     }
 
     [Fact]
@@ -617,14 +795,16 @@ public sealed class DxChartZoomTests : AsyncBunitContext
         new ChartPoint(X: 100, Y: 50, Y2: 30),
     ];
 
+    // DX-20: one tab stop whatever is wired, as a Power BI visual is; it zooms only with Zoomable.
     [Fact]
     public void Bubble_chart_stays_non_zoomable_by_default()
     {
         IRenderedComponent<DxBubbleChart> chart = Render<DxBubbleChart>(p => p.Add(c => c.Points, BubblePoints()));
 
         var svg = chart.Find("svg");
-        Assert.Equal("img", svg.GetAttribute("role"));
-        Assert.Null(svg.GetAttribute("tabindex"));
+        Assert.Equal("application", svg.GetAttribute("role"));
+        Assert.Equal("0", svg.GetAttribute("tabindex"));
+        Assert.DoesNotContain("dx-chart-zoomable", svg.GetAttribute("class"));
         Assert.Equal("0 0 640 320", svg.GetAttribute("viewBox"));
     }
 

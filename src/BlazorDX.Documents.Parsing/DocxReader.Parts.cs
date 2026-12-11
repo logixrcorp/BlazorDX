@@ -141,7 +141,7 @@ public static partial class DocxReader
             }
 
             string? id = reader.GetAttribute("Id");
-            string? target = reader.GetAttribute("Target");
+            string? target = WordHtml.SanitizeUrl(reader.GetAttribute("Target")); // DI-08: a javascript: link reads as text
             if (id is not null && target is not null)
             {
                 (map ??= new Dictionary<string, string>(StringComparer.Ordinal))[id] = target;

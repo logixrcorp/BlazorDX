@@ -52,6 +52,7 @@ public sealed class ChartLocalizationTests : AsyncBunitContext
     [Fact]
     public void Chart_labels_fall_back_to_the_invariant_resource_with_their_counts()
     {
+        using CultureScope scope = CultureScope.Invariant();
         // Proves DxChartResources.resx round-trips through the real factory *and* that the
         // composite-format arguments still land — a resource whose "{0}" was dropped in
         // translation would render a label with no numbers, which reads as correct English.

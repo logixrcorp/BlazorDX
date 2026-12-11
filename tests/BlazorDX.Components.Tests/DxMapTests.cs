@@ -171,6 +171,31 @@ public sealed class DxMapTests : AsyncBunitContext
     }
 
     [Fact]
+    public void A_map_keeps_room_at_its_edges_only_for_the_focus_outline_and_the_bubbles_it_has()
+    {
+        GeoFeature tall = new("tall", "Tall", [[new(-91, 30), new(-90, 30), new(-90, 50), new(-91, 50)]]);
+        GeoFeature depot = new("depot", "Depot", [], new GeoPosition(-90, 50));
+        IRenderedComponent<DxMap> map = Render<DxMap>(p => p.Add(c => c.Features, [tall]));
+        (double, double) Ends()   // the shape's top and bottom in the 400-high map
+        {
+            double[] y = [.. map.Find("path").GetAttribute("d")!.Split(['M', 'L', 'Z'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(at => double.Parse(at.Split(',')[1], System.Globalization.CultureInfo.InvariantCulture))];
+            return (y.Min(), y.Max());
+        }
+
+        Assert.Equal((3, 397), Ends());
+
+        map.Render(p => p.Add(c => c.Features, [tall, depot]));   // a bubble without a value is 5 in radius
+        Assert.Equal((8, 392), Ends());
+
+        map.Render(p => p.Add(c => c.Values, new Dictionary<string, double> { ["depot"] = 9 }));   // now 24
+        Assert.Equal((27, 373), Ends());
+
+        map.Render(p => p.Add(c => c.Values, new Dictionary<string, double> { ["depot"] = 0 }));
+        Assert.Equal((27, 373), Ends());   // kept: a value that comes and goes never moves the map
+    }
+
+    [Fact]
     public void Regions_are_shaded_by_value_class_and_named_with_their_value()
     {
         using CultureScope _ = CultureScope.Invariant();
@@ -317,6 +342,7 @@ public sealed class DxMapTests : AsyncBunitContext
 
         Press("n");
         Assert.StartsWith("Nevada:", Status(), StringComparison.Ordinal);
+        Assert.Equal(Status(), map.Find(".dx-chart-tip").TextContent);   // its tooltip shows, as at an arrow key
         Press("n");
         Assert.StartsWith("New York:", Status(), StringComparison.Ordinal);
         Press("N");   // any case, and round to the first again
@@ -411,14 +437,51 @@ public sealed class DxMapTests : AsyncBunitContext
         Assert.Equal(51, map.FindAll("text.dx-map-tile-code").Select(t => t.TextContent).Distinct().Count());
         Assert.Equal(2, map.FindAll("text.dx-map-tile-value").Count);   // values only where there is one
         Assert.Equal(49, map.FindAll("g.dx-map-none").Count);
-        Assert.Contains(tiles, t => t.GetAttribute("aria-label") == "California: 10");
+        Assert.Contains(tiles, t => t.GetAttribute("aria-label") == "California CA: 10");   // named by the code it shows too (WCAG 2.5.3)
+    }
+
+    // WCAG 2.5.3 (Label in Name): a tile that is a button holds the text it shows ("AK 630") in its name, as axe's
+    // label-content-name-mismatch reads both (no punctuation, one space, any case), with FieldNames set too.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_tile_is_named_by_the_text_it_shows(bool named)
+    {
+        IRenderedComponent<DxTileMap> map = Render<DxTileMap>(p => p
+            .Add(c => c.Values, new Dictionary<string, double> { ["AK"] = 630, ["TX"] = 3 })
+            .Add(c => c.OnSelected, _ => { })
+            .Add(c => c.FieldNames, named ? new Dictionary<ChartField, string> { [ChartField.Category] = "State", [ChartField.Y] = "Subscriptions" } : null));
+        static string Read(string text) =>
+            string.Join(' ', new string([.. text.Where(c => !char.IsPunctuation(c))]).ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+        IReadOnlyList<IElement> tiles = map.FindAll("g.dx-map-tile[role=button]");
+        Assert.Equal(51, tiles.Count);
+        Assert.All(tiles, t => Assert.Contains(
+            Read(string.Concat(t.ChildNodes.Where(n => n is not IElement { LocalName: "title" }).Select(n => n.TextContent))),
+            Read(t.GetAttribute("aria-label")!), StringComparison.Ordinal));
+        Assert.Equal(named ? "AK 630, State: Alaska, Subscriptions: 630" : "Alaska AK: 630", tiles[0].GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void Tile_map_shows_the_outer_tiles_whole_border_and_focus_outline()
+    {
+        IRenderedComponent<DxTileMap> map = Render<DxTileMap>();
+        double[] view = [.. map.Find("svg").GetAttribute("viewBox")!.Split(' ').Select(double.Parse)];
+
+        Assert.All(map.FindAll("g.dx-map-tile > rect"), tile =>
+        {
+            double N(string name) => double.Parse(tile.GetAttribute(name)!, System.Globalization.CultureInfo.InvariantCulture);
+            const double Outside = 1.5;   // half the 3 px focus outline; the border's half is less
+            Assert.InRange(N("x"), view[0] + Outside, view[0] + view[2] - N("width") - Outside);
+            Assert.InRange(N("y"), view[1] + Outside, view[1] + view[3] - N("height") - Outside);
+        });
     }
 
     [Fact]
     public void Tile_map_arrows_move_to_the_nearest_tile_on_that_side_of_the_grid()
     {
         IRenderedComponent<DxTileMap> map = Render<DxTileMap>();
-        string Status() => map.Find(".dx-map-status").TextContent.Split(':')[0];
+        string Status() => map.Find(".dx-map-status").TextContent.Split(':')[0][..^3];   // "Alaska AK: No data": Alaska
         string Press(string key)
         {
             map.Find("svg").KeyDown(new KeyboardEventArgs { Key = key });
@@ -453,8 +516,8 @@ public sealed class DxMapTests : AsyncBunitContext
         Assert.Equal("use", map.Find("svg").LastElementChild!.LocalName);   // the selected tile's ring, on top
     }
 
-    // DX-19: a map takes Highlight and Selected as the charts do, by mark id; its marks are images
-    // inside its one tab stop, so a selection is outlined and said by the status, never aria-pressed.
+    // DX-19: a map takes Highlight and Selected as the charts do, by mark id: a selection is outlined and said by the
+    // status. With no OnSelected its marks are images, which take no aria-pressed.
     [Fact]
     public void A_map_fades_what_a_highlight_leaves_out_outlines_the_selection_and_names_both_by_name()
     {
@@ -479,7 +542,7 @@ public sealed class DxMapTests : AsyncBunitContext
     {
         IRenderedComponent<DxTileMap> map = Render<DxTileMap>(p => p.Add(c => c.Selected, new HashSet<string> { "TX" }));
 
-        Assert.Equal(["Texas: No data"], map.FindAll("g.dx-chart-hl").Select(t => t.GetAttribute("aria-label")));
+        Assert.Equal(["Texas TX: No data"], map.FindAll("g.dx-chart-hl").Select(t => t.GetAttribute("aria-label")));
         Assert.Empty(map.FindAll(".dx-chart-dim"));
         Assert.Equal("Selected: Texas", map.Find(".dx-chart-sr[role=status]").TextContent);
 
@@ -487,9 +550,21 @@ public sealed class DxMapTests : AsyncBunitContext
         Assert.Equal(49, map.FindAll("g.dx-chart-dim").Count);
     }
 
+    // DX-20: OnSelected makes the marks buttons, as on a chart, and a selected one is pressed.
+    [Fact]
+    public void A_map_that_selects_presses_its_selected_marks()
+    {
+        IRenderedComponent<DxTileMap> map = Render<DxTileMap>(p => p
+            .Add(c => c.Selected, new HashSet<string> { "TX" }).Add(c => c.OnSelected, _ => { }));
+
+        Assert.Equal(51, map.FindAll("g.dx-map-tile[role=button]").Count);
+        Assert.Equal(["Texas TX: No data"], map.FindAll("[aria-pressed=true]").Select(t => t.GetAttribute("aria-label")));
+        Assert.Equal(50, map.FindAll("[aria-pressed=false]").Count);
+    }
+
     [Theory]
-    [InlineData("de-DE", "Kalifornien: Keine Daten", "Kachelkarte der Vereinigten Staaten")]
-    [InlineData("fr-FR", "Californie : Aucune donnée", "Carte en tuiles des États-Unis")]
+    [InlineData("de-DE", "Kalifornien CA: Keine Daten", "Kachelkarte der Vereinigten Staaten")]
+    [InlineData("fr-FR", "Californie CA : Aucune donnée", "Carte en tuiles des États-Unis")]
     public void Tile_map_state_names_and_labels_are_localized(string culture, string california, string label)
     {
         Services.AddLocalization();

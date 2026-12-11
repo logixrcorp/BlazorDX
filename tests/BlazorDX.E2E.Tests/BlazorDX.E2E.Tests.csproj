@@ -6,7 +6,8 @@
     and assert behavior bUnit cannot reach: native HTML5 drag-and-drop, canvas
     pixels, focus, and console errors. When no server is reachable (or the browser
     binaries are not installed) every test skips, so the default `dotnet test`
-    stays green without standing infrastructure up.
+    stays green without standing infrastructure up. Under CI=true every test fails
+    instead (PlaywrightFixture.FailWhenNotReady): a CI run must test something.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

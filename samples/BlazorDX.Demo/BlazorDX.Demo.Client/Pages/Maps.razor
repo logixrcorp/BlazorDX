@@ -10,9 +10,10 @@
 <p class="dx-demo-meta">
     Two geographic components drawn as SVG in C#, no tiles and no map library. Tab to a map, move
     between regions with the arrow keys (Home and End jump to the ends, a letter to the next region
-    whose name starts with it), and press Enter or Space to select. The focused region's name and
-    value appear under the map and are announced; the data table lists every value. Every number
-    here is made up.
+    whose name starts with it), and press Enter or Space to select. The active region's name and
+    value show in a tooltip beside it and in a line under the map, which a screen reader announces.
+    Ctrl+H hides or shows the tooltip, and Escape closes it. The data table lists every value. Every
+    number here is made up.
 </p>
 
 <MapsDemo @rendermode="InteractiveWebAssembly" CountriesJson="@countriesJson" StatesJson="@statesJson" />

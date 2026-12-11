@@ -96,13 +96,14 @@
 
 /* ---- Tree grid ---- */
 /* Keyboard row navigation: the treegrid container is the single tab stop (roving
-   aria-activedescendant, like DataGrid's active cell); the active row gets an accent ring. */
+   aria-activedescendant, like DataGrid's active cell); the active row gets an accent ring while the
+   keyboard is on the grid (data-dx-keys: a key after a mouse click, BlazorDX.Components.lib.module.js). */
 .dx-tree-grid:focus { outline: none; }
 .dx-tree-grid:focus-visible {
   outline: 2px solid var(--dx-grid-accent, #2563eb);
   outline-offset: -2px;
 }
-.dx-grid-row-active {
+:where([role="treegrid"]:focus-visible, [data-dx-keys]) .dx-grid-row-active {
   outline: 2px solid var(--dx-grid-accent, #2563eb);
   outline-offset: -2px;
   background: color-mix(in srgb, var(--dx-grid-accent, #2563eb) 10%, transparent);
@@ -573,10 +574,10 @@
 }
 
 /* Keyboard cell navigation: the body is the focusable container; the active cell
-   gets an accent ring and tint. z-index keeps the ring above pinned-cell shadows. */
+   gets an accent ring and tint while focus is in the grid. z-index keeps the ring above pinned-cell shadows. */
 .dx-grid-body:focus { outline: none; }
 .dx-grid-body:focus-visible { outline: 2px solid var(--dx-accent, #2563eb); outline-offset: -2px; }
-.dx-grid-cell-active {
+:where(.dx-grid:focus-within) .dx-grid-cell-active {
   outline: 2px solid var(--dx-accent, #2563eb);
   outline-offset: -2px;
   background: color-mix(in srgb, var(--dx-accent, #2563eb) 10%, transparent);

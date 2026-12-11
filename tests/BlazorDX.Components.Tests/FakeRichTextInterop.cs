@@ -39,8 +39,18 @@ internal sealed class FakeRichTextInterop : IRichTextInterop
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask<string> GetHtmlAsync(string e) => ValueTask.FromResult(string.Empty);
-    public ValueTask SetHtmlAsync(string e, string h) => ValueTask.CompletedTask;
+    // What the surface reads back (what the user typed), and every HTML pushed into it, in order.
+    public string Html { get; set; } = string.Empty;
+    public List<string> Sets { get; } = [];
+
+    public ValueTask<string> GetHtmlAsync(string e) => ValueTask.FromResult(Html);
+
+    public ValueTask SetHtmlAsync(string e, string h)
+    {
+        Sets.Add(h);
+        return ValueTask.CompletedTask;
+    }
+
     public ValueTask FocusAsync(string e) => ValueTask.CompletedTask;
 
     public ValueTask SubscribeShortcutsAsync(string e, Action<string> onShortcut)

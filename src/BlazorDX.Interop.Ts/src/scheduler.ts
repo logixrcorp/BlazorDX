@@ -15,10 +15,17 @@
 // click-to-select work without this module, so a click (sub-threshold drag) is left
 // untouched for Blazor's own onclick to handle.
 
-type Cleanup = () => void;
 type DragCallback = (resultJson: string) => void;
 
-const registered = new Map<string, Cleanup>();
+// What one grid id is wired to. Geometry and callback are updated in place when the grid is registered again.
+interface Wiring {
+  grid: HTMLElement;
+  geom: Geom;
+  onDrag: DragCallback;
+  cleanup: () => void;
+}
+
+const registered = new Map<string, Wiring>();
 
 // Movement (px) the pointer must travel before a press becomes a drag rather than a click.
 const DRAG_THRESHOLD = 4;
@@ -44,15 +51,19 @@ function dayColumns(grid: HTMLElement): HTMLElement[] {
   return Array.from(grid.querySelectorAll<HTMLElement>(".dx-sched-col"));
 }
 
-// Index of the column whose horizontal extent contains clientX (clamped to the ends).
+// Index of the column under clientX, else the nearest one. By position, not DOM order, so RTL columns work.
 function columnAt(cols: HTMLElement[], clientX: number): number {
+  let best = 0;
+  let bestGap = Number.POSITIVE_INFINITY;
   for (let i = 0; i < cols.length; i++) {
     const rect = cols[i].getBoundingClientRect();
-    if (clientX < rect.right) {
-      return Math.max(0, i);
+    const gap = Math.max(rect.left - clientX, clientX - rect.right, 0);
+    if (gap < bestGap) {
+      best = i;
+      bestGap = gap;
     }
   }
-  return Math.max(0, cols.length - 1);
+  return best;
 }
 
 // Fractional hour-of-day a pointer Y maps to within a column (top of column == startHour).
@@ -61,10 +72,10 @@ function hourAt(col: HTMLElement, clientY: number, geom: Geom): number {
   return geom.startHour + (clientY - rect.top) / geom.hourHeight;
 }
 
-// Nearest scrollable ancestor (overflow auto/scroll, content taller than the box), so edge
-// auto-scroll works whether the page or an inner pane is the scroll container.
+// The element itself or its nearest scrollable ancestor (overflow auto/scroll, content taller than
+// the box), so edge auto-scroll works whether the grid's own pane, an outer pane or the page scrolls.
 function scrollParent(element: HTMLElement): HTMLElement {
-  let node: HTMLElement | null = element.parentElement;
+  let node: HTMLElement | null = element;
   while (node !== null) {
     const style = getComputedStyle(node);
     const overflowY = style.overflowY;
@@ -88,9 +99,17 @@ export function registerTimeGrid(
   if (grid === null) {
     return;
   }
+  const wired = registered.get(gridId);
+  if (wired?.grid === grid) {
+    // Every render registers again: update in place, so a drag in progress survives it (IN-01).
+    Object.assign(wired.geom, { dayCount, startHour, endHour, hourHeight });
+    wired.onDrag = onDrag;
+    return;
+  }
   unregister(gridId);
 
   const geom: Geom = { dayCount, startHour, endHour, hourHeight };
+  const wiring: Wiring = { grid, geom, onDrag, cleanup: () => {} };
 
   // Per-gesture state, null between gestures.
   let mode: "move" | "create" | null = null;
@@ -186,10 +205,11 @@ export function registerTimeGrid(
     if (scroller === null) {
       return;
     }
+    // The edges the pointer can reach: the scroller's box cut to the viewport, which is all of it for the page.
     const rect = scroller.getBoundingClientRect();
-    if (clientY < rect.top + EDGE) {
+    if (clientY < Math.max(rect.top, 0) + EDGE) {
       edgeVelocity = -EDGE_SPEED;
-    } else if (clientY > rect.bottom - EDGE) {
+    } else if (clientY > Math.min(rect.bottom, window.innerHeight) - EDGE) {
       edgeVelocity = EDGE_SPEED;
     } else {
       edgeVelocity = 0;
@@ -234,7 +254,7 @@ export function registerTimeGrid(
   };
 
   const report = (kind: string, idx: number, day: number, startH: number, endH: number) => {
-    onDrag(JSON.stringify({
+    wiring.onDrag(JSON.stringify({
       kind,
       sourceIndex: idx,
       dayIndex: day,
@@ -278,25 +298,21 @@ export function registerTimeGrid(
   grid.addEventListener("pointerdown", onPointerDown);
   grid.addEventListener("pointermove", onPointerMove);
   grid.addEventListener("pointerup", onPointerUp);
-  grid.addEventListener("pointercancel", onPointerUp);
+  // The browser took the pointer (a touch pan, a system gesture): abort, never commit (IN-01).
+  grid.addEventListener("pointercancel", endGesture);
 
-  registered.set(gridId, () => {
+  wiring.cleanup = () => {
     grid.removeEventListener("pointerdown", onPointerDown);
     grid.removeEventListener("pointermove", onPointerMove);
     grid.removeEventListener("pointerup", onPointerUp);
-    grid.removeEventListener("pointercancel", onPointerUp);
-    preview?.remove();
-    if (rafId !== 0) {
-      cancelAnimationFrame(rafId);
-    }
-  });
+    grid.removeEventListener("pointercancel", endGesture);
+    endGesture();
+  };
+  registered.set(gridId, wiring);
 }
 
 // Tears down whatever was wired for the grid id. Idempotent.
 export function unregister(gridId: string): void {
-  const cleanup = registered.get(gridId);
-  if (cleanup !== undefined) {
-    cleanup();
-    registered.delete(gridId);
-  }
+  registered.get(gridId)?.cleanup();
+  registered.delete(gridId);
 }

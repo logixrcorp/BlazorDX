@@ -82,7 +82,7 @@ public sealed class ChartTooltipTests : AsyncBunitContext
 
     [Theory]
     [MemberData(nameof(Charts))]
-    public void A_template_makes_the_chart_keyboard_operable_and_shows_the_active_marks_point(string chart)
+    public void A_templated_charts_arrow_keys_show_the_active_marks_point(string chart)
     {
         IRenderedComponent<ContainerFragment> cut = RenderChart(chart);
         Assert.Empty(cut.FindAll(".dx-chart-tip"));
@@ -102,7 +102,7 @@ public sealed class ChartTooltipTests : AsyncBunitContext
     }
 
     [Fact]
-    public void Without_a_template_an_interactive_chart_shows_the_marks_label_once()
+    public void Without_a_template_a_chart_shows_the_marks_label_once()
     {
         IRenderedComponent<DxBarChart> cut = Render<DxBarChart>(p => p.Add(c => c.Points, Abc).Add(c => c.OnPointSelected, _ => { }));
         Assert.Equal(3, cut.FindAll("rect > title").Count);   // unchanged until a mark is hovered
@@ -231,6 +231,23 @@ public sealed class ChartTooltipTests : AsyncBunitContext
     }
 
     [Fact]
+    public void Enter_leaves_the_tooltip_under_the_pointer_and_a_click_through_it_moves_it()
+    {
+        // Enter and a click select only where the chart selects (DX-20's role rule).
+        IRenderedComponent<DxBarChart> cut = Render<DxBarChart>(p => p.Add(c => c.Points, Abc).Add(c => c.TooltipTemplate, Template).Add(c => c.OnPointSelected, _ => { }));
+        cut.Find("svg").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });   // A is active
+        cut.FindAll("rect.dx-bar-rect")[2].MouseOver();                          // the pointer opens C's tooltip
+        cut.FindAll("rect.dx-bar-rect")[2].MouseOut();
+        cut.Find(".dx-chart-tip").MouseEnter();                                  // and rests on it
+
+        cut.Find("svg").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        Assert.Equal("C=5", cut.Find(".dx-chart-tip").TextContent);
+
+        cut.FindAll("rect.dx-bar-rect")[0].Click();   // through the panel, onto the active mark
+        Assert.Equal("A=10", cut.Find(".dx-chart-tip").TextContent);
+    }
+
+    [Fact]
     public void Blur_closes_a_keyboard_tooltip_and_focus_brings_it_back()
     {
         IRenderedComponent<DxBarChart> cut = Render<DxBarChart>(p => p.Add(c => c.Points, Abc).Add(c => c.TooltipTemplate, Template));
@@ -292,9 +309,6 @@ public sealed class ChartTooltipTests : AsyncBunitContext
         b.CloseElement();
     };
 
-    private static readonly ChartTreeNode Tree = new("All", Children:
-        [new("East", Children: [new("Boston", 3), new("Miami", 2)]), new("West", 4)]);
-
     // The charts whose only interaction is a tooltip, or that are not ChartPoint charts: each with only
     // a template, the template, and what it shows for the first mark.
     private static readonly Dictionary<string, (Type Type, Dictionary<string, object> Parameters, object Template, string First)> Roving = new()
@@ -312,32 +326,6 @@ public sealed class ChartTooltipTests : AsyncBunitContext
         ["line, two series, zoomable"] = (typeof(DxLineChart), new() { ["Points"] = TwoSeries, ["Zoomable"] = true }, Template, "A=10"),
         ["area"] = (typeof(DxAreaChart), new() { ["Points"] = Abc }, Template, "A=10"),
         ["area, two series (stacked, DX-25)"] = (typeof(DxAreaChart), new() { ["Points"] = TwoSeries }, Template, "A=10"),
-    };
-
-    // The charts whose marks are each a tab stop: a template for their own mark type, naming the mark.
-    private static readonly Dictionary<string, (Type Type, Dictionary<string, object> Parameters, object Template)> TabStops = new()
-    {
-        ["treemap"] = (typeof(DxTreemap), new() { ["Root"] = Tree }, Tip<ChartTreeNodeEventArgs>(n => n.Node.Label)),
-        ["sunburst"] = (typeof(DxSunburst), new() { ["Root"] = Tree }, Tip<ChartTreeNodeEventArgs>(n => n.Node.Label)),
-        ["sankey"] = (typeof(DxSankeyChart), new()
-        {
-            ["Nodes"] = (IReadOnlyList<SankeyNode>)[new("a", "Alpha"), new("b", "Beta")], ["Links"] = (IReadOnlyList<SankeyLink>)[new("a", "b", 5)],
-        }, Tip<SankeyNode>(n => n.Label)),
-        ["chord"] = (typeof(DxChordDiagram), new()
-        {
-            ["Nodes"] = (IReadOnlyList<ChordNode>)[new("Alpha"), new("Beta")], ["Links"] = (IReadOnlyList<ChordLink>)[new(0, 1, 5)],
-        }, Tip<ChordNode>(n => n.Label)),
-        ["network"] = (typeof(DxNetworkGraph), new()
-        {
-            ["Nodes"] = (IReadOnlyList<GraphNode>)[new("a", "Alpha"), new("b", "Beta")], ["Edges"] = (IReadOnlyList<GraphEdge>)[new("a", "b")],
-        }, Tip<GraphNode>(n => n.Label)),
-        ["parallel coordinates"] = (typeof(DxParallelCoordinates), new()
-        {
-            ["Axes"] = (IReadOnlyList<string>)["X", "Y"],
-            ["Rows"] = (IReadOnlyList<ParallelCoordinateRow>)[new("Alpha", [1, 2]), new("Beta", [2, 1])],
-        }, Tip<ParallelCoordinateRow>(r => r.Label)),
-        ["word cloud"] = (typeof(DxWordCloud), new() { ["Words"] = (IReadOnlyList<WordCloudEntry>)[new("Alpha", 3), new("Beta", 2)] },
-            Tip<WordCloudEntry>(w => w.Text)),
     };
 
     // New data for each, with fewer marks than End reaches on the first.
@@ -358,11 +346,6 @@ public sealed class ChartTooltipTests : AsyncBunitContext
 
     public static TheoryData<string> LegendCharts => ["line, two series", "line, two series, zoomable", "area, two series (stacked, DX-25)", "combo"];
 
-    public static TheoryData<string> TabStopCharts => [.. TabStops.Keys];
-
-    // A bullet chart without a callback or a template is a plain image, like a bar chart.
-    public static TheoryData<string> TooltipOnlyCharts => [.. Roving.Keys.Where(k => k != "bullet")];
-
     private IRenderedComponent<ContainerFragment> RenderWith(Type type, Dictionary<string, object> parameters, object? template) =>
         Render(b =>
         {
@@ -382,7 +365,7 @@ public sealed class ChartTooltipTests : AsyncBunitContext
 
     [Theory]
     [MemberData(nameof(RovingCharts))]
-    public void A_template_gives_every_other_chart_a_keyboard_tooltip_over_its_own_marks(string chart)
+    public void On_every_other_templated_chart_the_arrow_keys_show_the_template_over_its_own_marks(string chart)
     {
         (Type type, Dictionary<string, object> parameters, object template, string first) = Roving[chart];
         IRenderedComponent<ContainerFragment> cut = RenderWith(type, parameters, template);
@@ -407,7 +390,7 @@ public sealed class ChartTooltipTests : AsyncBunitContext
     }
 
     [Theory]
-    [MemberData(nameof(TooltipOnlyCharts))]
+    [MemberData(nameof(RovingCharts))]   // the bullet chart too since DX-20: with nothing wired it is a tab stop with a tooltip
     public void Without_a_template_a_chart_whose_only_interaction_is_its_tooltip_shows_the_marks_label(string chart)
     {
         (Type type, Dictionary<string, object> parameters, _, _) = Roving[chart];
@@ -427,45 +410,6 @@ public sealed class ChartTooltipTests : AsyncBunitContext
 
         cut.FindAll("[aria-label][id$='-p1']")[0].MouseOver();
         Assert.Equal(cut.FindAll("[aria-label][id$='-p1']")[0].GetAttribute("aria-label"), cut.Find(".dx-chart-tip").TextContent);
-    }
-
-    [Theory]
-    [MemberData(nameof(TabStopCharts))]
-    public void A_template_shows_a_tab_stop_marks_tooltip_on_focus_and_hover(string chart)
-    {
-        (Type type, Dictionary<string, object> parameters, object template) = TabStops[chart];
-        IRenderedComponent<ContainerFragment> cut = RenderWith(type, parameters, template);
-        IElement mark = cut.FindAll("[role=button][tabindex='0']")[0];
-        Assert.Empty(cut.FindAll(".dx-chart-tip"));
-
-        mark.Focus();
-
-        IElement tip = cut.Find(".dx-chart-tip[role=tooltip]");
-        mark = cut.FindAll("[role=button][tabindex='0']")[0];
-        Assert.Contains(tip.TextContent, mark.GetAttribute("aria-label") ?? mark.TextContent, StringComparison.Ordinal);
-        Assert.Equal(tip.Id, mark.GetAttribute("aria-describedby"));
-
-        mark.KeyDown(new KeyboardEventArgs { Key = "Escape" });
-        Assert.Empty(cut.FindAll(".dx-chart-tip"));
-
-        cut.FindAll("[role=button][tabindex='0']")[1].MouseOver();
-        Assert.Single(cut.FindAll(".dx-chart-tip"));
-        cut.FindAll("[role=button][tabindex='0']")[1].Blur();   // a pointer's tooltip outlasts a blur
-        Assert.Single(cut.FindAll(".dx-chart-tip"));
-    }
-
-    [Fact]
-    public void A_tab_stop_charts_default_tooltip_shows_the_marks_label_and_blur_closes_it()
-    {
-        IRenderedComponent<DxWordCloud> cut = Render<DxWordCloud>(p => p
-            .Add(c => c.Words, [new WordCloudEntry("Alpha", 3)]).Add(c => c.OnWordSelected, _ => { }));
-
-        cut.Find("text[role=button]").Focus();
-
-        Assert.Equal("Alpha: 3", cut.Find(".dx-chart-tip").TextContent);
-        Assert.Equal("Alpha: 3", cut.Find("text[role=button]").GetAttribute("aria-label"));   // its title's name, kept
-        cut.Find("text[role=button]").Blur();
-        Assert.Empty(cut.FindAll(".dx-chart-tip"));
     }
 
     [Theory]
@@ -535,6 +479,55 @@ public sealed class ChartTooltipTests : AsyncBunitContext
         Assert.Equal(pair, scatter.Find(".dx-chart-tip").TextContent);
     }
 
+    // Two quick keys on a page whose positioning script is still loading start two placements, and they can land in either
+    // order. The tooltip ends over the mark the second key made active, whichever lands last.
+    [Fact]
+    public async Task The_tooltip_ends_over_the_last_keys_mark_whichever_placement_lands_last()
+    {
+        Loading placed = new();
+        Services.AddScoped<IAnchorInterop>(_ => placed);
+        IRenderedComponent<ContainerFragment> cut = RenderChart("bar");
+        Target(cut).KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+        Target(cut).KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+        string second = Target(cut).GetAttribute("aria-activedescendant")!;
+
+        placed.Land(1);   // the second key's lands first, then the first key's
+        await cut.InvokeAsync(() => { });   // each runs the rest of its render's work, queued on the renderer, before this
+        placed.Land(0);
+        await cut.InvokeAsync(() => { });
+
+        Assert.Equal(second, placed.Anchors[^1]);
+    }
+
+    // With FieldNames null, a point with no Category keeps the name it had before DX-20, its value after ": ", as a bar
+    // and a candle keep theirs. With FieldNames the empty field is left out, as a candle leaves it out, not "Region: , ".
+    [Theory]
+    [InlineData(typeof(DxPieChart), false, ": 25%")]
+    [InlineData(typeof(DxFunnelChart), false, ": 10")]
+    [InlineData(typeof(DxWaterfallChart), false, ": +10 (running total 10)")]
+    [InlineData(typeof(DxBarChart), false, ": 10")]
+    [InlineData(typeof(DxPieChart), true, "Sales: 10 (25%)")]
+    [InlineData(typeof(DxFunnelChart), true, "Sales: 10")]
+    [InlineData(typeof(DxWaterfallChart), true, "Sales: +10 (running total 10)")]
+    [InlineData(typeof(DxBarChart), true, "Sales: 10")]
+    public void A_point_with_no_category_keeps_its_name_without_FieldNames(Type chart, bool named, string name)
+    {
+        IReadOnlyList<ChartPoint> points = [new(Y: 10), new(Category: "B", Y: 30)];
+        IRenderedComponent<ContainerFragment> cut = Render(b =>
+        {
+            b.OpenComponent(0, chart);
+            b.AddComponentParameter(1, "Points", points);
+            if (named)
+            {
+                b.AddComponentParameter(2, "FieldNames", new Dictionary<ChartField, string> { [ChartField.Category] = "Region", [ChartField.Y] = "Sales" });
+            }
+
+            b.CloseComponent();
+        });
+
+        Assert.Equal(name, Target(cut).QuerySelector("[aria-label]")!.GetAttribute("aria-label"));
+    }
+
     private static IElement Target(IRenderedComponent<ContainerFragment> cut) => cut.Find("[role=application][tabindex='0']");
 
     // Makes the last mark active (the first key only seeds the first), closes its tooltip, and returns its id.
@@ -559,5 +552,41 @@ public sealed class ChartTooltipTests : AsyncBunitContext
         Target(cut).Focus();
 
         Assert.Equal(cut.Find(".dx-chart-tip").Id, cut.Find($"#{id}").GetAttribute("aria-describedby"));
+    }
+
+    // Placements that wait while the script loads, each landing when the test says; once one has, the script is loaded and
+    // the rest land at once. Anchors lists them in the order they landed.
+    private sealed class Loading : IAnchorInterop
+    {
+        private readonly List<(string Anchor, TaskCompletionSource Done)> waiting = [];
+        private bool loaded;
+
+        public List<string> Anchors { get; } = [];
+
+        public void Land(int i)
+        {
+            loaded = true;
+            Anchors.Add(waiting[i].Anchor);
+            waiting[i].Done.SetResult();
+        }
+
+        public ValueTask EnsureLoadedAsync() => ValueTask.CompletedTask;
+
+        public ValueTask AttachAsync(string floatingId, string anchorId, string side, string align, int offset)
+        {
+            if (loaded)
+            {
+                Anchors.Add(anchorId);
+                return ValueTask.CompletedTask;
+            }
+
+            TaskCompletionSource done = new();
+            waiting.Add((anchorId, done));
+            return new(done.Task);
+        }
+
+        public ValueTask DetachAsync(string floatingId) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

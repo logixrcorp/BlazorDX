@@ -5,37 +5,69 @@ namespace BlazorDX.Primitives.Grid;
 /// <summary>
 /// Footer and per-group aggregates for <see cref="DataGridPrimitive{TRow}"/>. Kept in
 /// its own partial so the core grid file stays under the 1000-line cap (this is the
-/// aggregation concern). Aggregates are computed over the in-memory <c>Items</c> via
-/// the compute backend; they are not available in remote mode.
+/// aggregation concern). Aggregates are computed via the compute backend over the rows
+/// that pass the filters: the footer over all of them, each group header over its own.
+/// In remote mode the server computes the group subtotals and there is no footer.
 /// </summary>
 /// <typeparam name="TRow">The row type, bound through a generated accessor.</typeparam>
 public partial class DataGridPrimitive<TRow>
 {
-    private async Task ComputeAggregatesAsync()
+    private (object? Items, int Count, int GroupColumn, object? Kinds) aggregatedFor;
+    private int aggregateVersion;   // bumped per computation so a superseded one is discarded
+
+    // Whether the data, the grouping or the statistics asked for changed since the last computation.
+    private bool AggregatesStale => aggregatedFor != (Items, Items.Count, GroupByColumn, Aggregations);
+
+    // Recomputes the footer over the visible rows and each group's subtotals over its rows. RebuildSlots
+    // calls it, so every filter change, edit and new data set refreshes them.
+    private async Task RefreshAggregatesAsync()
+    {
+        aggregatedFor = (Items, Items.Count, GroupByColumn, Aggregations);
+        int version = ++aggregateVersion;
+        if (Aggregations is not { Count: > 0 })
+        {
+            return;
+        }
+
+        (IReadOnlyList<TRow> items, int[] visible, List<Group> grouped) = (Items, visibleOrder, groups);
+        Dictionary<int, GridAggregate> footer = await AggregateAsync(items, visible);
+        Dictionary<string, Dictionary<int, GridAggregate>> perGroup = new(StringComparer.OrdinalIgnoreCase);
+        foreach (Group group in grouped)
+        {
+            perGroup[group.Key] = await AggregateAsync(items, group.RowIndices);
+        }
+
+        if (version == aggregateVersion)
+        {
+            aggregates = footer;
+            groupAggregates = perGroup;
+            StateHasChanged();
+        }
+    }
+
+    private async Task<Dictionary<int, GridAggregate>> AggregateAsync(IReadOnlyList<TRow> items, IReadOnlyList<int> rows)
     {
         Dictionary<int, GridAggregate> computed = new();
-        foreach (KeyValuePair<int, GridAggregateKind> entry in Aggregations!)
+        foreach (int column in Aggregations!.Keys)
         {
-            int column = entry.Key;
             if (column < 0 || column >= Columns.Count || !Columns[column].IsNumeric)
             {
                 continue;
             }
 
-            double[] values = new double[Items.Count];
+            double[] values = new double[rows.Count];
             for (int i = 0; i < values.Length; i++)
             {
-                values[i] = Accessor.GetCellValue(Items[i], column);
+                values[i] = Accessor.GetCellValue(items[rows[i]], column);
             }
 
             computed[column] = await Compute.AggregateAsync(values);
         }
 
-        aggregates = computed;
-        StateHasChanged();
+        return computed;
     }
 
-    /// <summary>Whether an aggregate footer should render (grand totals; in-memory only).</summary>
+    /// <summary>Whether an aggregate footer should render (totals over the filtered rows; in-memory only).</summary>
     protected bool HasAggregations => !RemoteMode && Aggregations is { Count: > 0 };
 
     /// <summary>
@@ -62,34 +94,4 @@ public partial class DataGridPrimitive<TRow>
               && perColumn.TryGetValue(columnIndex, out GridAggregate value)
                 ? value
                 : GridAggregate.Empty;
-
-    private async Task ComputeGroupAggregatesAsync()
-    {
-        Dictionary<string, Dictionary<int, GridAggregate>> computed = new(StringComparer.OrdinalIgnoreCase);
-        foreach (Group group in groups)
-        {
-            Dictionary<int, GridAggregate> perColumn = new();
-            foreach (KeyValuePair<int, GridAggregateKind> entry in Aggregations!)
-            {
-                int column = entry.Key;
-                if (column < 0 || column >= Columns.Count || !Columns[column].IsNumeric)
-                {
-                    continue;
-                }
-
-                double[] values = new double[group.RowIndices.Count];
-                for (int i = 0; i < values.Length; i++)
-                {
-                    values[i] = Accessor.GetCellValue(Items[group.RowIndices[i]], column);
-                }
-
-                perColumn[column] = await Compute.AggregateAsync(values);
-            }
-
-            computed[group.Key] = perColumn;
-        }
-
-        groupAggregates = computed;
-        StateHasChanged();
-    }
 }

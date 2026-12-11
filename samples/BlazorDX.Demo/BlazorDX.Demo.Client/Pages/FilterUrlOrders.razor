@@ -25,8 +25,7 @@
 
     <h2 style="margin-top:32px">Orders</h2>
     <p class="dx-demo-meta">Showing @Rows.Count of @SaleRow.Sample.Count orders.</p>
-    @* A new grid for each filter: DxDataGrid keeps its sort by row index. *@
-    <DxDataGrid @key="filters.ToQuery()" TRow="SaleRow" Items="Rows" Accessor="accessor" RowHeight="32" ViewportHeight="320" />
+    <DxDataGrid TRow="SaleRow" Items="Rows" Accessor="accessor" RowHeight="32" ViewportHeight="320" />
 </DxFilterScope>
 
 @code {

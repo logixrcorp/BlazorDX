@@ -109,6 +109,8 @@ public sealed class FormModelTests
         Model.SetString(m, "Priority", "high");   // case-insensitive enum parse
 
         Assert.Equal(42, m.Attendees);
+        Model.SetString(m, "Attendees", "1,5");   // not invariant: ignored, not 15 (DX-53)
+        Assert.Equal(42, m.Attendees);
         Assert.True(m.Remote);
         Assert.Equal(Priority.High, m.Priority);
         Assert.Equal("42", Model.GetString(m, "Attendees"));

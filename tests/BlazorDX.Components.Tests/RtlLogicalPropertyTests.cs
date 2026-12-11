@@ -173,7 +173,7 @@ public sealed class RtlLogicalPropertyTests
     }
 
     private static IEnumerable<string> ShippedStylesheets() =>
-        Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "src"), "*.css", SearchOption.AllDirectories)
+        Directory.EnumerateFiles(Path.Combine(AuditChecklistDriftTests.RepositoryRoot(), "src"), "*.css", SearchOption.AllDirectories)
             .Where(path => path.Contains($"{Path.DirectorySeparatorChar}wwwroot{Path.DirectorySeparatorChar}",
                 StringComparison.Ordinal))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
@@ -182,19 +182,5 @@ public sealed class RtlLogicalPropertyTests
                 StringComparison.Ordinal));
 
     private static string ComponentsWwwroot() =>
-        Path.Combine(RepositoryRoot(), "src", "BlazorDX.Components", "wwwroot");
-
-    // Walks up from the test binaries to the directory holding the solution. Failing loudly beats
-    // skipping: a guard that silently finds no files to check is worse than no guard.
-    private static string RepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "BlazorDX.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.True(directory is not null, $"No BlazorDX.slnx above {AppContext.BaseDirectory}.");
-        return directory!.FullName;
-    }
+        Path.Combine(AuditChecklistDriftTests.RepositoryRoot(), "src", "BlazorDX.Components", "wwwroot");
 }

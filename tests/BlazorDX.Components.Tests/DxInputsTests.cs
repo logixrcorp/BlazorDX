@@ -95,6 +95,7 @@ public sealed class DxInputsTests : AsyncBunitContext
     [Fact]
     public void Numeric_parses_with_invariant_culture_and_format()
     {
+        using CultureScope scope = CultureScope.Invariant();
         decimal? bound = null;
         IRenderedComponent<DxNumeric<decimal>> num = Render<DxNumeric<decimal>>(parameters => parameters
             .Add(n => n.Format, "F2")

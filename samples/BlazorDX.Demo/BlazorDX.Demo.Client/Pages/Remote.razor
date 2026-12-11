@@ -95,9 +95,12 @@
 
         private static IEnumerable<PersonRow> Filtered(IEnumerable<PersonRow> rows, IReadOnlyList<GridColumnFilter> filters)
         {
+            // A typed filter means "contains"; a group's key (Exact) means "equals", as GROUP BY compared it.
             foreach (GridColumnFilter f in filters)
             {
-                rows = rows.Where(r => Text(r, f.Column).Contains(f.Text, StringComparison.OrdinalIgnoreCase));
+                rows = rows.Where(r => f.Exact
+                    ? string.Equals(Text(r, f.Column), f.Text, StringComparison.OrdinalIgnoreCase)
+                    : Text(r, f.Column).Contains(f.Text, StringComparison.OrdinalIgnoreCase));
             }
 
             return rows;
@@ -107,11 +110,7 @@
         {
             await Task.Delay(150, ct);
 
-            IEnumerable<PersonRow> query = all;
-            foreach (GridColumnFilter f in request.Filters)
-            {
-                query = query.Where(r => Text(r, f.Column).Contains(f.Text, StringComparison.OrdinalIgnoreCase));
-            }
+            IEnumerable<PersonRow> query = Filtered(all, request.Filters);
 
             if (request.Sort.Count > 0)
             {

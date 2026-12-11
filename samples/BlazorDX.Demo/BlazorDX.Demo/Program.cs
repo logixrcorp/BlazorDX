@@ -169,6 +169,17 @@ app.Use(async (context, next) =>
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     headers["Permissions-Policy"] =
         "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
+    // Agent discovery on the homepage (RFC 8288, RFC 9727 §3; DX-46). The OpenAPI document and the
+    // docs describe /mcp, so those 2 links name it as their anchor.
+    if (context.Request.Path == "/")
+    {
+        headers.Link =
+            "</.well-known/api-catalog>; rel=\"api-catalog\", " +
+            "</openapi.json>; rel=\"service-desc\"; anchor=\"/mcp\"; type=\"application/json\", " +
+            "</docs#mcp>; rel=\"service-doc\"; anchor=\"/mcp\"; type=\"text/html\", " +
+            "</llms.txt>; rel=\"describedby\"; type=\"text/plain\"";
+    }
+
     await next();
 });
 
@@ -282,6 +293,19 @@ app.MapRazorComponents<App>()
 app.MapMethods("/sitemap.xml", [HttpMethods.Get, HttpMethods.Head], (EndpointDataSource routes, TicketStore tickets, HrStore people) =>
     Results.Text(Sitemap.Build(routes.Endpoints, tickets, people), "application/xml; charset=utf-8"));
 
+// RFC 9727 API catalog (DX-46). /mcp, the docs over MCP, is the one API here for outside callers;
+// the other endpoints are mocks and fragments the demo pages call. HEAD carries the Link header the RFC asks for.
+const string apiCatalog = """
+    {"linkset":[{"anchor":"https://blazordx.com/mcp",
+     "service-desc":[{"href":"https://blazordx.com/openapi.json","type":"application/json"}],
+     "service-doc":[{"href":"https://blazordx.com/docs#mcp","type":"text/html"}]}]}
+    """;
+app.MapMethods("/.well-known/api-catalog", [HttpMethods.Get, HttpMethods.Head], (HttpContext http) =>
+{
+    http.Response.Headers.Link = "</.well-known/api-catalog>; rel=\"api-catalog\"";
+    return Results.Text(apiCatalog, "application/linkset+json; profile=\"https://www.rfc-editor.org/info/rfc9727\"");
+});
+
 // Endpoint backing the HTMX tier demo: returns an HTML fragment that htmx swaps
 // into the page. Antiforgery is disabled here only to keep the demo self-contained.
 app.MapPost("/htmx/echo", (HttpContext http) =>
@@ -305,9 +329,13 @@ app.MapPost("/htmx/echo", (HttpContext http) =>
 // unit-tested without a web server.
 //
 // PRODUCTION: protect this endpoint with `.RequireAuthorization()` and pass an
-// `IAiToolAuthorizer` to the McpToolServer so tools are gated per caller. This demo exposes a
-// single harmless echo tool anonymously, and audits every call to the diagnostics sink.
+// `IAiToolAuthorizer` to the McpToolServer so tools are gated per caller. This one serves the
+// docs (DX-46): read-only tools anyone may call, each call audited to the diagnostics sink. They
+// read what the docs pages read, built on the first call.
 McpSessionStore mcpSessions = new();
+Lazy<DocsMcp> docsMcp = new(() => new DocsMcp(
+    File.ReadAllText(Path.Combine(app.Environment.WebRootPath, "blazordx-llms.md")),
+    app.Services.GetRequiredKeyedService<IReadOnlyDictionary<string, string>>("api-docs")));
 
 app.MapMethods("/mcp", ["POST", "GET", "DELETE"], async (HttpContext http) =>
 {
@@ -325,14 +353,11 @@ app.MapMethods("/mcp", ["POST", "GET", "DELETE"], async (HttpContext http) =>
 
     // NotifiesToolListChanged stays off: this server's tool set is fixed, so promising
     // notifications/tools/list_changed would leave a client waiting for a notice never sent.
-    McpToolServer mcp = new McpToolServer
+    McpToolServer mcp = docsMcp.Value.AddTo(new McpToolServer
     {
-        ServerName = "BlazorDX demo",
+        ServerName = "BlazorDX docs",
         Diagnostics = http.RequestServices.GetService<BlazorDX.Primitives.Diagnostics.IDxDiagnostics>(),
-    }.Add(new FormAiTool<MeetingRequest>(
-        new MeetingRequestFormModel(),
-        () => new MeetingRequest(),
-        (meeting, ct) => Task.FromResult($"Scheduled \"{meeting.Title}\" for {meeting.Attendees} attendee(s).")));
+    });
 
     McpHttpResponse result = await new McpHttpHost(mcp, mcpSessions).HandleAsync(
         new McpHttpRequest(http.Request.Method, body, http.Request.Headers["Mcp-Session-Id"]),

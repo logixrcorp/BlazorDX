@@ -1,7 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace BlazorDX.SourceGen;
 
@@ -38,7 +41,19 @@ internal sealed record FormFieldDef(
     string? NestedDescriptorFqn = null,
     // Enum only: per-choice visible text from [Display(Name = ...)] on the members. Default
     // (empty) when no member declares one, which is the common case.
-    ImmutableArray<string> ChoiceLabels = default);
+    ImmutableArray<string> ChoiceLabels = default,
+    // [StringLength(MinimumLength)] or [MinLength] on a string. Null = no lower bound.
+    int? MinLength = null,
+    // A DataAnnotations ErrorMessage, already filled in, for the check its attribute drives. Null = the
+    // generator's own English text.
+    string? RequiredMessage = null,
+    string? MaxLengthMessage = null,
+    string? MinLengthMessage = null,
+    string? PatternMessage = null,
+    string? RangeMessage = null,
+    // Each ValidationAttribute the generator does not read, as C# that builds it: Validate() runs it through
+    // DataAnnotations itself. Default (empty) when there is none.
+    ImmutableArray<string> OtherRules = default);
 
 /// <summary>Everything the form emitter needs about a <c>[DxFormModel]</c> type.</summary>
 internal sealed record FormModelDef(
@@ -54,10 +69,14 @@ internal sealed record FormModelDef(
 /// Reads the <c>[DxFormModel]</c> / <c>[DxField]</c> attributes off a symbol — and, for
 /// teams that already annotate their models, the standard
 /// <c>System.ComponentModel.DataAnnotations</c> attributes (<c>[Required]</c>,
-/// <c>[StringLength]</c>/<c>[MaxLength]</c>, <c>[Range]</c>, <c>[RegularExpression]</c>,
-/// <c>[EmailAddress]</c>, <c>[Display]</c>/<c>[DisplayName]</c>, <c>[DataType]</c>). So an
+/// <c>[StringLength]</c> (with <c>MinimumLength</c>)/<c>[MaxLength]</c>/<c>[MinLength]</c>, <c>[Range]</c>,
+/// <c>[RegularExpression]</c>, <c>[EmailAddress]</c>, <c>[Display]</c>/<c>[DisplayName]</c>, <c>[DataType]</c>). So an
 /// existing DataAnnotations model becomes a BlazorDX form + AI tool with one class-level
-/// attribute, and its fields are read and checked without reflection. A model implementing
+/// attribute, and its fields are read and checked without reflection: a pattern must match the
+/// whole value, as <c>RegularExpressionAttribute</c> requires, and an attribute's <c>ErrorMessage</c>
+/// is kept. Any other validation attribute on a field (<c>[Url]</c>, <c>[Phone]</c>, <c>[Compare]</c>,
+/// <c>[CreditCard]</c>, a custom one, a <c>[Range]</c> over a <c>Type</c>) is built as written and run through
+/// DataAnnotations itself, after the field's own checks pass. A model implementing
 /// <c>IValidatableObject</c> also gets its cross-field <c>Validate</c> run, through a
 /// <c>ValidationContext</c>, which .NET marks as not trim-safe.
 /// </summary>
@@ -71,11 +90,13 @@ internal static class FormModelAnalysis
     private const string RequiredAttr = DaNs + "RequiredAttribute";
     private const string StringLengthAttr = DaNs + "StringLengthAttribute";
     private const string MaxLengthAttr = DaNs + "MaxLengthAttribute";
+    private const string MinLengthAttr = DaNs + "MinLengthAttribute";
     private const string RangeAttr = DaNs + "RangeAttribute";
     private const string RegexAttr = DaNs + "RegularExpressionAttribute";
     private const string EmailAttr = DaNs + "EmailAddressAttribute";
     private const string DisplayAttr = DaNs + "DisplayAttribute";
     private const string DataTypeAttr = DaNs + "DataTypeAttribute";
+    private const string ValidationAttr = DaNs + "ValidationAttribute";
     private const string DisplayNameAttr = "System.ComponentModel.DisplayNameAttribute";
     private const string ValidatableInterface = "System.ComponentModel.DataAnnotations.IValidatableObject";
 
@@ -184,6 +205,7 @@ internal static class FormModelAnalysis
             string label = FieldLabel(field) ?? DisplayName(property) ?? property.Name;
             string? description = ReadNamedString(field, "Description") ?? DisplayProp(property, "Description");
             bool required = ReadNamedBool(field, "Required") || Has(property, RequiredAttr);
+            string? requiredMessage = Find(property, RequiredAttr) is { } requiredAttribute ? Message(requiredAttribute, label) : null;
             int order = ReadNamedInt(field, "Order") ?? DisplayOrder(property) ?? 0;
             bool sensitive = ReadNamedBool(field, "Sensitive") || Has(property, AiHiddenAttribute);
             string? dependsOn = ReadNamedString(field, "DependsOn");
@@ -221,7 +243,8 @@ internal static class FormModelAnalysis
                     null, null, null, null, null,
                     false, false, elementFqn, arrayChoices, sensitive,
                     dependsOn, dependsOnValue, dependsOnOperator,
-                    NestedTypeFqn: nestedFqn, ArrayElementKind: arrayElementKind, NestedDescriptorFqn: nestedDescriptorFqn));
+                    NestedTypeFqn: nestedFqn, ArrayElementKind: arrayElementKind, NestedDescriptorFqn: nestedDescriptorFqn,
+                    RequiredMessage: requiredMessage));
                 continue;
             }
 
@@ -248,7 +271,8 @@ internal static class FormModelAnalysis
                     null, null, null, null, null,
                     false, false, nestedFqn, ImmutableArray<string>.Empty, sensitive,
                     dependsOn, dependsOnValue, dependsOnOperator,
-                    NestedTypeFqn: nestedFqn, ArrayElementKind: null, NestedDescriptorFqn: DescriptorFqn(property.Type)));
+                    NestedTypeFqn: nestedFqn, ArrayElementKind: null, NestedDescriptorFqn: DescriptorFqn(property.Type),
+                    RequiredMessage: requiredMessage));
                 continue;
             }
 
@@ -256,7 +280,18 @@ internal static class FormModelAnalysis
             ITypeSymbol underlying = Underlying(property.Type, out bool isNullableValue);
             bool isString = property.Type.SpecialType == SpecialType.System_String;
             bool multiline = ReadNamedBool(field, "Multiline") || IsMultilineDataType(property);
-            (double? rangeMin, double? rangeMax) = ReadRange(property);
+            (double? rangeMin, double? rangeMax, string? rangeMessage) = ReadRange(property, label);
+            double? min = ReadNamedDouble(field, "Min");
+            double? max = ReadNamedDouble(field, "Max");
+            (int? maxLength, string? maxLengthMessage, int? minLength, string? minLengthMessage) = ReadLength(property, label);
+            if (ReadNamedInt(field, "MaxLength") is { } dxMaxLength and > 0)
+            {
+                (maxLength, maxLengthMessage) = (dxMaxLength, null);
+            }
+
+            (string? pattern, string? patternMessage) = ReadNamedString(field, "Pattern") is { } dxPattern
+                ? (dxPattern, null)
+                : ReadPattern(property, label);
 
             ImmutableArray<string> choices = underlying.TypeKind == TypeKind.Enum
                 ? underlying.GetMembers().OfType<IFieldSymbol>().Where(f => f.IsConst).Select(f => f.Name).ToImmutableArray()
@@ -270,10 +305,10 @@ internal static class FormModelAnalysis
                 Kind(underlying, isString, multiline),
                 required,
                 order,
-                ReadNamedDouble(field, "Min") ?? rangeMin,
-                ReadNamedDouble(field, "Max") ?? rangeMax,
-                ReadNamedInt(field, "MaxLength") is { } ml and > 0 ? ml : ReadMaxLength(property),
-                ReadNamedString(field, "Pattern") ?? ReadPattern(property),
+                min ?? rangeMin,
+                max ?? rangeMax,
+                maxLength,
+                pattern,
                 ReadNamedString(field, "Placeholder") ?? DisplayProp(property, "Prompt"),
                 isString,
                 isNullableValue,
@@ -283,7 +318,14 @@ internal static class FormModelAnalysis
                 dependsOn,
                 dependsOnValue,
                 dependsOnOperator,
-                ChoiceLabels: choiceLabels));
+                ChoiceLabels: choiceLabels,
+                MinLength: minLength,
+                RequiredMessage: requiredMessage,
+                MaxLengthMessage: maxLengthMessage,
+                MinLengthMessage: minLengthMessage,
+                PatternMessage: patternMessage,
+                RangeMessage: min is null && max is null ? rangeMessage : null,
+                OtherRules: OtherRules(property, rangeRead: rangeMin is not null)));
         }
 
         builder.Sort(static (a, b) => a.Order.CompareTo(b.Order));
@@ -352,7 +394,7 @@ internal static class FormModelAnalysis
         foreach (AttributeData attribute in property.GetAttributes())
         {
             string? name = attribute.AttributeClass?.ToDisplayString();
-            if (name is RequiredAttr or StringLengthAttr or MaxLengthAttr or RangeAttr
+            if (name is RequiredAttr or StringLengthAttr or MaxLengthAttr or MinLengthAttr or RangeAttr
                 or RegexAttr or EmailAttr or DisplayAttr or DataTypeAttr or DisplayNameAttr)
             {
                 return true;
@@ -385,45 +427,126 @@ internal static class FormModelAnalysis
     private static int? DisplayOrder(IPropertySymbol property) =>
         Find(property, DisplayAttr) is { } display ? ReadNamedInt(display, "Order") : null;
 
-    private static int? ReadMaxLength(IPropertySymbol property)
+    // [StringLength] gives both bounds; [MaxLength] and [MinLength] fill whichever it leaves unset.
+    private static (int? Max, string? MaxMessage, int? Min, string? MinMessage) ReadLength(IPropertySymbol property, string label)
     {
+        int? max = null;
+        int? min = null;
+        string? maxMessage = null;
+        string? minMessage = null;
         if (Find(property, StringLengthAttr) is { ConstructorArguments.Length: > 0 } sl
-            && sl.ConstructorArguments[0].Value is int max and > 0)
+            && sl.ConstructorArguments[0].Value is int slMax)
         {
-            return max;
+            int slMin = ReadNamedInt(sl, "MinimumLength") ?? 0;
+            string? message = Message(sl, label, slMax, slMin);
+            if (slMax > 0)
+            {
+                (max, maxMessage) = (slMax, message);
+            }
+
+            if (slMin > 0)
+            {
+                (min, minMessage) = (slMin, message);
+            }
         }
 
-        if (Find(property, MaxLengthAttr) is { ConstructorArguments.Length: > 0 } ml
+        if (max is null && Find(property, MaxLengthAttr) is { ConstructorArguments.Length: > 0 } ml
             && ml.ConstructorArguments[0].Value is int n and > 0)
         {
-            return n;
+            (max, maxMessage) = (n, Message(ml, label, n));
         }
 
-        return null;
+        if (min is null && Find(property, MinLengthAttr) is { ConstructorArguments.Length: > 0 } mn
+            && mn.ConstructorArguments[0].Value is int m and > 0)
+        {
+            (min, minMessage) = (m, Message(mn, label, m));
+        }
+
+        return (max, maxMessage, min, minMessage);
     }
 
-    private static string? ReadPattern(IPropertySymbol property)
+    private static (string? Pattern, string? Message) ReadPattern(IPropertySymbol property, string label)
     {
         if (Find(property, RegexAttr) is { ConstructorArguments.Length: > 0 } regex
             && regex.ConstructorArguments[0].Value is string pattern)
         {
-            return pattern;
+            return (pattern, Message(regex, label, pattern));
         }
 
-        return Has(property, EmailAttr) ? EmailPattern : null;
+        return Find(property, EmailAttr) is { } email ? (EmailPattern, Message(email, label)) : (null, null);
     }
 
-    private static (double? Min, double? Max) ReadRange(IPropertySymbol property)
+    private static (double? Min, double? Max, string? Message) ReadRange(IPropertySymbol property, string label)
     {
         AttributeData? range = Find(property, RangeAttr);
         if (range is { ConstructorArguments.Length: 2 }
             && AsDouble(range.ConstructorArguments[0]) is { } min
             && AsDouble(range.ConstructorArguments[1]) is { } max)
         {
-            return (min, max);
+            return (min, max, Message(range, label, range.ConstructorArguments[0].Value, range.ConstructorArguments[1].Value));
         }
 
-        return (null, null);   // the (Type, string, string) overload isn't a numeric range
+        return (null, null, null);   // the (Type, string, string) overload: OtherRules runs it through DataAnnotations
+    }
+
+    // Every ValidationAttribute on the property that the checks above do not read, as C# that builds it with
+    // the same arguments, so the generated Validate() can run it through DataAnnotations rather than drop it.
+    private static ImmutableArray<string> OtherRules(IPropertySymbol property, bool rangeRead)
+    {
+        ImmutableArray<string>.Builder rules = ImmutableArray.CreateBuilder<string>();
+        foreach (AttributeData attribute in property.GetAttributes())
+        {
+            string? name = attribute.AttributeClass?.ToDisplayString();
+            if (name is RequiredAttr or StringLengthAttr or MaxLengthAttr or MinLengthAttr or RegexAttr or EmailAttr or DataTypeAttr
+                || (name == RangeAttr && rangeRead)
+                || !IsValidationAttribute(attribute.AttributeClass))
+            {
+                continue;
+            }
+
+            string arguments = string.Join(", ", attribute.ConstructorArguments.Select(Render));
+            string named = string.Join(", ", attribute.NamedArguments.Select(a => $"{a.Key} = {Render(a.Value)}"));
+            rules.Add($"new {attribute.AttributeClass!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}({arguments}) {{ {named} }}");
+        }
+
+        return rules.ToImmutable();
+    }
+
+    private static bool IsValidationAttribute(INamedTypeSymbol? type)
+    {
+        for (; type is not null; type = type.BaseType)
+        {
+            if (type.ToDisplayString() == ValidationAttr)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // An attribute argument as C#. ToCSharpString writes an array as "{ ... }", which is not an expression.
+    private static string Render(TypedConstant value) => value.Kind == TypedConstantKind.Array && !value.IsNull
+        ? $"new {value.Type!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)} {{ {string.Join(", ", value.Values.Select(Render))} }}"
+        : value.ToCSharpString();
+
+    // An attribute's ErrorMessage, filled in as ValidationAttribute.FormatErrorMessage fills it: {0} is the
+    // field's display name, then the attribute's own values in its order. Null keeps the generator's text.
+    private static string? Message(AttributeData attribute, string label, params object?[] values)
+    {
+        if (ReadNamedString(attribute, "ErrorMessage") is not { } format)
+        {
+            return null;
+        }
+
+        try
+        {
+            return string.Format(CultureInfo.InvariantCulture, format, new object?[] { label }.Concat(values).ToArray());
+        }
+        catch (FormatException)
+        {
+            return format;   // DataAnnotations throws at validation time; the text as written serves better
+        }
     }
 
     private static double? AsDouble(TypedConstant value) => value.Value switch

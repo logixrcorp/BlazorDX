@@ -2,7 +2,6 @@ using System.Globalization;
 using BlazorDX.Primitives.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace BlazorDX.Components;
 
@@ -14,10 +13,12 @@ namespace BlazorDX.Components;
 /// per top-level branch. Pure SVG; styling via dx-chart.css.
 /// </summary>
 /// <remarks>
-/// Selection is opt-in like the rest of the chart family, but — unlike the flat charts' roving
-/// <see cref="Primitives.Charts.ChartSelectionPrimitive"/> — each cell is independently focusable
-/// (natural tab order), since a nested hierarchy doesn't reduce to one linear index the way a bar
-/// or slice list does.
+/// The treemap is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+/// the cells in drawing order (<see cref="Primitives.Charts.ChartSelectionPrimitive"/>), and the
+/// active or hovered cell shows its tooltip. Wiring <see cref="OnNodeSelected"/> makes the cells
+/// buttons that a click, Enter or Space select; otherwise each is a named image. Until the page is
+/// interactive (static rendering, or before hydration), and inside another chart's tooltip, the treemap is an image whose cells keep their
+/// SVG titles.
 /// </remarks>
 public sealed class DxTreemap : ComponentBase
 {
@@ -34,6 +35,10 @@ public sealed class DxTreemap : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// Raised on click or Enter/Space when a cell is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+    /// <see cref="ChartTreeNodeEventArgs.MultiSelect"/>.
+    /// </summary>
     [Parameter] public EventCallback<ChartTreeNodeEventArgs> OnNodeSelected { get; set; }
 
     /// <summary>The cells to highlight, by the label of the node or any node above it (see <see cref="DxBarChart.Highlight"/>).</summary>
@@ -44,17 +49,44 @@ public sealed class DxTreemap : ComponentBase
 
     /// <summary>
     /// The tooltip's content for a cell, over its node and path (see <see cref="DxBarChart.TooltipTemplate"/>).
-    /// It opens on hover and when the cell takes focus; unset, an interactive treemap's tooltip shows the
-    /// cell's path and value. A template makes the cells tab stops even with no callback wired.
+    /// It opens on hover, when the arrow keys make the cell active, and on Ctrl+H; unset, the tooltip shows
+    /// the cell's path and value.
     /// </summary>
     [Parameter] public RenderFragment<ChartTreeNodeEventArgs>? TooltipTemplate { get; set; }
+
+    /// <summary>
+    /// Whether a cell shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off. On an interactive page, outside another chart's tooltip, the treemap stays a tab stop
+    /// whose arrow keys move between its named cells; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a cell shows (see <see cref="DxBarChart.FieldNames"/>): <see cref="ChartField.Category"/>,
+    /// its path, and <see cref="ChartField.Y"/>, its value ("Region: East / Boston, Sales: 3").
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the values the chart's data labels and default tooltips show, as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
 
     private readonly ChartSelectionPrimitive selection = new();
     private readonly ChartTip<ChartTreeNodeEventArgs> tip;
 
     public DxTreemap() => tip = new(selection, $"{chartId}-tip");
-
-    private bool Interactive => OnNodeSelected.HasDelegate || TooltipTemplate is not null;
 
     private readonly record struct Cell(ChartTreeNode Node, double X, double Y, double Width, double Height, IReadOnlyList<string> Path, string Color);
 
@@ -108,7 +140,6 @@ public sealed class DxTreemap : ComponentBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        bool interactive = Interactive;
         List<Cell> cells = Flatten();
 
         builder.OpenElement(0, "div");
@@ -117,17 +148,15 @@ public sealed class DxTreemap : ComponentBase
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "class", "dx-chart-svg");
         builder.AddAttribute(4, "viewBox", $"0 0 {Width} {Height}");
-        builder.AddAttribute(5, "role", interactive ? "application" : "img");
         builder.AddAttribute(6, "aria-label", S["TreemapLabel", "Treemap with {0} cells", cells.Count]);
+        tip.Target(builder, 40, this, () => RendererInfo, InTooltip, ShowTooltips, cells.Count, CellId, OnNodeSelected.HasDelegate ? (i, multi) => SelectAsync(cells, i, multi) : null);
 
         for (int i = 0; i < cells.Count; i++)
         {
             Cell cell = cells[i];
             string label = cell.Node.Label;
-            string title = $"{string.Join(" / ", cell.Path)}: {ChartSeries.Num(EffectiveValue(cell.Node))}";
-            bool titled = true;
-
-            string css = "dx-treemap-cell dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, [.. cell.Path]);
+            string title = ChartSeries.Label(S, FieldNames, (ChartField.Category, string.Join(" / ", cell.Path)), (ChartField.Y, Num(EffectiveValue(cell.Node))));
+            string css = "dx-treemap-cell dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, [.. cell.Path]) + tip.State(i);
             builder.OpenElement(10, "rect");
             builder.SetKey(i);
             builder.AddAttribute(11, "class", css);
@@ -137,21 +166,10 @@ public sealed class DxTreemap : ComponentBase
             builder.AddAttribute(15, "height", F(Math.Max(0, cell.Height - 1)));
             builder.AddAttribute(16, "fill", cell.Color);
             builder.AddAttribute(17, "style", $"animation-delay:{i * 12}ms");
-
-            if (interactive)
+            bool titled = tip.Point(builder, 18, this, i, CellId(i), new(cell.Node, cell.Path), title, TooltipTemplate is not null);
+            if (tip.Selects)
             {
-                int captured = i;
-                builder.AddAttribute(18, "tabindex", "0");
-                builder.AddAttribute(24, "role", "button");
-                builder.AddAttribute(19, "aria-label", title);
                 ChartSeries.Pressed(builder, 219, Selected, [.. cell.Path]);
-                builder.AddAttribute(20, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(cells, captured)));
-                builder.AddAttribute(21, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(
-                    this, e => OnCellKeyDownAsync(e, cells, captured)));
-                builder.AddAttribute(211, "data-dx-nav-keys", string.Empty);   // Space selects without scrolling the page
-                builder.AddAttribute(212, "id", $"{chartId}-p{i}");
-                tip.Own(builder, 213, this, i);
-                titled = tip.Mark(builder, 217, i, new(cell.Node, cell.Path), title, TooltipTemplate is not null);
             }
 
             if (titled)
@@ -165,20 +183,20 @@ public sealed class DxTreemap : ComponentBase
 
             if (cell.Width > 44 && cell.Height > 18)
             {
-                Text(builder, cell.X + 4, cell.Y + 14, label);
+                Text(builder, cell.X + 4, cell.Y + 14, label, ConditionalFormatter.TextOn(cell.Color) == "#000000");
             }
         }
 
         builder.CloseElement();
-        tip.Render(builder, 980, this, $"{chartId}-p{selection.TipIndex}", TooltipTemplate);
+        tip.Render(builder, 980, this, CellId(selection.TipIndex), TooltipTemplate);
         ChartSeries.Announce(builder, 990, Selected, Highlight);
         builder.CloseElement();
     }
 
-    private static void Text(RenderTreeBuilder builder, double x, double y, string content)
+    private static void Text(RenderTreeBuilder builder, double x, double y, string content, bool dark)
     {
         builder.OpenElement(30, "text");
-        builder.AddAttribute(31, "class", "dx-treemap-label");
+        builder.AddAttribute(31, "class", dark ? "dx-treemap-label dx-treemap-label-dark" : "dx-treemap-label");
         builder.AddAttribute(32, "x", F(x));
         builder.AddAttribute(33, "y", F(y));
         builder.AddContent(34, content);
@@ -187,11 +205,10 @@ public sealed class DxTreemap : ComponentBase
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private Task SelectAsync(List<Cell> cells, int index) =>
-        OnNodeSelected.InvokeAsync(new ChartTreeNodeEventArgs(cells[index].Node, cells[index].Path));
+    private string CellId(int index) => $"{chartId}-p{index}";
 
-    private Task OnCellKeyDownAsync(KeyboardEventArgs args, List<Cell> cells, int index) =>
-        !tip.Escape(args) && args.Key is "Enter" or " " ? SelectAsync(cells, index) : Task.CompletedTask;
+    private Task SelectAsync(List<Cell> cells, int index, bool multi) =>
+        OnNodeSelected.InvokeAsync(new ChartTreeNodeEventArgs(cells[index].Node, cells[index].Path) { MultiSelect = multi });
 }
 
 /// <summary>
@@ -200,4 +217,8 @@ public sealed class DxTreemap : ComponentBase
 /// </summary>
 /// <param name="Node">The node itself.</param>
 /// <param name="Path">Breadcrumb of labels from the root's direct child down to (and including) this node.</param>
-public readonly record struct ChartTreeNodeEventArgs(ChartTreeNode Node, IReadOnlyList<string> Path);
+public readonly record struct ChartTreeNodeEventArgs(ChartTreeNode Node, IReadOnlyList<string> Path)
+{
+    /// <summary>Whether Ctrl was held: Power BI's multi-select (see <see cref="ChartPointEventArgs.MultiSelect"/>).</summary>
+    public bool MultiSelect { get; init; }
+}

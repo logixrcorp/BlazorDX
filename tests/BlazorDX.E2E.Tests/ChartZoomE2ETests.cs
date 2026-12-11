@@ -98,6 +98,77 @@ public sealed class ChartZoomE2ETests(PlaywrightFixture fx)
         await Assertions.Expect(page.Locator(".dx-chart-pan-overlay")).ToHaveCountAsync(0);
     }
 
+    // A zoom changes what the chart shows, not its size: the area chart's svg had no width or height, so its height
+    // followed the viewBox's shape and each Ctrl+ArrowUp made it taller, past the viewport, with the active mark below it.
+    [SkippableTheory]
+    [InlineData("dx-line-")]
+    [InlineData("dx-area-")]
+    public async Task A_keyboard_zoom_keeps_the_charts_size(string id)
+    {
+        Skip.IfNot(fx.Ready, fx.SkipReason);
+        IPage page = await fx.NewPageAsync();
+        try
+        {
+            string selector = $"svg.dx-chart-zoomable[id^={id}]";
+            await page.GotoInteractiveAsync($"{fx.BaseUrl}/charts", selector);
+            ILocator chart = page.Locator(selector).First;
+            LocatorBoundingBoxResult before = (await chart.BoundingBoxAsync())!;
+            string? view = await chart.GetAttributeAsync("viewBox");
+
+            await chart.FocusAsync();
+            for (int i = 0; i < 4; i++)
+            {
+                await page.Keyboard.PressAsync("Control+ArrowUp");
+            }
+
+            await Assertions.Expect(chart).Not.ToHaveAttributeAsync("viewBox", view!);
+            LocatorBoundingBoxResult after = (await chart.BoundingBoxAsync())!;
+            Assert.True(Math.Abs(after.Width - before.Width) < 1 && Math.Abs(after.Height - before.Height) < 1,
+                $"{before.Width}x{before.Height} before the zoom, {after.Width}x{after.Height} after");
+        }
+        finally
+        {
+            await PlaywrightFixture.CloseAsync(page);
+        }
+    }
+
+    // A zoom moves the marks under an open tooltip, and the positioning bridge places it again over its mark (it watches
+    // the svg's viewBox): where the tooltip stands after the zoom is where a fresh placement, on a resize, puts it.
+    [SkippableFact]
+    public async Task A_zoom_places_an_open_tooltip_again_over_its_mark()
+    {
+        Skip.IfNot(fx.Ready, fx.SkipReason);
+        IPage page = await fx.NewPageAsync();
+        const string Placed = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => { "
+            + "const t = document.querySelector('.dx-chart-tip:not(.dx-chart-tip-pending)'); r(t ? `${t.style.left},${t.style.top},${getComputedStyle(t).visibility}` : 'none'); })))";
+        try
+        {
+            const string Selector = "svg.dx-chart-zoomable[id^=dx-line-]";
+            await page.GotoInteractiveAsync($"{fx.BaseUrl}/charts", Selector);
+            await page.Mouse.MoveAsync(1, 1);   // off the chart, so no hover tooltip takes over
+            ILocator chart = page.Locator(Selector).First;
+            await chart.EvaluateAsync("svg => { svg.focus({ preventScroll: true }); svg.scrollIntoView({ block: 'center' }); }");
+            await page.Keyboard.PressAsync("Control+ArrowUp");
+            await page.Keyboard.PressAsync("Control+ArrowUp");
+            await page.Keyboard.PressAsync("ArrowRight");   // the first point, which the chart pans to
+            await page.WaitForFunctionAsync("() => { const t = document.querySelector('.dx-chart-tip:not(.dx-chart-tip-pending)'); return !!t && getComputedStyle(t).visibility === 'visible'; }");
+            string before = await page.EvaluateAsync<string>(Placed);
+            string? view = await chart.GetAttributeAsync("viewBox");
+
+            await page.Keyboard.PressAsync("-");   // the point stays in view and moves
+            await Assertions.Expect(chart).Not.ToHaveAttributeAsync("viewBox", view!);
+            string zoomed = await page.EvaluateAsync<string>(Placed);
+            await page.EvaluateAsync("() => dispatchEvent(new Event('resize'))");
+            Assert.Equal(await page.EvaluateAsync<string>(Placed), zoomed);
+            Assert.NotEqual(before, zoomed);   // the case this guards: the mark moved
+            Assert.EndsWith(",visible", zoomed, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await PlaywrightFixture.CloseAsync(page);
+        }
+    }
+
     [SkippableFact]
     public async Task Tab_leaves_the_zoomable_chart_for_its_legend_and_the_arrows_still_do_not_scroll()
     {

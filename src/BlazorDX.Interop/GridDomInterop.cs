@@ -5,8 +5,8 @@ namespace BlazorDX.Interop;
 
 /// <summary>
 /// Compile-time-bound bridge to the grid's TypeScript DOM helpers
-/// (<c>grid-dom.js</c>). Only functional under WebAssembly; on the server the
-/// grid renders its initial window without live scroll metrics.
+/// (<c>grid-dom.js</c>). Only functional under WebAssembly; on the server
+/// <see cref="NullGridDomInterop"/> renders the grid's initial window and logs what it skips.
 /// </summary>
 [SupportedOSPlatform("browser")]
 public sealed partial class GridDomInterop : IGridDomInterop

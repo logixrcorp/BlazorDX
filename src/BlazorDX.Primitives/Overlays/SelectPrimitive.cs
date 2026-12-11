@@ -177,25 +177,10 @@ public class SelectPrimitive<TValue> : ComponentBase, IAsyncDisposable
 
     private void Open()
     {
-        // Start keyboard navigation on the selected option, or the first enabled one.
-        int selected = SelectedIndex();
-        if (selected >= 0)
-        {
-            Roving.MoveFirst();
-            while (Roving.ActiveIndex != selected && Roving.ActiveIndex >= 0)
-            {
-                int before = Roving.ActiveIndex;
-                Roving.MoveNext();
-                if (Roving.ActiveIndex == before)
-                {
-                    break;
-                }
-            }
-        }
-        else
-        {
-            Roving.MoveFirst();
-        }
+        // Start keyboard navigation on the selected option, or the first enabled one. MoveTo ignores a disabled
+        // option, which the bound value may be (a walk to it never ended, CO-01).
+        Roving.MoveFirst();
+        Roving.MoveTo(SelectedIndex());
 
         IsOpen = true;
         StateHasChanged();

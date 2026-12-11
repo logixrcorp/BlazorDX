@@ -57,6 +57,28 @@ public sealed class DxSchedulerTests : AsyncBunitContext
     }
 
     [Fact]
+    public void Overlapping_events_share_their_day_column_in_lanes()
+    {
+        // GR-04: every block filled its column, so the later of two overlapping events hid the earlier one.
+        IRenderedComponent<DxScheduler> sched = Render(
+            At(0, 9, 11, "One"),
+            At(0, 10, 12, "Two"),
+            At(0, 11, 12, "Three"),    // starts as One ends, so it takes One's lane
+            At(0, 14, 15, "Alone"),
+            At(1, 9, 10, "Same start A"),
+            At(1, 9, 10, "Same start B"));
+
+        string Style(string title) => sched.FindAll(".dx-sched-event")
+            .Single(b => b.QuerySelector(".dx-sched-event-title")!.TextContent == title).GetAttribute("style")!;
+        Assert.Contains("--dx-lane:0;--dx-lanes:2;", Style("One"));
+        Assert.Contains("--dx-lane:1;--dx-lanes:2;", Style("Two"));
+        Assert.Contains("--dx-lane:0;--dx-lanes:2;", Style("Three"));
+        Assert.DoesNotContain("--dx-lane", Style("Alone"));
+        Assert.Contains("--dx-lane:0;--dx-lanes:2;", Style("Same start A"));
+        Assert.Contains("--dx-lane:1;--dx-lanes:2;", Style("Same start B"));
+    }
+
+    [Fact]
     public void Event_lands_in_the_correct_day_column()
     {
         IRenderedComponent<DxScheduler> sched = Render(At(2, 14, 15, "Wed event"));
@@ -847,6 +869,7 @@ public sealed class DxSchedulerTests : AsyncBunitContext
     [Fact]
     public void View_labels_fall_back_to_the_invariant_resource()
     {
+        using CultureScope scope = CultureScope.Invariant();
         Services.AddLocalization();
 
         IRenderedComponent<DxScheduler> sched = Render();

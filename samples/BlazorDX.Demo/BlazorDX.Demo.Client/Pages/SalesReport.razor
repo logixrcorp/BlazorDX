@@ -1,0 +1,32 @@
+@page "/sales"
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<PageMeta Title="Power BI-style sales report demo"
+          Description="Three report pages on made-up retail sales, built with BlazorDX charts, maps, a pivot grid and slicers. Select a state, product or channel to filter the rest." />
+
+<h1>Sales report</h1>
+<p class="dx-demo-meta">
+    The kind of report you would build in Power BI, made of BlazorDX components on 33,000 rows of made-up sales.
+    Select a state, a product, a category or a channel to filter everything else, and select it again to undo it.
+    Hold Ctrl as you select to add another or take one out.
+</p>
+
+<SalesReportView @rendermode="InteractiveWebAssembly" StatesJson="@statesJson" />
+
+@code {
+    // The server fetches the map's boundaries and hands them over as a parameter; Maps.razor says why.
+    private string? statesJson;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            statesJson = await Http.GetStringAsync(new Uri(new Uri(Nav.BaseUri), "geo/us-states-110m.json"));
+        }
+        catch (HttpRequestException)
+        {
+            // The report then leaves its map out.
+        }
+    }
+}

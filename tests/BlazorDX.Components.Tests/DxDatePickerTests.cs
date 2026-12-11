@@ -82,6 +82,7 @@ public sealed class DxDatePickerTests : AsyncBunitContext
     [Fact]
     public void Opening_shows_a_calendar_grid_of_42_days()
     {
+        using CultureScope scope = CultureScope.Invariant();
         IRenderedComponent<DxDatePicker> picker = Render<DxDatePicker>(parameters => parameters
             .Add(p => p.Value, new DateOnly(2026, 6, 16)));
 
@@ -112,6 +113,7 @@ public sealed class DxDatePickerTests : AsyncBunitContext
     [Fact]
     public void Next_month_button_advances_the_view()
     {
+        using CultureScope scope = CultureScope.Invariant();
         IRenderedComponent<DxDatePicker> picker = Render<DxDatePicker>(parameters => parameters
             .Add(p => p.Value, new DateOnly(2026, 6, 16)));
 

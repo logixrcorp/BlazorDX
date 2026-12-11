@@ -28,13 +28,16 @@ the host passes each visual rows that are already filtered, and its selection ev
 
 - **The state** ([`FilterState.cs:22`](../../src/BlazorDX.Components/FilterState.cs)) is a sorted
   map of field to sorted value set. A field with no value is not filtering. `Toggle` (`:65`) adds or
-  removes one value; `Toggle(field, ChartPointEventArgs)` (`:93`) reads a string `Tag` before the
-  `Category`, so a chart can label a bar "North (42%)" and still filter by "North"; `Set` (`:105`)
-  replaces a field's values (a grid's selection); `SetMatch` (`:132`) filters a field by a predicate
-  under one label, such as a slicer's range ("420–700", set by `SetRange`, `:151`), until a
+  removes one value. `Toggle(field, value, multiSelect)` (`:94`) selects as Power BI does: with Ctrl
+  it toggles, and a plain selection makes the value the field's only one, or clears the field when it
+  was that already. `Toggle(field, ChartPointEventArgs)` (`:112`) passes it the event's `MultiSelect`
+  and reads a string `Tag` before the
+  `Category`, so a chart can label a bar "North (42%)" and still filter by "North"; `Set` (`:124`)
+  replaces a field's values (a grid's selection); `SetMatch` (`:151`) filters a field by a predicate
+  under one label, such as a slicer's range ("420–700", set by `SetRange`, `:170`), until a
   `Toggle`, `Set` or `Clear` of it;
   `Clear` and `ClearAll` stop filtering. Each raises `Changed` only when the selection really changed.
-- **Cross-filtering** is `Apply(rows, keys, except)` (`:279`): a row matches when each filtering
+- **Cross-filtering** is `Apply(rows, keys, except)` (`:298`): a row matches when each filtering
   field's value is among that field's selected values, or its `SetMatch` predicate accepts it
   (values of one field OR, fields AND). A visual
   passes its own field as `except`, so the region chart keeps all four regions while products narrow
@@ -63,13 +66,13 @@ the host passes each visual rows that are already filtered, and its selection ev
   French (the chip's "{0}: {1}" is a resource too, so French gets its no-break space before the
   colon); field names and values are the host's own strings. `dx-filterbar.css` uses logical
   properties only.
-- **The grid caveat.** `DxDataGrid` keys its ticked rows and sort by row index, so the demo gives it
-  a `@key` that changes with the region and product filters and clears the "Order" filter at that
-  moment; otherwise ticks would outlive the rows they named. The grid has no parameter for its
-  ticks either, so the demo keeps the orders it last reported and also changes the `@key` when the
-  "Order" filter stops matching them (its chip removed, Clear all); otherwise the grid would keep
-  those rows ticked and send them back on the next tick. Its own ticks never change the key, so
-  focus stays on the checkbox.
+- **The grid caveat.** `DxDataGrid` sorts and filters each new `Items` list as it did the last, and
+  keeps a tick only on a row object the new list still holds, raising `SelectionChanged` when one
+  goes. It has no parameter for its ticks, though, so the demo keeps the orders it last reported and
+  changes the grid's `@key` when the "Order" filter stops matching them (its chip removed, Clear
+  all); otherwise the grid would keep those rows ticked and send them back on the next tick. It also
+  starts the grid over, and clears the "Order" filter, when the region or product filter changes its
+  rows. Its own ticks never change the key, so focus stays on the checkbox.
 - **Verified by** [`DxFilterScopeTests.cs`](../../tests/BlazorDX.Components.Tests/DxFilterScopeTests.cs)
   (toggle, set, clear, cross-filter, chart tag, scope re-render, chips, focus, live region, a bar
   chart toggling through the scope) and the axe gate on `/dashboard` in

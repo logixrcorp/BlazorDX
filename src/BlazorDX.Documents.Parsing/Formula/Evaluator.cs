@@ -43,14 +43,16 @@ public sealed class Evaluator
 
     /// <summary>
     /// Expands an argument into the flat list of values a function should see: a
-    /// range yields every cell, any other expression yields its single scalar value.
+    /// range yields each of its cells inside the grid, any other expression yields its
+    /// single scalar value. Cells past the grid read as blank, which every function
+    /// that takes a range skips, so they are left out.
     /// </summary>
     public IReadOnlyList<CellValue> EvaluateArgument(ExpressionNode node)
     {
         if (node is RangeNode range)
         {
-            var values = new List<CellValue>(range.Range.RowCount * range.Range.ColumnCount);
-            foreach (CellAddress addr in range.Range.Addresses())
+            var values = new List<CellValue>();
+            foreach (CellAddress addr in range.Range.AddressesWithin(_grid.RowCount, _grid.ColumnCount))
             {
                 values.Add(_grid.GetValue(addr));
             }
@@ -77,32 +79,40 @@ public sealed class Evaluator
         return CellValue.Number(-value);
     }
 
+    // A chain like =A1+A2+...+An parses left-deep, one level per operator, and the parser's
+    // nesting limit does not count those levels. So walk down the left side with a loop:
+    // only nesting the parser bounds becomes recursion here. Errors short-circuit as before.
     private CellValue EvaluateBinary(BinaryNode node)
     {
-        CellValue left = Evaluate(node.Left);
-        if (left.IsError)
+        var chain = new Stack<BinaryNode>();
+        ExpressionNode leftmost = node;
+        while (leftmost is BinaryNode binary)
         {
-            return left;
+            chain.Push(binary);
+            leftmost = binary.Left;
         }
 
-        CellValue right = Evaluate(node.Right);
-        if (right.IsError)
+        CellValue left = Evaluate(leftmost);
+        while (!left.IsError && chain.TryPop(out BinaryNode? next))
         {
-            return right;
+            CellValue right = Evaluate(next.Right);
+            left = right.IsError ? right : Apply(next.Operator, left, right);
         }
 
-        return node.Operator switch
-        {
-            BinaryOperator.Concat => EvaluateConcat(left, right),
-            BinaryOperator.Equal => CellValue.Bool(Coercion.Compare(left, right) == 0),
-            BinaryOperator.NotEqual => CellValue.Bool(Coercion.Compare(left, right) != 0),
-            BinaryOperator.LessThan => CellValue.Bool(Coercion.Compare(left, right) < 0),
-            BinaryOperator.GreaterThan => CellValue.Bool(Coercion.Compare(left, right) > 0),
-            BinaryOperator.LessThanOrEqual => CellValue.Bool(Coercion.Compare(left, right) <= 0),
-            BinaryOperator.GreaterThanOrEqual => CellValue.Bool(Coercion.Compare(left, right) >= 0),
-            _ => EvaluateArithmetic(node.Operator, left, right),
-        };
+        return left;
     }
+
+    private static CellValue Apply(BinaryOperator op, in CellValue left, in CellValue right) => op switch
+    {
+        BinaryOperator.Concat => EvaluateConcat(left, right),
+        BinaryOperator.Equal => CellValue.Bool(Coercion.Compare(left, right) == 0),
+        BinaryOperator.NotEqual => CellValue.Bool(Coercion.Compare(left, right) != 0),
+        BinaryOperator.LessThan => CellValue.Bool(Coercion.Compare(left, right) < 0),
+        BinaryOperator.GreaterThan => CellValue.Bool(Coercion.Compare(left, right) > 0),
+        BinaryOperator.LessThanOrEqual => CellValue.Bool(Coercion.Compare(left, right) <= 0),
+        BinaryOperator.GreaterThanOrEqual => CellValue.Bool(Coercion.Compare(left, right) >= 0),
+        _ => EvaluateArithmetic(op, left, right),
+    };
 
     private static CellValue EvaluateConcat(in CellValue left, in CellValue right)
     {

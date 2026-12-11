@@ -11,28 +11,76 @@ namespace BlazorDX.Primitives.Grid;
 /// <typeparam name="TRow">The row type, bound through a generated accessor.</typeparam>
 public partial class DataGridPrimitive<TRow>
 {
+    private const int ExportPageSize = 1000;
+
     /// <summary>
     /// Builds RFC 4180 CSV of the grid in display-column order over the currently
-    /// filtered rows in their sorted order. Cell text comes from the generated
+    /// filtered rows of <c>Items</c> in their sorted order. Cell text comes from the generated
     /// accessor — no reflection. Hidden columns, group headers, and aggregates are
-    /// excluded.
+    /// excluded. A remote grid holds only a window of rows; its export button
+    /// (<see cref="ExportCsvAsync"/>) fetches every row from the data source.
     /// </summary>
-    protected string BuildCsv()
+    protected string BuildCsv() => BuildCsv(VisibleItems());
+
+    private string BuildCsv(IReadOnlyList<TRow> rows)
     {
         StringBuilder csv = new();
         AppendCsvRow(csv, display => Columns[ColumnOrder[display]].Header);
-        foreach (int rowIndex in visibleOrder)
+        foreach (TRow row in rows)
         {
-            int captured = rowIndex;
-            AppendCsvRow(csv, display => Accessor.GetCellText(Items[captured], ColumnOrder[display]));
+            AppendCsvRow(csv, display => Accessor.GetCellText(row, ColumnOrder[display]));
         }
 
         return csv.ToString();
     }
 
-    /// <summary>Generates the CSV and triggers a client-side download.</summary>
-    protected Task ExportCsvAsync() =>
-        Dom.DownloadTextAsync(ExportFileName, CsvWriter.MimeType, BuildCsv()).AsTask();
+    /// <summary>Generates the CSV of every row that passes the filters and triggers a client-side download.</summary>
+    protected async Task ExportCsvAsync()
+    {
+        if (await ExportRowsAsync() is { } rows)
+        {
+            await Dom.DownloadTextAsync(ExportFileName, CsvWriter.MimeType, BuildCsv(rows));
+        }
+    }
+
+    // The rows that pass the filters, in the sort's order. A remote grid holds only a window of them, so it
+    // pages through the data source with the grid's sort and filters; null when the source fails (reported).
+    // ponytail: every matching row is held in memory for the export; stream pages to the writers if sources outgrow that.
+    private async Task<IReadOnlyList<TRow>?> ExportRowsAsync()
+    {
+        if (DataSource is null)
+        {
+            return VisibleItems();
+        }
+
+        (GridSortKey[] sort, GridColumnFilter[] filters) = (BuildRemoteSort(), BuildRemoteFilters());
+        List<TRow> rows = [];
+        try
+        {
+            while (true)
+            {
+                GridDataPage<TRow> page = await DataSource.GetRowsAsync(
+                    new GridDataRequest(rows.Count, ExportPageSize, sort, filters), CancellationToken.None);
+                rows.AddRange(page.Rows);
+                if (page.Rows.Count == 0 || rows.Count >= page.TotalCount)
+                {
+                    return rows;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.TryReportError("DxDataGrid.RemoteExport", ex.Message, ex);
+            if (OnDataError.HasDelegate)
+            {
+                await OnDataError.InvokeAsync(ex);
+            }
+
+            return null;
+        }
+    }
+
+    private List<TRow> VisibleItems() => [.. visibleOrder.Select(rowIndex => Items[rowIndex])];
 
     private void AppendCsvRow(StringBuilder csv, Func<int, string> cell)
     {
@@ -61,33 +109,40 @@ public partial class DataGridPrimitive<TRow>
 
     /// <summary>
     /// Builds tab-separated text (header + rows) for the clipboard. Copies the
-    /// selected rows, or all visible rows when nothing is selected. Hidden columns
+    /// selected rows, or all visible rows of <c>Items</c> when nothing is selected. Hidden columns
     /// are excluded; tabs/newlines inside cells collapse to spaces.
     /// </summary>
-    protected string BuildSelectionTsv()
-    {
-        IEnumerable<int> rows = selectedRows.Count > 0
-            ? rowOrder.Where(selectedRows.Contains)
-            : visibleOrder;
+    protected string BuildSelectionTsv() =>
+        BuildTsv(selectedRows.Count > 0 ? [.. rowOrder.Where(selectedRows.Contains).Select(rowIndex => Items[rowIndex])] : VisibleItems());
 
+    private string BuildTsv(IReadOnlyList<TRow> rows)
+    {
         StringBuilder tsv = new();
         AppendTsvRow(tsv, display => Columns[ColumnOrder[display]].Header);
-        foreach (int rowIndex in rows)
+        foreach (TRow row in rows)
         {
-            int captured = rowIndex;
-            AppendTsvRow(tsv, display => Accessor.GetCellText(Items[captured], ColumnOrder[display]));
+            AppendTsvRow(tsv, display => Accessor.GetCellText(row, ColumnOrder[display]));
         }
 
         return tsv.ToString();
     }
 
-    /// <summary>Copies <see cref="BuildSelectionTsv"/> to the system clipboard, reporting a failure.</summary>
+    /// <summary>
+    /// Copies <see cref="BuildSelectionTsv"/> to the system clipboard, reporting a failure. A remote grid,
+    /// which has no selection, copies every row that passes the filters, fetched from the data source.
+    /// </summary>
     protected async Task CopySelectionAsync()
     {
-        bool ok = await Dom.WriteClipboardAsync(BuildSelectionTsv());
+        string? tsv = !RemoteMode ? BuildSelectionTsv() : await ExportRowsAsync() is { } rows ? BuildTsv(rows) : null;
+        if (tsv is null)
+        {
+            return;   // the source failed, which ExportRowsAsync reported
+        }
+
+        bool ok = await Dom.WriteClipboardAsync(tsv);
         if (!ok)
         {
-            Diagnostics.TryReportError("DxDataGrid.Clipboard", "Clipboard write failed (no permission or insecure context).");
+            Diagnostics.TryReportError("DxDataGrid.Clipboard", "Clipboard write failed (no permission, an insecure context, or not running in the browser).");
         }
     }
 

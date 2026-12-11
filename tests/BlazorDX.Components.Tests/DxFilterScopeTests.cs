@@ -3,6 +3,7 @@ using BlazorDX.Components;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.Components.Web;
 using Xunit;
 
 namespace BlazorDX.Components.Tests;
@@ -252,6 +253,61 @@ public sealed class DxFilterScopeTests : AsyncBunitContext
 
         Assert.Empty(state.Fields);
         Assert.Equal("1,2,3,4", cut.Find("#rows").TextContent);
+    }
+
+    // Power BI's selection (DX-20): Enter or a click selects one mark in place of the others, Ctrl+Enter or Ctrl+click adds
+    // one or takes it out, and a plain select of the only selected mark clears it.
+    [Fact]
+    public void A_plain_select_replaces_the_charts_selection_and_Ctrl_adds_to_it()
+    {
+        FilterState state = new();
+        IRenderedComponent<DxFilterScope> cut = RenderScope(state, b =>
+        {
+            b.OpenComponent<DxBarChart>(0);
+            b.AddComponentParameter(1, nameof(DxBarChart.Points), (IReadOnlyList<ChartPoint>)[new(Category: "A", Y: 1), new(Category: "B", Y: 2), new(Category: "C", Y: 3)]);
+            b.AddComponentParameter(2, nameof(DxBarChart.OnPointSelected),
+                EventCallback.Factory.Create<ChartPointEventArgs>(this, e => state.Toggle("Region", e)));
+            b.CloseComponent();
+        });
+        void Key(string key, bool ctrl = false) => cut.Find("svg[role=application]").KeyDown(new KeyboardEventArgs { Key = key, CtrlKey = ctrl });
+        IElement Bar(int i) => cut.FindAll("rect.dx-bar-rect")[i];
+
+        Key("ArrowRight");
+        Key("Enter");   // A
+        Key("ArrowRight");
+        Key("Enter");
+        Assert.Equal(["B"], state.Values("Region"));
+        Key("ArrowRight");
+        Key("Enter", ctrl: true);
+        Assert.Equal(["B", "C"], state.Values("Region"));
+        Key(" ", ctrl: true);
+        Assert.Equal(["B"], state.Values("Region"));
+
+        Bar(0).Click(new MouseEventArgs { CtrlKey = true });
+        Assert.Equal(["A", "B"], state.Values("Region"));
+        Bar(1).Click();   // one of two: it alone
+        Assert.Equal(["B"], state.Values("Region"));
+        Bar(1).Click();   // the only one: cleared
+        Assert.Empty(state.Fields);
+    }
+
+    // The string form, for a map's id or a tree node's label: a plain select of a range's field replaces the range.
+    [Fact]
+    public void Toggle_with_multiSelect_toggles_and_without_it_selects_one_value()
+    {
+        FilterState state = new();
+        state.Toggle("State", "TX", multiSelect: true);
+        state.Toggle("State", "CA", multiSelect: true);
+        Assert.Equal(["CA", "TX"], state.Values("State"));
+        state.Toggle("State", "TX", multiSelect: false);
+        Assert.Equal(["TX"], state.Values("State"));
+        state.Toggle("State", "TX", multiSelect: false);
+        Assert.Empty(state.Fields);
+
+        state.SetRange("Amount", "1", "5");
+        state.Toggle("Amount", "1–5", multiSelect: false);
+        Assert.Equal(["1–5"], state.Values("Amount"));
+        Assert.Equal("Amount:1–5", state.ToQuery());   // a value now, no longer the range
     }
 
     [Fact]

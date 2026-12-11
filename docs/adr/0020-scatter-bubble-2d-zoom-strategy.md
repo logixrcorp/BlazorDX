@@ -1,6 +1,6 @@
 # ADR 0020 — Rectangular (both-axes) zoom/pan for DxScatterChart and DxBubbleChart
 
-**Status:** Accepted
+**Status:** Accepted. [ADR 0022](0022-chart-keyboard-tooltips.md) replaces its keyboard fork: both charts are one tab stop whose plain arrows move between the marks, so Shift+arrows pan, Ctrl+ArrowUp/Down, + and - zoom, and Ctrl+Home or 0 resets, whether or not a mark selects.
 
 ## Context
 

@@ -46,7 +46,10 @@ public sealed class DashboardE2ETests(PlaywrightFixture fx)
         foreach (string chart in new[] { ".dx-chart-svg", ".dx-pie-svg" })
         {
             string isChart = $"() => document.activeElement.matches('{chart}')";
-            await page.Locator(chart).FocusAsync();
+            await page.Locator(chart).First.FocusAsync();   // the bar's: the box plot's svg is a .dx-chart-svg too
+            // Wholly in view first. Firefox's focus leaves the chart cut by the viewport, and a key that makes a cut-off mark
+            // active scrolls it into view (ADR 0022); this test is about the key's own page scroll, which stays cancelled.
+            await page.Locator(chart).First.EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
             double scrollY = await page.EvaluateAsync<double>("() => window.scrollY");
             await page.Keyboard.PressAsync("ArrowDown");
             await page.Keyboard.PressAsync("End");
@@ -58,6 +61,43 @@ public sealed class DashboardE2ETests(PlaywrightFixture fx)
             Assert.True(await page.EvaluateAsync<bool>(isChart));
             await page.Keyboard.PressAsync("Shift+Tab");
             Assert.False(await page.EvaluateAsync<bool>(isChart));
+        }
+    }
+
+    // DX-20: an open tooltip follows its bar when a cross-filter redraws the bars. It stayed where it was placed, so a
+    // selection that changed the bar's height left the tooltip high above the bar or over it. The pointer rests low on
+    // the bar, which stays under it, and the pie selects by keyboard.
+    [SkippableFact]
+    public async Task A_bars_open_tooltip_follows_it_when_a_pie_selection_redraws_the_bars()
+    {
+        Skip.IfNot(fx.Ready, fx.SkipReason);
+        IPage page = await fx.NewPageAsync();
+        // The panel sits 8 px above its bar.
+        const string Gap = """
+            () => { const bar = document.querySelector('.dx-bar-rect');
+              const tip = bar.closest('.dx-chart').querySelector('.dx-chart-tip:not(.dx-chart-tip-pending)');
+              return !!tip && getComputedStyle(tip).visibility === 'visible'
+                && Math.abs(bar.getBoundingClientRect().top - tip.getBoundingClientRect().bottom - 8) <= 1; }
+            """;
+        try
+        {
+            await page.GotoInteractiveAsync($"{fx.BaseUrl}/dashboard", ".dx-grid input.dx-grid-select");
+            ILocator bar = page.Locator(".dx-bar-rect").First;
+            await bar.EvaluateAsync("e => e.scrollIntoView({ block: 'center' })");
+            LocatorBoundingBoxResult b = (await bar.BoundingBoxAsync())!;
+            string height = (await bar.GetAttributeAsync("height"))!;
+            await page.Mouse.MoveAsync(b.X + (b.Width / 2), b.Y + b.Height - 3);
+            await page.WaitForFunctionAsync(Gap);
+
+            await page.Locator(".dx-pie-svg").FocusAsync();
+            await page.Keyboard.PressAsync("ArrowRight");
+            await page.Keyboard.PressAsync("Enter");   // Widgets: the bars hold its orders alone
+            await Assertions.Expect(bar).Not.ToHaveAttributeAsync("height", height);
+            await page.WaitForFunctionAsync(Gap);
+        }
+        finally
+        {
+            await PlaywrightFixture.CloseAsync(page);
         }
     }
 
@@ -77,6 +117,12 @@ public sealed class DashboardE2ETests(PlaywrightFixture fx)
         await page.WaitForFunctionAsync($"() => ({Marks})('.dx-bar-rect').endsWith('false 0.3 1px')");
         Assert.Equal("true 1 2px|false 0.3 1px|false 0.3 1px|false 0.3 1px", await page.EvaluateAsync<string>(Marks, ".dx-bar-rect"));
         Assert.Equal("Selected: North", await page.EvaluateAsync<string>(Status, 0));
+        // The box plot leaves out the product North does not sell, so its name and its boxes agree (the pie keeps it, a 0% slice).
+        await page.WaitForFunctionAsync("""
+            () => { const svg = document.querySelector('.dx-boxplot-box')?.closest('svg');
+              return `${svg?.getAttribute('aria-label')}|${[...svg?.querySelectorAll('.dx-bar-label') ?? []].map(e => e.textContent)}|${svg?.querySelectorAll('.dx-boxplot-box').length}`
+                === 'Box plot with 3 groups|Widgets,Gadgets,Gizmos|3'; }
+            """);
         // The pie's opacity eases back over 120 ms; a slow runner read one slice at 0.999988 (#36's CI).
         await page.WaitForFunctionAsync("() => [...document.querySelectorAll('.dx-pie-slice')].every(e => e.getAnimations().length === 0)");
         Assert.Equal("false 1 1.5px|false 1 1.5px|false 1 1.5px|false 1 1.5px", await page.EvaluateAsync<string>(Marks, ".dx-pie-slice"));   // filtered, nothing faded
@@ -86,6 +132,31 @@ public sealed class DashboardE2ETests(PlaywrightFixture fx)
         await page.WaitForFunctionAsync($"() => ({Marks})('.dx-pie-slice').endsWith('false 0.3 1.5px')");
         Assert.Equal("false 1 2px|false 1 2px|false 1 2px|false 0.3 1.5px", await page.EvaluateAsync<string>(Marks, ".dx-pie-slice"));   // North sells no Sprockets
         Assert.Contains("Showing 10 of 40 orders", await page.Locator("main").InnerTextAsync());   // the grid stays filtered
+    }
+
+    // DX-19: only a browser says the box's thicker outline wins over the box plot's own stroke width,
+    // and that a faded box's whiskers and median fade with it.
+    [SkippableFact]
+    public async Task A_pie_selection_outlines_its_box_in_the_box_plot_and_fades_the_other_boxes_with_their_whiskers()
+    {
+        Skip.IfNot(fx.Ready, fx.SkipReason);
+        IPage page = await fx.NewPageAsync();
+        // A box the client drew: the box plot draws its boxes once the compute kernel has sorted the groups, after the
+        // page is interactive, which a slow browser or runner (Firefox's unoptimized wasm, holos1) makes later.
+        await page.GotoInteractiveAsync($"{fx.BaseUrl}/dashboard", ".dx-boxplot-box");
+        const string Shapes = "(css) => [...document.querySelectorAll(css)].map(e => `${getComputedStyle(e).opacity} ${getComputedStyle(e).strokeWidth}`).join('|')";
+        const string Status = "() => document.querySelector('.dx-boxplot-box').closest('.dx-chart').querySelector('[role=status]').textContent";
+
+        Assert.Equal("Nothing selected", await page.EvaluateAsync<string>(Status));
+        await page.Locator(".dx-pie-svg").FocusAsync();
+        await page.Keyboard.PressAsync("ArrowRight");
+        await page.Keyboard.PressAsync("Enter");   // Widgets
+        await page.WaitForFunctionAsync($"() => ({Status})() === 'Selected: Widgets'");
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('.dx-boxplot-box, .dx-boxplot-whisker, .dx-boxplot-median')].every(e => e.getAnimations().length === 0)");
+
+        Assert.Equal("1 3.5px|0.3 2px|0.3 2px|0.3 2px", await page.EvaluateAsync<string>(Shapes, ".dx-boxplot-box"));
+        Assert.Equal("1 2px|0.3 2px|0.3 2px|0.3 2px", await page.EvaluateAsync<string>(Shapes, ".dx-boxplot-median"));
+        Assert.Equal(string.Join('|', ["1 1.5px", "1 1.5px", .. Enumerable.Repeat("0.3 1.5px", 6)]), await page.EvaluateAsync<string>(Shapes, ".dx-boxplot-whisker"));
     }
 
     // DX-19: a radar vertex the selection or an axis highlight holds stays at full opacity inside the

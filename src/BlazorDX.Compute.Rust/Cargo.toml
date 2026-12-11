@@ -30,7 +30,7 @@ opt-level = 3
 [dev-dependencies]
 # Host-native microbenchmarks for the five kernels. Criterion runs on the host
 # target, so it measures the opt-level/algorithm delta only -- NOT wasm SIMD.
-criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 
 [[bench]]
 name = "kernels"

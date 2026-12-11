@@ -29,8 +29,18 @@
 .dx-bar-value {
   font-size: 11px;
   font-weight: 600;
-  fill: var(--dx-text, #334155);
   direction: ltr;
+}
+/* Text on a mark, or beside one that may reach under it: the surface's edge keeps it readable on any colour. */
+.dx-bar-value,
+.dx-heatmap-cell-value,
+.dx-funnel-stage + text {
+  fill: var(--dx-text, #0f172a);
+  paint-order: stroke;
+  stroke: var(--dx-surface, #ffffff);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
 /* ---- Area ---- */
@@ -96,6 +106,7 @@
   height: 12px;
   border-radius: 3px;
   flex: 0 0 auto;
+  forced-color-adjust: none;   /* as the marks it stands for */
 }
 
 /* ---- Sparkline ---- */
@@ -187,8 +198,6 @@
 }
 .dx-heatmap-cell-value {
   font-size: 10px;
-  fill: #ffffff;
-  pointer-events: none;
   direction: ltr; /* "-26", not "26-", under RTL, as .dx-bar-value */
 }
 
@@ -219,6 +228,8 @@
   fill: #ffffff;
   pointer-events: none;
 }
+/* On a cell whose colour black contrasts with more than white. */
+.dx-treemap-label-dark { fill: #000000; }
 
 /* ---- Sunburst ---- */
 .dx-sunburst-arc {
@@ -235,7 +246,8 @@
 /* ---- Box / violin plot ---- */
 .dx-boxplot-violin { fill-opacity: 0.25; }
 .dx-boxplot-box { fill: var(--dx-surface, #ffffff); stroke-width: 2; }
-.dx-boxplot-median { stroke: var(--dx-text, #0f172a); stroke-width: 2; }
+/* Drawn over the box, with no tooltip of its own: the pointer goes through to the box. */
+.dx-boxplot-median { stroke: var(--dx-text, #0f172a); stroke-width: 2; pointer-events: none; }
 .dx-boxplot-whisker,
 .dx-boxplot-whisker-cap { stroke: var(--dx-text-muted, #475569); stroke-width: 1.5; }
 .dx-boxplot-outlier { fill: var(--dx-text-muted, #475569); fill-opacity: 0.7; }
@@ -289,62 +301,59 @@
   fill: var(--dx-text, #334155);
 }
 
-.dx-treemap-cell[tabindex],
-.dx-sunburst-arc[tabindex],
-.dx-sankey-node[tabindex],
-.dx-network-node[tabindex],
-.dx-parallel-line[tabindex],
-.dx-chord-arc[tabindex],
-.dx-wordcloud-word[tabindex] {
+.dx-treemap-cell[role="button"],
+.dx-sunburst-arc[role="button"],
+.dx-sankey-node[role="button"],
+.dx-network-node[role="button"],
+.dx-parallel-line[role="button"],
+.dx-chord-arc[role="button"],
+.dx-wordcloud-word[role="button"] {
   cursor: pointer;
 }
-.dx-treemap-cell:focus-visible,
-.dx-sunburst-arc:focus-visible,
-.dx-sankey-node:focus-visible,
-.dx-network-node:focus-visible,
-.dx-parallel-line:focus-visible,
-.dx-chord-arc:focus-visible,
-.dx-wordcloud-word:focus-visible {
-  outline: 2px solid var(--dx-accent, #2563eb);
-  outline-offset: 1px;
-}
+/* No mark takes focus: the chart's ring and the active mark's outline show where the keys are. */
 
 /* ---- Interactive marks (selection is opt-in — see each chart's remarks) ---- */
 
-/* The chart becomes a role="application" roving-tabindex widget once a selection/hover
-   callback is wired; give the container itself a visible focus ring, same treatment as
-   the Scheduler/Calendar's role="application"/"grid" surfaces. */
+/* A chart is one role="application" tab stop once the page is interactive, whatever it has
+   wired (docs/adr/0022-chart-keyboard-tooltips.md). Give the focus target a visible focus
+   ring, same treatment as the Scheduler/Calendar's role="application"/"grid" surfaces. */
 .dx-chart-svg[role="application"]:focus-visible,
 .dx-pie-svg[role="application"]:focus-visible {
   outline: 2px solid var(--dx-accent, #2563eb);
   outline-offset: 2px;
 }
+/* Chromium frames any SVG element a mouse click focuses. */
+:is(.dx-chart-svg, .dx-pie-svg, .dx-chart-svg *):focus:not(:focus-visible) { outline: none; }
 
 /* The keyboard-focused mark (aria-activedescendant target): an outline so it reads
-   distinctly from a hovered mark even when both happen to coincide. */
-.dx-chart-mark-active {
+   distinctly from a hovered mark even when both happen to coincide. Only while the keyboard is
+   on its chart: data-dx-keys is a key after a mouse click (BlazorDX.Components.lib.module.js). */
+:where([data-dx-nav-keys]:focus-visible, [data-dx-keys]) .dx-chart-mark-active {
   outline: 2px solid var(--dx-accent, #2563eb);
   outline-offset: 1px;
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--dx-accent, #2563eb) 65%, transparent));
 }
-.dx-chart-mark-active.dx-chart-mark-hovered {
+:where([data-dx-nav-keys]:focus-visible, [data-dx-keys]) .dx-chart-mark-active.dx-chart-mark-hovered {
   filter: brightness(1.08) drop-shadow(0 0 5px color-mix(in srgb, var(--dx-accent, #2563eb) 65%, transparent));
 }
 
 /* A pointer-hovered mark: a lift, not a colour change (colour alone must never be the
-   only signal — WCAG 1.4.1), so it reads the same regardless of the mark's own fill. */
+   only signal — WCAG 1.4.1), so it reads the same regardless of the mark's own fill.
+   The pointer cursor only where a click selects the mark: a click on an image mark does nothing. */
 .dx-chart-mark-hovered {
   filter: brightness(1.08);
+}
+.dx-chart-mark-hovered[role="button"] {
   cursor: pointer;
 }
 
-.dx-funnel-stage,
-.dx-candle,
-.dx-radar-vertex,
-.dx-waterfall-rect,
-.dx-bubble-dot,
-.dx-heatmap-cell,
-.dx-chart-svg[role="application"] .dx-bullet-row {
+.dx-funnel-stage[role="button"],
+.dx-candle[role="button"],
+.dx-waterfall-rect[role="button"],
+.dx-radar-vertex[role="button"],
+.dx-bubble-dot[role="button"],
+.dx-heatmap-cell[role="button"],
+.dx-bullet-row[role="button"] {
   cursor: pointer;
 }
 .dx-radar-vertex {
@@ -493,7 +502,8 @@
 /* Zero line (bar and combo charts, when a negative value puts zero inside the plot): darker and
    twice a gridline's width, so it is told from the gridlines by more than colour (WCAG 1.4.1). */
 .dx-chart-zero { stroke: var(--dx-text-muted, #475569); stroke-width: 2; pointer-events: none; }
-.dx-combo-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+/* The line is no mark (its markers are): where it crosses a bar, the pointer goes through to the bar. */
+.dx-combo-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
 .dx-combo-marker { fill: var(--dx-surface, #ffffff); stroke-width: 2; }
 /* `transform` has no logical form: mirror the marks so the first category sits at inline-start. */
 [dir="rtl"] .dx-combo-svg { transform: scaleX(-1); }
@@ -517,12 +527,12 @@ g.dx-chart-hl > :is(rect, path, circle, polygon):not([stroke]) {
 g.dx-chart-hl > [stroke] { stroke-width: 3.5px; stroke-opacity: 1; }
 text.dx-chart-hl { font-weight: 800; text-decoration: underline; }
 /* A label drawn on a faded mark takes the text colour: white on a pale fill would not read. */
-.dx-chart-dim + :is(.dx-treemap-label, .dx-heatmap-cell-value),
-.dx-funnel-stage.dx-chart-dim + text { fill: var(--dx-text, #0f172a); }
+.dx-chart-dim + .dx-treemap-label { fill: var(--dx-text, #0f172a); }
 
 /* ---- Tooltip (every discrete-mark chart's TooltipTemplate, or its default) ----
    Fixed, with left/top from the positioning bridge next to its mark. It takes the pointer, so the
-   pointer can move onto it and it stays (WCAG 1.4.13), and never focus. */
+   pointer can move onto it and it stays (WCAG 1.4.13), but never focus, and a click on it is the mark's
+   behind it (BlazorDX.Components.lib.module.js). */
 .dx-chart-tip {
   position: fixed;
   z-index: 1100;
@@ -539,6 +549,11 @@ text.dx-chart-hl { font-weight: 800; text-decoration: underline; }
 .dx-chart-tip-pending {
   visibility: hidden;
 }
+/* A chart drawn in a tooltip is a picture: its legend's buttons take no press, which would move focus into the panel
+   and close it (BlazorDX.Components.lib.module.js keeps focus on the chart instead). */
+.dx-chart-tip .dx-pie-legend-btn {
+  pointer-events: none;
+}
 
 /* A line or area chart's point targets: a zero-length line whose round cap
    draws a 24px disc around each drawn point, clear until the pointer or the keys reach it. */
@@ -547,11 +562,12 @@ text.dx-chart-hl { font-weight: 800; text-decoration: underline; }
   stroke-width: 24px;
   stroke-linecap: round;
 }
-.dx-chart-hit:is(.dx-chart-mark-active, .dx-chart-mark-hovered) {
+:where([data-dx-nav-keys]:focus-visible, [data-dx-keys]) .dx-chart-hit.dx-chart-mark-active,
+.dx-chart-hit.dx-chart-mark-hovered {
   stroke: color-mix(in srgb, var(--dx-accent, #2563eb) 45%, transparent);
 }
 
-/* With a TooltipTemplate the combo chart's plot is its focus target. */
+/* The combo chart's plot, not its svg, is its focus target. */
 .dx-combo-plot[role="application"]:focus-visible {
   outline: 2px solid var(--dx-accent, #2563eb);
   outline-offset: 2px;

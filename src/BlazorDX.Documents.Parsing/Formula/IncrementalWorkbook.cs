@@ -327,7 +327,7 @@ public sealed class IncrementalWorkbook
     private int[] CollectDependencies(ExpressionNode node)
     {
         var deps = new HashSet<int>();
-        Walk(node, deps);
+        WorkbookRecalc.CollectReferences(node, _rows, _columns, deps);
         if (deps.Count == 0)
         {
             return [];
@@ -336,46 +336,5 @@ public sealed class IncrementalWorkbook
         var array = new int[deps.Count];
         deps.CopyTo(array);
         return array;
-    }
-
-    private void Walk(ExpressionNode node, HashSet<int> deps)
-    {
-        switch (node)
-        {
-            case CellReferenceNode cell:
-                AddIfInBounds(cell.Address, deps);
-                break;
-            case RangeNode range:
-                foreach (CellAddress addr in range.Range.Addresses())
-                {
-                    AddIfInBounds(addr, deps);
-                }
-
-                break;
-            case UnaryMinusNode unary:
-                Walk(unary.Operand, deps);
-                break;
-            case BinaryNode binary:
-                Walk(binary.Left, deps);
-                Walk(binary.Right, deps);
-                break;
-            case FunctionCallNode call:
-                foreach (ExpressionNode arg in call.Arguments)
-                {
-                    Walk(arg, deps);
-                }
-
-                break;
-            default:
-                break;
-        }
-    }
-
-    private void AddIfInBounds(CellAddress addr, HashSet<int> deps)
-    {
-        if (addr.Row >= 0 && addr.Row < _rows && addr.Column >= 0 && addr.Column < _columns)
-        {
-            deps.Add((addr.Row * _columns) + addr.Column);
-        }
     }
 }

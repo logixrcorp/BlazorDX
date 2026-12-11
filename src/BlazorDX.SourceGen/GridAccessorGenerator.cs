@@ -213,11 +213,12 @@ public sealed class GridAccessorGenerator : IIncrementalGenerator
             }
             else if (column.IsNumeric)
             {
-                // Typed, invariant-culture parse; reject (leave unchanged) on bad input.
+                // Typed, invariant-culture parse; reject (leave unchanged) on bad input. Float, not Any: the invariant
+                // text a cell shows never groups, and Any read "1,5" as 15 and "(5)" as -5.
                 source.AppendLine($"            case {index}:");
                 source.AppendLine(
                     $"                if ({column.TypeFqn}.TryParse(value, "
-                    + "global::System.Globalization.NumberStyles.Any, "
+                    + "global::System.Globalization.NumberStyles.Float, "
                     + "global::System.Globalization.CultureInfo.InvariantCulture, out var __v" + index + "))");
                 source.AppendLine($"                    row.{column.PropertyName} = __v{index};");
                 source.AppendLine("                break;");

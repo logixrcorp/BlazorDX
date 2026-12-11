@@ -79,15 +79,9 @@ public sealed class NavKeysTests : AsyncBunitContext
     public void No_doc_says_these_widgets_still_cancel_every_keydown()
     {
         // docs/learn/slicer.md said DxListbox, DxSelect and DxDatePicker "cancel every keydown" after DX-16 stopped it.
-        DirectoryInfo? root = new(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "BlazorDX.slnx")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.NotNull(root);
-        IEnumerable<string> docs = Directory.EnumerateFiles(Path.Combine(root.FullName, "docs"), "*.md", SearchOption.AllDirectories)
-            .Append(Path.Combine(root.FullName, "samples", "BlazorDX.Demo", "BlazorDX.Demo", "wwwroot", "blazordx-llms.md"));
+        string root = AuditChecklistDriftTests.RepositoryRoot();
+        IEnumerable<string> docs = Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories)
+            .Append(Path.Combine(root, "samples", "BlazorDX.Demo", "BlazorDX.Demo", "wwwroot", "blazordx-llms.md"));
         Assert.All(docs, doc => Assert.False(Regex.IsMatch(File.ReadAllText(doc), "cancels? every keydown"), doc));
     }
 

@@ -195,6 +195,8 @@ public sealed class GridColumnFormatTests : AsyncBunitContext
     [Theory]
     [InlineData("190.000", 190000)]
     [InlineData("1,5", 1.5)]
+    [InlineData("12.5", 182000.4)]   // a group separator no German writes there: refused, not 125 (DX-53)
+    [InlineData("1,234.5", 182000.4)]   // nor after the decimal point: not 1.2345
     public void A_formatted_number_is_edited_as_the_culture_writes_it(string typed, double expected)
     {
         using CultureScope scope = CultureScope.For("de-DE");

@@ -20,7 +20,7 @@ public sealed class DxFileUpload : ComponentBase
     /// <summary>Allow selecting more than one file.</summary>
     [Parameter] public bool Multiple { get; set; } = true;
 
-    /// <summary>Maximum number of files accepted from a selection.</summary>
+    /// <summary>Maximum number of files accepted from a selection; the files after the first this many are skipped.</summary>
     [Parameter] public int MaxFiles { get; set; } = 20;
 
     /// <summary>Maximum size per file in bytes; larger files are skipped.</summary>
@@ -116,7 +116,8 @@ public sealed class DxFileUpload : ComponentBase
     private async Task HandleChangeAsync(InputFileChangeEventArgs args)
     {
         files.Clear();
-        foreach (IBrowserFile file in args.GetMultipleFiles(MaxFiles))
+        // The first MaxFiles of the selection: GetMultipleFiles(MaxFiles) throws past the limit instead (CO-05).
+        foreach (IBrowserFile file in args.GetMultipleFiles(args.FileCount).Take(MaxFiles))
         {
             if (file.Size <= MaxSize)
             {

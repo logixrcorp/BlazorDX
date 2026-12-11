@@ -372,8 +372,9 @@ public static partial class WordHtml
     }
 
     // Only http/https/mailto URLs survive — javascript:, data:, and relative URLs are
-    // rejected (an unsafe link becomes plain text, never a clickable hostile URL).
-    private static string? SanitizeUrl(string? url)
+    // rejected (an unsafe link becomes plain text, never a clickable hostile URL). FromHtml and
+    // DocxReader's hyperlink relationships both run through it.
+    internal static string? SanitizeUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url))
         {

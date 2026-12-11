@@ -27,6 +27,13 @@ Choose the render tier **per component, by interaction shape**:
   keystroke would not.
 - **Hybrid** where both apply: the file manager uses HTMX for nav/listing and
   interactive WASM/JS for drag-and-drop, upload, and preview.
+- **Not Interactive Server.** The DOM bridges are `[JSImport]` calls, which only
+  WebAssembly can make, and no `IJSRuntime` version ships. Interactive components
+  need Interactive WebAssembly (or Interactive Auto once the page runs on
+  WebAssembly). On Interactive Server they render and take events, but the grids
+  show only their first window of rows, and scrolling, focus, overlays, exports,
+  the clipboard, editors and drag do nothing; each skipped feature logs a warning
+  once (the README's "Render mode" section lists them).
 
 ## Consequences
 

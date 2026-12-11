@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 
@@ -9,8 +10,9 @@ namespace BlazorDX.Components;
 /// the same size, so small states read as clearly as large ones.
 /// </summary>
 /// <remarks>
-/// Each tile shows its postal code and value as text. The keyboard model, status line, legend and
-/// data table are <see cref="DxMap"/>'s, except that an arrow key moves to the nearest tile on that
+/// Each tile shows its postal code and value as text, and its name holds both ("Texas TX: 3").
+/// The keyboard model, tooltip, status line, legend and data table are <see cref="DxMap"/>'s,
+/// except that an arrow key moves to the nearest tile on that
 /// side of the grid (Down from Vermont is Rhode Island). The grid is not mirrored under
 /// <c>dir="rtl"</c>, so neither are the arrows: Left is always west. Home and End go to the first
 /// and last tile, row by row, and a letter to the next state by name. State names are localized.
@@ -49,7 +51,7 @@ public sealed class DxTileMap : ComponentBase
 
     private DxStrings<DxMap> S => s ??= new(Services);
 
-    private MapFrame Frame => frame ??= new(Services, Spatial);
+    private MapFrame Frame => frame ??= new(Services, Spatial) { ShowsIds = true };
 
     /// <summary>Values keyed by two-letter postal code ("CA", "DC"). A state without one shows "No data".</summary>
     [Parameter] public IReadOnlyDictionary<string, double>? Values { get; set; }
@@ -59,7 +61,10 @@ public sealed class DxTileMap : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
-    /// <summary>Raised on a click, or Enter/Space on the focused tile; <see cref="MapSelectionEventArgs.Id"/> is the postal code.</summary>
+    /// <summary>
+    /// Raised on a click, or Enter/Space on the focused tile; <see cref="MapSelectionEventArgs.Id"/> is the postal code.
+    /// Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with <see cref="MapSelectionEventArgs.MultiSelect"/>.
+    /// </summary>
     [Parameter] public EventCallback<MapSelectionEventArgs> OnSelected { get; set; }
 
     /// <summary>
@@ -69,44 +74,69 @@ public sealed class DxTileMap : ComponentBase
     [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
 
     /// <summary>
-    /// The selected regions and points, by the same ids: outlined, and named by a polite status
-    /// (see <see cref="DxBarChart.Selected"/>; a region is an image inside the map's one tab stop, so
-    /// the status says it, not <c>aria-pressed</c>).
+    /// The selected states, by the same ids: outlined, named by a polite status, and with <c>aria-pressed</c> where
+    /// <see cref="OnSelected"/> makes the tiles buttons (see <see cref="DxBarChart.Selected"/>).
     /// </summary>
     [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <summary>The tooltip's content for a tile, over its <see cref="MapSelectionEventArgs"/> (see <see cref="DxMap.TooltipTemplate"/>).</summary>
+    [Parameter] public RenderFragment<MapSelectionEventArgs>? TooltipTemplate { get; set; }
+
+    /// <summary>Whether a tile shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxMap.ShowTooltips"/>).</summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a tile shows (see <see cref="DxMap.FieldNames"/>): its state's name, and its value. Its
+    /// name starts with the text it shows, so a tile that is a button is named by that text (WCAG 2.5.3): "TX 3, State:
+    /// Texas, Sales: 3".
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the values the map's tiles or regions, legend and default tooltips show, as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the map's values are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
 
     protected override void OnParametersSet()
     {
         marks = [.. Layout.Select(t => new MapMark(t.Code, StateName(t.Code),
             Values is not null && Values.TryGetValue(t.Code, out double v) && double.IsFinite(v) ? v : null))];
         Frame.SetMarks(marks);
-        (Frame.Highlight, Frame.Selected) = (Highlight, Selected);
+        (Frame.Highlight, Frame.Selected, Frame.FieldNames, Frame.ShowTooltips, Frame.Template, Frame.InTooltip) =
+            (Highlight, Selected, FieldNames, ShowTooltips, TooltipTemplate, InTooltip);
+        (Frame.ValueFormat, Frame.Culture) = (ValueFormat, Culture);
     }
 
     protected override void BuildRenderTree(RenderTreeBuilder builder) =>
-        Frame.Render(builder, this, Label ?? S["TileMapLabel", "Tile map of the United States"],
-            (Columns * Step) - 4, (Rows * Step) - 4, Class, OnSelected, BuildTiles);
+        Frame.Render(builder, this, () => RendererInfo, Label ?? S["TileMapLabel", "Tile map of the United States"],
+            Columns * Step, Rows * Step, Class, OnSelected, BuildTiles);
 
     private void BuildTiles(RenderTreeBuilder builder)
     {
         for (int i = 0; i < Layout.Length; i++)
         {
             (string code, int row, int col) = Layout[i];
-            double x = col * Step, y = row * Step;
-            string label = Frame.LabelOf(marks[i]);
+            double x = (col * Step) + 2, y = (row * Step) + 2;   // half a gap all round, for the outer tiles' borders and focus outline
 
             // The group is the mark, so the focus ring (a <use> of it) redraws the tile's text too.
-            // An img, so it may carry its name (WebKit refuses one on a role-less shape); not a
-            // button, whose name would have to contain the visible state code (WCAG 2.5.3).
             builder.OpenElement(0, "g");
-            builder.AddAttribute(1, "id", Frame.MarkId(i));
             builder.AddAttribute(2, "class", Frame.ClassOf(i, "dx-map-tile"));
-            builder.AddAttribute(13, "role", "img");
-            builder.AddAttribute(3, "aria-label", label);
-            Frame.AddClick(builder, 4, this, i, OnSelected);
-            builder.OpenElement(5, "title");
-            builder.AddContent(6, label);
-            builder.CloseElement();
+            if (Frame.AddMark(builder, 30, this, i))
+            {
+                builder.OpenElement(5, "title");
+                builder.AddContent(6, Frame.LabelOf(marks[i]));
+                builder.CloseElement();
+            }
+
             builder.OpenElement(7, "rect");
             builder.AddAttribute(8, "x", MapFrame.F(x));
             builder.AddAttribute(9, "y", MapFrame.F(y));
@@ -117,6 +147,7 @@ public sealed class DxTileMap : ComponentBase
             TileText(builder, x, y + 20, "dx-map-tile-code", code);
             if (marks[i].Value is { } value)
             {
+                builder.AddContent(19, " ");   // the text reads "AK 630", two words as its name has them, not "AK630"
                 TileText(builder, x, y + 36, "dx-map-tile-value", Frame.ValueText(value));
             }
 

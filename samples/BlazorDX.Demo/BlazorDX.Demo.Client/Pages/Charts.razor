@@ -23,8 +23,8 @@
 
 <h2 style="margin-top:32px">Bar chart (interactive)</h2>
 <p class="dx-demo-meta">
-    With <code>OnPointSelected</code> wired, each bar can be selected. Click a bar, or Tab to it
-    and use the arrow keys and Enter or Space. Selected: <strong>@selectedBar</strong>.
+    With <code>OnPointSelected</code> wired, each bar can be selected. Click a bar, or Tab to the
+    chart, move with the arrow keys and press Enter or Space. Selected: <strong>@selectedBar</strong>.
 </p>
 <DxBarChart Points="bars" Width="720" Height="240" OnPointSelected="OnBarSelected" />
 
@@ -84,14 +84,18 @@
 <DxScatterChart Points="scatter" Width="720" Height="260" />
 
 <h2 style="margin-top:32px">Stacked &amp; grouped bar</h2>
+<p class="dx-demo-meta">
+    <code>ShowValues</code> prints each column's total, or each bar's own value when grouped. Hiding a
+    series in the legend changes the totals.
+</p>
 <div style="display:flex; gap:32px; flex-wrap:wrap">
     <div>
         <p class="dx-demo-meta">Stacked</p>
-        <DxStackedBarChart Categories="quarters" Points="stackedPoints" Width="340" Height="240" />
+        <DxStackedBarChart Categories="quarters" Points="stackedPoints" ShowValues="true" Width="340" Height="240" />
     </div>
     <div>
         <p class="dx-demo-meta">Grouped</p>
-        <DxStackedBarChart Categories="quarters" Points="stackedPoints" Stacked="false" Width="340" Height="240" />
+        <DxStackedBarChart Categories="quarters" Points="stackedPoints" Stacked="false" ShowValues="true" Width="340" Height="240" />
     </div>
 </div>
 
@@ -118,9 +122,10 @@
 <h2 style="margin-top:32px">Waterfall</h2>
 <p class="dx-demo-meta">
     Bars float from a running total; a point with <code>Y2</code> set is an absolute total that
-    resets the running total (the dashed connectors trace it across bars).
+    resets the running total (the dashed connectors trace it across bars). <code>ShowValues</code>
+    prints each change above its bar.
 </p>
-<DxWaterfallChart Points="waterfallPoints" Width="640" Height="260" Gradient="true" />
+<DxWaterfallChart Points="waterfallPoints" Width="640" Height="260" Gradient="true" ShowValues="true" />
 
 <h2 style="margin-top:32px">Bubble</h2>
 <p class="dx-demo-meta">A scatter plot whose third value, <code>Y2</code>, sets each bubble's radius.</p>
@@ -163,8 +168,8 @@
 <h2 style="margin-top:32px">Network graph (interactive)</h2>
 <p class="dx-demo-meta">
     A force-directed layout pulls connected nodes together and pushes unconnected ones apart.
-    Each node is its own tab stop in natural order. Roving tabindex would need one linear order,
-    which a 2D layout lacks. Click a node, or Tab to it and press Enter or Space. Selected: <strong>@networkSelection</strong>.
+    The graph is one tab stop: the arrow keys move from node to node in list order and show each
+    node's tooltip. Click a node, or press Enter or Space on the active one. Selected: <strong>@networkSelection</strong>.
 </p>
 <DxNetworkGraph Nodes="networkNodes" Edges="networkEdges" Width="640" Height="360" OnNodeSelected="OnNetworkNodeSelected" />
 
@@ -175,7 +180,7 @@
 <h2 style="margin-top:32px">Word cloud (interactive)</h2>
 <p class="dx-demo-meta">
     Spiral-packed, sized by weight. With <code>OnWordSelected</code> each word is a button: click it,
-    or Tab to it and press Enter/Space. Selected: <strong>@wordSelection</strong>.
+    or Tab to the cloud, use the arrow keys and press Enter or Space. Selected: <strong>@wordSelection</strong>.
 </p>
 <DxWordCloud Words="wordCloudWords" Width="640" Height="300" OnWordSelected="w => wordSelection = w.Text" />
 

@@ -220,6 +220,12 @@ public sealed class DxHtmxDocumentViewerTests : AsyncBunitContext
     public void IsSafeSource_enforces_the_scheme_allowlist(string source, bool expected) =>
         Assert.Equal(expected, DxHtmxDocumentViewer.IsSafeSource(source));
 
+    // IN-04: the same guard checks Source and Endpoint.
+    [Theory]
+    [MemberData(nameof(HostileUrls.Script), MemberType = typeof(HostileUrls))]
+    public void IsSafeSource_refuses_what_a_browser_reads_as_a_script_url(string hostile) =>
+        Assert.False(DxHtmxDocumentViewer.IsSafeSource(hostile));
+
     // ---- Endpoint scheme guard (defense-in-depth, Fix 2) ----
 
     [Theory]

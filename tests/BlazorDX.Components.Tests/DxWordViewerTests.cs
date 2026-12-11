@@ -157,4 +157,19 @@ public sealed class DxWordViewerTests : AsyncBunitContext
         Assert.Contains("B", firstItem.QuerySelector("ul li")!.TextContent);
         Assert.Equal(3, viewer.FindAll("li").Count); // three items across both levels
     }
+
+    [Fact]
+    public void A_docx_font_name_outside_the_font_name_characters_is_dropped_so_it_adds_no_css()
+    {
+        // DI-08: the escaped font name could no longer leave style="...", but its ';' still added a declaration.
+        WordDocument doc = DocxReader.Read(DocxWriter.Write(new WordDocument([new WordParagraph([
+            new WordRun("beacon", FontFamily: "x;background-image:url(https://beacon)"),
+            new WordRun("kept", FontFamily: "\"Segoe UI\", Arial_2.0-x 'B'")])])));
+
+        IReadOnlyList<WordRun> runs = Assert.IsType<WordParagraph>(Assert.Single(doc.Blocks)).Runs;
+        Assert.Null(runs[0].FontFamily);
+        Assert.Equal("\"Segoe UI\", Arial_2.0-x 'B'", runs[1].FontFamily);
+        Assert.DoesNotContain("background-image", WordHtml.ToHtml(doc), StringComparison.Ordinal);
+        Assert.DoesNotContain("background-image", Render(doc).Markup, StringComparison.Ordinal);
+    }
 }

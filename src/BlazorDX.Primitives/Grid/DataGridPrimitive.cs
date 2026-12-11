@@ -20,6 +20,8 @@ namespace BlazorDX.Primitives.Grid;
 public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
 {
     private int[] rowOrder = [];
+    private IReadOnlyList<TRow>? orderedItems;   // the Items list rowOrder was built for
+    private bool resortPending;   // new Items arrived under a sort; OnParametersSetAsync re-applies it
     private int[] visibleOrder = [];   // FilteredOrder as RebuildSlots last found it
     private int[] columnOrder = [];
     private readonly List<(int Column, bool Descending)> sortKeys = new();
@@ -32,7 +34,6 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
     private int visibleCount;
     private bool scrollSubscribed;
     private Dictionary<int, GridAggregate> aggregates = new();
-    private object? aggregatedItems;
 
     private List<GridRowSlot> slots = [];
     private List<Group> groups = [];
@@ -44,12 +45,12 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
     private readonly HashSet<int> selectedRows = new();
     private readonly Dictionary<string, bool> groupExpanded = new();
     private Dictionary<string, Dictionary<int, GridAggregate>> groupAggregates = new();
-    private object? groupAggregatedItems;
-    private int groupAggregatedColumn = -2;
 
     /// <summary>
     /// The in-memory rows. Provide this for client-side data, or set
-    /// <see cref="DataSource"/> for server-side (remote) binding instead.
+    /// <see cref="DataSource"/> for server-side (remote) binding instead. A new list (or a change
+    /// in its length) is sorted and filtered as the grid is, and keeps the ticks and open details
+    /// only of the row objects it still holds; <see cref="SelectionChanged"/> reports a tick that went.
     /// </summary>
     [Parameter] public IReadOnlyList<TRow> Items { get; set; } = [];
 
@@ -68,7 +69,10 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
     /// <summary>Column index to group rows by, or -1 for no grouping.</summary>
     [Parameter] public int GroupByColumn { get; set; } = -1;
 
-    /// <summary>Optional per-column aggregates to show in a footer (column index → statistic).</summary>
+    /// <summary>
+    /// Optional per-column aggregates (column index → statistic), over the rows that pass the filters:
+    /// the footer shows them over all of those rows, and each group header over its own.
+    /// </summary>
     [Parameter] public IReadOnlyDictionary<int, GridAggregateKind>? Aggregations { get; set; }
 
     /// <summary>When true, a selection checkbox column is shown and rows can be selected.</summary>
@@ -112,7 +116,7 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
     /// <summary>When true, a column chooser (show/hide columns) is available.</summary>
     [Parameter] public bool ShowColumnChooser { get; set; }
 
-    /// <summary>When true, a "Copy" action copies the selected rows (or all visible) as TSV.</summary>
+    /// <summary>When true, a "Copy" action copies the selected rows (or every row that passes the filters; a remote grid fetches them) as TSV.</summary>
     [Parameter] public bool ShowClipboard { get; set; }
 
     /// <summary>When true, each header offers an Excel-style distinct-value filter menu.</summary>
@@ -187,16 +191,19 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
             return;
         }
 
-        // Reset ordering to identity whenever the data set identity changes size.
-        if (rowOrder.Length != Items.Count)
+        // A new Items list, or one whose length changed in place, is new data: it starts from its own
+        // order and OnParametersSetAsync re-applies the sort. The filters are text, so they apply as they stand.
+        if (!ReferenceEquals(orderedItems, Items) || rowOrder.Length != Items.Count)
         {
+            bool unticked = KeepRowStateOf(orderedItems);
+            orderedItems = Items;
             rowOrder = BuildIdentityOrder(Items.Count);
-            sortKeys.Clear();
-            selectedRows.Clear();   // row indices would be stale against a new data set
-            expandedRows.Clear();
-            columnFilters.Clear();
-            excludedValues.Clear();
+            resortPending = sortKeys.Count > 0;
             distinctCache.Clear();
+            if (unticked)
+            {
+                _ = NotifySelectionAsync();
+            }
         }
 
         if (columnOrder.Length != Columns.Count)
@@ -210,8 +217,41 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
         }
 
         visibleCount = EstimateVisibleCount(ViewportHeight);
-        RebuildSlots();
+        RebuildSlots(refreshTotals: false);
         ClampActiveCell();
+    }
+
+    // Ticks and open details are kept by row index: move them to the same row objects in the new Items and
+    // drop the rows it no longer holds (a list changed in place cannot say which rows moved, so all go).
+    // Returns whether a tick went.
+    private bool KeepRowStateOf(IReadOnlyList<TRow>? previous)
+    {
+        int ticked = selectedRows.Count;
+        foreach (HashSet<int> state in new[] { selectedRows, expandedRows })
+        {
+            HashSet<object> rows = new(ReferenceEqualityComparer.Instance);
+            if (previous is not null && !ReferenceEquals(previous, Items))
+            {
+                foreach (int index in state)
+                {
+                    if (index < previous.Count && previous[index] is { } row)
+                    {
+                        rows.Add(row);
+                    }
+                }
+            }
+
+            state.Clear();
+            for (int index = 0; rows.Count > 0 && index < Items.Count; index++)
+            {
+                if (Items[index] is { } row && rows.Contains(row))
+                {
+                    state.Add(index);
+                }
+            }
+        }
+
+        return selectedRows.Count != ticked;
     }
 
     /// <summary>The actual column index shown at each display position (left to right).</summary>
@@ -337,33 +377,19 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
 
     protected override async Task OnParametersSetAsync()
     {
-        if (RemoteMode)
+        // Server-side grouping: (re)fetch group summaries when the group column changes
+        // or it's the first time. A flat remote grid has nothing to precompute here, and an
+        // in-memory one refreshes its totals as it rebuilds its slots.
+        if (RemoteGrouped && (!remoteGroupsLoaded || remoteGroupedColumn != GroupByColumn))
         {
-            // Server-side grouping: (re)fetch group summaries when the group column changes
-            // or it's the first time. Flat remote mode has nothing to precompute here.
-            if (RemoteGrouped && (!remoteGroupsLoaded || remoteGroupedColumn != GroupByColumn))
-            {
-                await RefreshRemoteGroupsAsync();
-            }
-
-            return;
+            await RefreshRemoteGroupsAsync();
         }
 
-        // Recompute aggregates only when the data set changes, not on every render.
-        if (Aggregations is { Count: > 0 } && !ReferenceEquals(aggregatedItems, Items))
+        if (resortPending)
         {
-            aggregatedItems = Items;
-            await ComputeAggregatesAsync();
-        }
-
-        // Per-group subtotals depend on the group column and data, not on sort or
-        // expand state (aggregation is order-independent), so recompute narrowly.
-        if (IsGrouped && Aggregations is { Count: > 0 }
-            && (!ReferenceEquals(groupAggregatedItems, Items) || groupAggregatedColumn != GroupByColumn))
-        {
-            groupAggregatedItems = Items;
-            groupAggregatedColumn = GroupByColumn;
-            await ComputeGroupAggregatesAsync();
+            resortPending = false;
+            await ApplySortAsync();
+            RebuildSlots(refreshTotals: false);
         }
     }
 
@@ -703,21 +729,14 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
 
         int rowIndex = EditingRow;
         int columnIndex = EditingColumn;
-        Accessor.SetCellText(Items[rowIndex], columnIndex, InvariantText(EditDraft, columnIndex));
-        EditingRow = -1;
-        EditingColumn = -1;
-
-        // The edited value may change aggregates; recompute the affected ones.
-        if (Aggregations is { Count: > 0 })
+        if (InvariantText(EditDraft, columnIndex) is { } text)
         {
-            await ComputeAggregatesAsync();
-            if (IsGrouped)
-            {
-                await ComputeGroupAggregatesAsync();
-            }
+            Accessor.SetCellText(Items[rowIndex], columnIndex, text);
         }
 
-        RebuildSlots();
+        EditingRow = -1;
+        EditingColumn = -1;
+        RebuildSlots();   // the edit may move the row in or out of a filter, and changes the totals
         StateHasChanged();
         await RestoreFocusAfterEditAsync();
 
@@ -845,7 +864,7 @@ public partial class DataGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
             }
         }
 
-        if (!firstRender || scrollSubscribed || !OperatingSystem.IsBrowser())
+        if (!firstRender || scrollSubscribed)
         {
             return;
         }

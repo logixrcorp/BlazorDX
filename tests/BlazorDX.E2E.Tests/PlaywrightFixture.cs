@@ -8,11 +8,12 @@ namespace BlazorDX.E2E.Tests;
 /// <c>BLAZORDX_BASEURL</c> (default <c>http://localhost:5296</c>) and the browser
 /// engine from <c>BLAZORDX_BROWSER</c> (<c>chromium</c> | <c>firefox</c> | <c>webkit</c>).
 /// If the server is unreachable or the browser binaries are missing, <see cref="Ready"/>
-/// is false and tests skip with <see cref="SkipReason"/> rather than failing.
+/// is false and tests skip with <see cref="SkipReason"/> rather than failing, except under
+/// <c>CI=true</c> (<see cref="FailWhenNotReady"/>), where every test fails.
 /// </summary>
 public sealed class PlaywrightFixture : IAsyncLifetime
 {
-    public string BaseUrl { get; } =
+    public string BaseUrl { get; init; } =
         Environment.GetEnvironmentVariable("BLAZORDX_BASEURL")?.TrimEnd('/') ?? "http://localhost:5296";
 
     /// <summary>The engine under test (<c>chromium</c> | <c>firefox</c> | <c>webkit</c>),
@@ -24,10 +25,26 @@ public sealed class PlaywrightFixture : IAsyncLifetime
     public bool Ready { get; private set; }
     public string SkipReason { get; private set; } = "E2E disabled";
 
+    /// <summary>
+    /// True under <c>CI=true</c>, which GitHub and Gitea Actions set: there a fixture that is not
+    /// <see cref="Ready"/> fails every test rather than skip it, so a run that tested nothing is red.
+    /// </summary>
+    internal bool FailWhenNotReady { get; init; } =
+        bool.TryParse(Environment.GetEnvironmentVariable("CI"), out bool ci) && ci;
+
     private IPlaywright? playwright;
     private IBrowser? browser;
 
     public async Task InitializeAsync()
+    {
+        await LaunchAsync();
+        if (!Ready && FailWhenNotReady)
+        {
+            throw new InvalidOperationException($"CI=true, so the E2E suite fails rather than skip: {SkipReason}");
+        }
+    }
+
+    private async Task LaunchAsync()
     {
         if (!await ServerIsReachableAsync())
         {

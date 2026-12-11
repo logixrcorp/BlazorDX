@@ -198,4 +198,39 @@ public sealed class DxTreeGridTests : AsyncBunitContext
         Assert.Equal(2, tree.FindAll(".dx-grid-row").Count);   // A, B
         Assert.Single(tree.FindAll(".dx-grid-row-active"));
     }
+
+    // A -> B -> A. The selector throws once read 1,000 times, so a walk that goes round the cycle
+    // fails the test instead of overflowing the stack, which kills the test host (and a server).
+    private IRenderedComponent<DxTreeGrid<TreeWidget>> RenderCycle(bool expanded)
+    {
+        List<TreeWidget> kidsOfA = [];
+        TreeWidget a = new() { Name = "A", Kind = "x", Kids = kidsOfA };
+        kidsOfA.Add(new TreeWidget { Name = "B", Kind = "x", Kids = [a] });
+        int reads = 0;
+        return Render<DxTreeGrid<TreeWidget>>(parameters => parameters
+            .Add(t => t.Items, [a])
+            .Add(t => t.Accessor, new TreeWidgetGridAccessor())
+            .Add(t => t.ChildrenSelector, n => ++reads < 1_000 ? n.Kids : throw new InvalidOperationException("The walk went round the cycle."))
+            .Add(t => t.InitiallyExpanded, expanded));
+    }
+
+    [Fact]
+    public void Cyclic_data_expanded_on_load_leaves_out_a_node_under_itself()
+    {
+        IRenderedComponent<DxTreeGrid<TreeWidget>> tree = RenderCycle(expanded: true);
+
+        Assert.Equal(["A", "B"], tree.FindAll(".dx-tree-label").Select(l => l.TextContent));
+    }
+
+    [Fact]
+    public void Expanding_into_cyclic_data_leaves_out_a_node_under_itself()
+    {
+        IRenderedComponent<DxTreeGrid<TreeWidget>> tree = RenderCycle(expanded: false);
+
+        tree.FindAll(".dx-tree-toggle")[0].Click();   // A: A, B
+        tree.FindAll(".dx-tree-toggle")[1].Click();   // B opens; its child A is B's ancestor
+
+        Assert.Equal(["A", "B"], tree.FindAll(".dx-tree-label").Select(l => l.TextContent));
+        Assert.Equal("true", tree.FindAll(".dx-grid-row")[1].GetAttribute("aria-expanded"));
+    }
 }

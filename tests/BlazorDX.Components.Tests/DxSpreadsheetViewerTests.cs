@@ -2,6 +2,8 @@ using AngleSharp.Dom;
 using BlazorDX.Documents;
 using BlazorDX.Interop;
 using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -10,7 +12,8 @@ namespace BlazorDX.Components.Tests;
 /// <summary>
 /// The read-only spreadsheet viewer: a tab per sheet, tab switching, and a grid whose
 /// header/data cells carry the right ARIA roles with aria-rowcount/colcount reflecting
-/// the full sheet under virtualization.
+/// the full sheet under virtualization. Editable, it keeps the active sheet and each
+/// sheet's edits across host re-renders and tab switches (DI-06).
 /// </summary>
 public sealed class DxSpreadsheetViewerTests : AsyncBunitContext
 {
@@ -332,5 +335,78 @@ public sealed class DxSpreadsheetViewerTests : AsyncBunitContext
         IRenderedComponent<DxSpreadsheetViewer> viewer = RenderEditable(SampleWorkbook());
 
         viewer.Find("[title='Download the workbook as an .xlsx file']").Click();
+    }
+
+    // A host like the /excel-edit demo: it keeps each WorkbookChanged workbook, which re-renders it,
+    // and never binds ActiveSheetIndex. With FeedBack it also passes that workbook back as Workbook.
+    private sealed class SheetHost : ComponentBase
+    {
+        [Parameter] public Workbook Source { get; set; } = default!;
+
+        [Parameter] public bool FeedBack { get; set; }
+
+        public Workbook? Edited { get; private set; }
+
+        protected override void BuildRenderTree(RenderTreeBuilder b)
+        {
+            b.OpenComponent<DxSpreadsheetViewer>(0);
+            b.AddComponentParameter(1, nameof(DxSpreadsheetViewer.Workbook), FeedBack && Edited is not null ? Edited : Source);
+            b.AddComponentParameter(2, nameof(DxSpreadsheetViewer.Editable), true);
+            b.AddComponentParameter(3, nameof(DxSpreadsheetViewer.ViewportHeight), 600);
+            b.AddComponentParameter(4, nameof(DxSpreadsheetViewer.WorkbookChanged),
+                EventCallback.Factory.Create<Workbook>(this, w => Edited = w));
+            b.CloseComponent();
+        }
+    }
+
+    private static void EditFirstDataCell<T>(IRenderedComponent<T> rendered, string value)
+        where T : IComponent
+    {
+        rendered.FindAll(".dx-sheet-row .dx-sheet-editcell")[0].DoubleClick();
+        IElement input = rendered.Find(".dx-sheet-cell-input");
+        input.Input(value);
+        input.KeyDown("Enter");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_host_that_does_not_bind_the_sheet_keeps_the_sheet_and_every_sheets_edits(bool feedBack)
+    {
+        IRenderedComponent<SheetHost> host = Render<SheetHost>(p => p
+            .Add(h => h.Source, SampleWorkbook())
+            .Add(h => h.FeedBack, feedBack));
+        IReadOnlyList<IElement> Tabs() => host.FindAll("[role=tab]");
+
+        Tabs()[1].Click();
+        EditFirstDataCell(host, "Boston");
+        Assert.Equal("true", Tabs()[1].GetAttribute("aria-selected")); // the host's re-render keeps the sheet
+        Assert.Contains("Boston", host.Markup);
+
+        Tabs()[0].Click();
+        EditFirstDataCell(host, "Carol");
+        Tabs()[1].Click();
+        Assert.Contains("Boston", host.Markup); // each sheet keeps its edits across tab switches
+        Tabs()[0].Click();
+        Assert.Contains("Carol", host.Markup);
+
+        foreach (Workbook saved in new[] { host.FindComponent<DxSpreadsheetViewer>().Instance.BuildEditedWorkbook(), host.Instance.Edited! })
+        {
+            Assert.Equal("Carol", saved.Sheets[0].Rows[1][0]);
+            Assert.Equal("Boston", saved.Sheets[1].Rows[1][0]);
+        }
+    }
+
+    [Fact]
+    public void A_new_workbook_from_the_host_replaces_the_edited_sheets()
+    {
+        IRenderedComponent<DxSpreadsheetViewer> viewer = RenderEditable(SampleWorkbook());
+        EditFirstDataCell(viewer, "Carol");
+
+        viewer.Render(p => p.Add(v => v.Workbook, new Workbook([new Worksheet("People", [["Name"], ["Zed"]], 1)])));
+
+        Assert.Contains("Zed", viewer.Markup);
+        Assert.DoesNotContain("Carol", viewer.Markup);
+        Assert.False(viewer.Instance.IsDirty); // no edits since this workbook was loaded
     }
 }

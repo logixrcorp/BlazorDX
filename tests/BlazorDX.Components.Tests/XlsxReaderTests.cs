@@ -311,6 +311,44 @@ public sealed class XlsxReaderTests
         Assert.Equal("9", sheet.Rows[0][16383]);     // value lands at the last column
     }
 
+    [Fact]
+    public void The_cell_budget_counts_the_whole_workbook()
+    {
+        // One value at XFD pads its row to 16,384 cells. 513 such rows on each of two sheets stay
+        // under 16,777,216 cells a sheet, the old budget, but not under that for the workbook.
+        string rows = string.Concat(Enumerable.Range(1, 513).Select(r => $"<row r=\"{r}\"><c r=\"XFD{r}\"><v>1</v></c></row>"));
+        byte[] bytes = BuildWorkbook(sharedStrings: [], sheets: [("A", rows), ("B", rows)]);
+
+        InvalidDataException ex = Assert.Throws<InvalidDataException>(() => XlsxReader.Read(bytes));
+        Assert.Contains("cell limit", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Sheets_that_share_a_part_are_rejected()
+    {
+        // Listing one part as many sheets multiplied its cells for a few bytes each.
+        byte[] bytes = BuildWorkbook(
+            sharedStrings: [],
+            sheets: [("A", """<row r="1"><c r="A1"><v>1</v></c></row>"""), ("B", string.Empty)]);
+        using MemoryStream stream = new();
+        stream.Write(bytes);
+        using (ZipArchive zip = new(stream, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            ZipArchiveEntry rels = zip.GetEntry("xl/_rels/workbook.xml.rels")!;
+            string xml;
+            using (StreamReader reader = new(rels.Open()))
+            {
+                xml = reader.ReadToEnd();
+            }
+
+            rels.Delete();
+            AddEntry(zip, "xl/_rels/workbook.xml.rels", xml.Replace("worksheets/sheet2.xml", "worksheets/sheet1.xml", StringComparison.Ordinal));
+        }
+
+        InvalidDataException ex = Assert.Throws<InvalidDataException>(() => XlsxReader.Read(stream.ToArray()));
+        Assert.Contains("sheet1.xml", ex.Message, StringComparison.Ordinal);
+    }
+
     // Builds a valid single-sheet package, then overwrites one part with a stream of
     // `uncompressedLength` space characters so its ZipArchiveEntry.Length exceeds the cap
     // while the stored (compressed) size stays small.

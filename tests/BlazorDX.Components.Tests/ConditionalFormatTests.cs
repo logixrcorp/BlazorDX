@@ -107,6 +107,7 @@ public sealed class ConditionalFormatTests : AsyncBunitContext
     [Fact]
     public void An_icon_set_shows_a_shape_per_third_and_names_it_for_screen_readers()
     {
+        using CultureScope scope = CultureScope.Invariant();
         List<IElement> cells = QuantityCells(Grid(new ConditionalFormat { IconSet = true }));
 
         Assert.Equal(["▼", "●", "▲"], cells.Select(cell => cell.QuerySelector(".dx-cf-icon")!.TextContent));
@@ -117,6 +118,7 @@ public sealed class ConditionalFormatTests : AsyncBunitContext
     [Fact]
     public void Thresholds_add_bold_class_colour_and_a_spoken_rule_to_matching_cells_only()
     {
+        using CultureScope scope = CultureScope.Invariant();
         List<IElement> cells = QuantityCells(Grid(new ConditionalFormat
         {
             Thresholds =

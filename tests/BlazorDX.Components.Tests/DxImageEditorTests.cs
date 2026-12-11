@@ -149,6 +149,7 @@ public sealed class DxImageEditorTests : AsyncBunitContext
     [Fact]
     public void Toolbar_labels_fall_back_to_the_invariant_resource()
     {
+        using CultureScope scope = CultureScope.Invariant();
         Services.AddLocalization();
 
         IRenderedComponent<DxImageEditor> editor = RenderEditor();

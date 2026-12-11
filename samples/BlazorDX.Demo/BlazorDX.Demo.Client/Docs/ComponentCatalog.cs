@@ -618,7 +618,7 @@ public static class ComponentCatalog
             }
             """,
         ["markdown"] = """
-            <DxMarkdown Value="readme" />
+            <DxMarkdown Value="@readme" />
             """,
         ["markdowneditor"] = """
             <DxMarkdownEditor @bind-Value="text" Rows="16" />

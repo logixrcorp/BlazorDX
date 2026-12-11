@@ -247,6 +247,12 @@ public sealed class DxDocumentViewerTests : AsyncBunitContext
         Assert.Equal(expected, DxDocumentViewer.IsSafeSource(source));
     }
 
+    // CO-03: a tab, a newline or a leading control character hid the scheme from the check, not from the browser.
+    [Theory]
+    [MemberData(nameof(HostileUrls.Script), MemberType = typeof(HostileUrls))]
+    public void IsSafeSource_refuses_what_a_browser_reads_as_a_script_url(string hostile) =>
+        Assert.False(DxDocumentViewer.IsSafeSource(hostile));
+
     [Fact]
     public void Javascript_pdf_source_renders_no_embed_or_link_and_shows_a_placeholder()
     {

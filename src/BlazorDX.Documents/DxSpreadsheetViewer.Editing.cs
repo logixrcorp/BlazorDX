@@ -26,12 +26,19 @@ namespace BlazorDX.Documents;
 /// </remarks>
 public sealed partial class DxSpreadsheetViewer
 {
-    // Per-sheet mutable raw content (the edit buffer) and the incremental recalc engine
-    // computed over it. The engine is rebuilt on load / structural change; single-cell
-    // edits go through editWorkbook.SetCell so only affected cells recompute.
+    // Each opened sheet's mutable raw content (its edit buffer), by sheet index, so edits survive
+    // a tab switch; editRaw is the active sheet's. The incremental recalc engine is computed over
+    // editRaw: rebuilt on load / structural change; single-cell edits go through
+    // editWorkbook.SetCell so only affected cells recompute.
+    private readonly Dictionary<int, List<List<string>>> sheetBuffers = [];
     private List<List<string>>? editRaw;
     private IncrementalWorkbook? editWorkbook;
     private int editSheetIndex = -1;
+
+    // The Workbook parameter last seen, and the workbook last raised through WorkbookChanged. A
+    // new Workbook drops the buffers, unless it is the raised one passed back (the same content).
+    private Workbook? seenWorkbook;
+    private Workbook? raisedWorkbook;
 
     // 2-D virtualization of the editable grid: a single scroll container windows both rows and
     // columns. Fixed cell metrics (must match dx-spreadsheet.css: cell 9.5rem, gutter 3.25rem).
@@ -81,13 +88,26 @@ public sealed partial class DxSpreadsheetViewer
     /// <summary>Whether any cell has been edited since the workbook was loaded.</summary>
     public bool IsDirty { get; private set; }
 
-    // Rebuilds the edit buffer + computed grid when the active sheet (or its source
-    // workbook) changes. Called from OnParametersSet. A no-op when not editable.
+    // Loads the active sheet's edit buffer + computed grid when the active sheet changes, and
+    // drops every buffer when the host passes a new workbook. Called from OnParametersSet and
+    // after a tab switch. A no-op when not editable.
     private void SyncEditState()
     {
         if (!Editable)
         {
             return;
+        }
+
+        if (!ReferenceEquals(Workbook, seenWorkbook))
+        {
+            if (!ReferenceEquals(Workbook, raisedWorkbook))
+            {
+                sheetBuffers.Clear();
+                editRaw = null;
+                IsDirty = false; // a new workbook has no edits yet
+            }
+
+            seenWorkbook = Workbook;
         }
 
         if (editSheetIndex != ActiveIndex || editRaw is null)
@@ -110,22 +130,27 @@ public sealed partial class DxSpreadsheetViewer
             return;
         }
 
-        int columns = sheet.ColumnCount;
-        var buffer = new List<List<string>>(sheet.Rows.Count);
-        foreach (IReadOnlyList<string> row in sheet.Rows)
+        if (!sheetBuffers.TryGetValue(ActiveIndex, out List<List<string>>? buffer))
         {
-            var copy = new List<string>(columns);
-            for (int c = 0; c < columns; c++)
+            int columns = sheet.ColumnCount;
+            buffer = new List<List<string>>(sheet.Rows.Count);
+            foreach (IReadOnlyList<string> row in sheet.Rows)
             {
-                copy.Add(c < row.Count ? row[c] ?? string.Empty : string.Empty);
+                var copy = new List<string>(columns);
+                for (int c = 0; c < columns; c++)
+                {
+                    copy.Add(c < row.Count ? row[c] ?? string.Empty : string.Empty);
+                }
+
+                buffer.Add(copy);
             }
 
-            buffer.Add(copy);
+            sheetBuffers[ActiveIndex] = buffer;
         }
 
         editRaw = buffer;
         activeRow = Math.Clamp(activeRow, 0, Math.Max(0, buffer.Count - 1));
-        activeColumn = Math.Clamp(activeColumn, 0, Math.Max(0, columns - 1));
+        activeColumn = Math.Clamp(activeColumn, 0, Math.Max(0, EditColumnCount - 1));
 
         // Seed the windows from the assumed viewport; the real container size refines them
         // once mounted (UpdateWindowFromScrollAsync).
@@ -451,7 +476,7 @@ public sealed partial class DxSpreadsheetViewer
     // Subscribes to the scroll container once it is mounted, then computes the initial window.
     private async Task EnsureGridScrollAsync()
     {
-        if (!Editable || gridScrollSubscribed || !OperatingSystem.IsBrowser())
+        if (!Editable || gridScrollSubscribed)
         {
             return;
         }
@@ -606,16 +631,24 @@ public sealed partial class DxSpreadsheetViewer
             editRaw[row][column] = newValue;
             IsDirty = true;
             editWorkbook?.SetCell(row, column, newValue); // incremental: only dependents recompute
-            if (WorkbookChanged.HasDelegate)
-            {
-                await WorkbookChanged.InvokeAsync(BuildEditedWorkbook());
-            }
+            await RaiseWorkbookChangedAsync();
+        }
+    }
+
+    // Raises WorkbookChanged with the edited workbook, remembered so that a host passing it back
+    // as Workbook keeps the buffers (it holds the same content) rather than loading a new file.
+    private async Task RaiseWorkbookChangedAsync()
+    {
+        if (WorkbookChanged.HasDelegate)
+        {
+            raisedWorkbook = BuildEditedWorkbook();
+            await WorkbookChanged.InvokeAsync(raisedWorkbook);
         }
     }
 
     /// <summary>
     /// Builds a <see cref="Workbook"/> of the current raw content (formulas preserved as
-    /// <c>=…</c>). The active sheet reflects in-flight edits; other sheets pass through.
+    /// <c>=…</c>). Every sheet opened for editing reflects its edits; the others pass through.
     /// </summary>
     public Workbook BuildEditedWorkbook()
     {
@@ -623,20 +656,13 @@ public sealed partial class DxSpreadsheetViewer
         var sheets = new List<Worksheet>(source.Count);
         for (int i = 0; i < source.Count; i++)
         {
-            if (i == editSheetIndex && editRaw is not null)
-            {
-                var rows = new List<IReadOnlyList<string>>(editRaw.Count);
-                foreach (List<string> r in editRaw)
+            sheets.Add(sheetBuffers.TryGetValue(i, out List<List<string>>? raw)
+                ? source[i] with
                 {
-                    rows.Add(r.ToArray());
+                    Rows = [.. raw.Select(r => (IReadOnlyList<string>)r.ToArray())],
+                    ColumnCount = raw.Count > 0 ? raw[0].Count : source[i].ColumnCount,
                 }
-
-                sheets.Add(new Worksheet(source[i].Name, rows, EditColumnCount));
-            }
-            else
-            {
-                sheets.Add(source[i]);
-            }
+                : source[i]);
         }
 
         return new Workbook(sheets);

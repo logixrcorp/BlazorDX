@@ -409,7 +409,8 @@ but declare no field — the type declares it once in its main file. `LocalizedS
 ### Separate tracks, each needing a different mechanism
 
 - **`FormModelGenerator`'s validation messages** bake English into generated C#; a
-  localizer is not reachable from where they are emitted.
+  localizer is not reachable from where they are emitted. A DataAnnotations `ErrorMessage` is
+  kept as written; `ErrorMessageResourceType` is not read.
 - **Tier-1 primitive English defaults** — four primitives carry user-visible English even
   though ADR 0001 says primitives are unlabeled.
 - **Date and number formatting** — `DxScheduler` is **done** (batch 2); `DxDatePicker` and

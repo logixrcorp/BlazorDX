@@ -81,23 +81,26 @@ public partial class DataGridPrimitive<TRow>
         return IsFormattedNumber(columnIndex) ? value.Replace(".", Separators(columnIndex).Point) : value;
     }
 
-    private string InvariantText(string typed, int columnIndex)
+    // Null refuses the text: a group separator where the culture writes none is another culture's decimal point, so a
+    // German "12.5" leaves the cell as it was rather than making it 125.
+    private string? InvariantText(string typed, int columnIndex)
     {
         if (!IsFormattedNumber(columnIndex))
         {
             return typed;
         }
 
-        (string group, string point) = Separators(columnIndex);
-        return string.Concat(GridColumnInfo.Typed(typed).Split(GridColumnInfo.Typed(group))).Replace(GridColumnInfo.Typed(point), ".");
+        (string group, string point, int[] sizes) = Separators(columnIndex);
+        (typed, group) = (GridColumnInfo.Typed(typed), GridColumnInfo.Typed(group));
+        return NumberGroups.Fit(typed, group, sizes) ? string.Concat(typed.Split(group)).Replace(GridColumnInfo.Typed(point), ".") : null;
     }
 
     // Austria, for one, writes 182 000 as a number and 182.000 as a price.
-    private (string Group, string Point) Separators(int columnIndex)
+    private (string Group, string Point, int[] Sizes) Separators(int columnIndex)
     {
         NumberFormatInfo format = CultureInfo.CurrentCulture.NumberFormat;
         return Columns[columnIndex].Format is ['C' or 'c', .. string digits] && digits.All(char.IsAsciiDigit)
-            ? (format.CurrencyGroupSeparator, format.CurrencyDecimalSeparator)
-            : (format.NumberGroupSeparator, format.NumberDecimalSeparator);
+            ? (format.CurrencyGroupSeparator, format.CurrencyDecimalSeparator, format.CurrencyGroupSizes)
+            : (format.NumberGroupSeparator, format.NumberDecimalSeparator, format.NumberGroupSizes);
     }
 }

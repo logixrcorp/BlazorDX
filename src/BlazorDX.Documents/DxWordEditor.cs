@@ -49,11 +49,17 @@ public sealed partial class DxWordEditor : ComponentBase
     // round-trip that coalesces runs does not spuriously re-raise change callbacks.
     private string lastSeededHtml = string.Empty;
 
+    // The HTML of the document the host last passed in (the editor's own after the @bind-Document
+    // echo). A host that builds an equal copy on every render (after OnSave, say) does not re-seed.
+    private string lastInputHtml = string.Empty;
+
     private bool dirty;
 
     /// <summary>
-    /// The document being edited. Bind with <c>@bind-Document</c>: the editor seeds from
-    /// this on load, and re-emits it (via <see cref="DocumentChanged"/>) on every edit.
+    /// The document to edit. The editor edits its own copy and takes this parameter again only
+    /// when the host passes a different document (a new reference whose content differs from the
+    /// one it passed last), so a one-way <c>Document</c> keeps the edits. Bind with
+    /// <c>@bind-Document</c> to read each edit back (via <see cref="DocumentChanged"/>).
     /// </summary>
     [Parameter] public WordDocument? Document { get; set; }
 
@@ -61,9 +67,9 @@ public sealed partial class DxWordEditor : ComponentBase
     [Parameter] public EventCallback<WordDocument> DocumentChanged { get; set; }
 
     /// <summary>
-    /// Optional raw <c>.docx</c> bytes to load instead of <see cref="Document"/>. When set,
-    /// the bytes are read with <see cref="DocxReader"/> on first render and take precedence
-    /// over <see cref="Document"/> for seeding the surface.
+    /// Optional raw <c>.docx</c> bytes to load instead of <see cref="Document"/>. They are read
+    /// with <see cref="DocxReader"/> when the host passes a new array (on first render, or later
+    /// to load another file), and win over <see cref="Document"/> when both are new.
     /// </summary>
     [Parameter] public byte[]? DocxBytes { get; set; }
 
@@ -110,7 +116,14 @@ public sealed partial class DxWordEditor : ComponentBase
     /// <summary>Whether there are edits not yet acknowledged via <see cref="MarkSaved"/>.</summary>
     public bool IsDirty => dirty;
 
-    private WordDocument Current => Document ?? Empty;
+    // The editor's own document: the current entry of its history, set on load and by every
+    // edit, undo and redo. Commands, the stats line, Download and GetDocxBytes all read it.
+    private WordDocument Current => _baseline?.Model ?? Empty;
+
+    // The Document and DocxBytes references last passed, so a parent re-render that passes the
+    // same ones again does not throw the edits away.
+    private WordDocument? seenDocument;
+    private byte[]? seenDocxBytes;
 
     /// <summary>
     /// Returns the current edited document serialized to <c>.docx</c> bytes — the same bytes
@@ -134,27 +147,47 @@ public sealed partial class DxWordEditor : ComponentBase
         StateHasChanged();
     }
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        // Seed (or re-seed) the editor HTML from the model. DocxBytes wins when present.
-        // We only overwrite when the host supplies a genuinely different document than the
-        // one our last edit produced, so binding does not fight live editing.
-        WordDocument source = DocxBytes is { Length: > 0 } ? DocxReader.Read(DocxBytes) : Current;
-        string html = WordHtml.ToHtml(source);
-
-        if (html != lastSeededHtml)
+        // Take the host's document only when it passes a new one: a DocxBytes or Document
+        // reference not seen before, other than the document this editor just raised through
+        // DocumentChanged (the @bind-Document echo). DocxBytes wins when both are new.
+        bool newBytes = DocxBytes is { Length: > 0 } && !ReferenceEquals(DocxBytes, seenDocxBytes);
+        bool echo = !ReferenceEquals(Document, seenDocument) && ReferenceEquals(Document, Current);
+        bool newDocument = !ReferenceEquals(Document, seenDocument) && !echo;
+        seenDocxBytes = DocxBytes;
+        seenDocument = Document;
+        if (echo)
         {
-            editorHtml = html;
-            lastSeededHtml = html;
-            if (!_restoring)
-            {
-                // A genuinely new external document resets the history baseline.
-                ResetHistory(source, html);
-            }
+            lastInputHtml = lastSeededHtml; // the host now holds the editor's own document
         }
 
-        // Initialize on first load (incl. an empty document).
-        _baseline ??= new HistoryEntry(source, html, null);
+        if (_baseline is not null && !newBytes && !newDocument)
+        {
+            return;
+        }
+
+        WordDocument source = newBytes ? DocxReader.Read(DocxBytes!) : Document ?? Empty;
+        string html = WordHtml.ToHtml(source);
+        bool sameAsLastInput = html == lastInputHtml;
+        lastInputHtml = html;
+        if (_baseline is not null && (html == lastSeededHtml || sameAsLastInput || _restoring))
+        {
+            // A copy of the editor's own state (an edit, undo or redo), or an equal copy of what the
+            // host passed last (a host that rebuilds Document or DocxBytes on every render): keep it.
+            // ponytail: a one-way host cannot reload an equal copy of what it passed last; @bind can.
+            return;
+        }
+
+        // A new document: it becomes the history baseline and is pushed into the mounted surface
+        // now. Value then matches what the surface shows, so DxRichTextEditor does not push it again.
+        editorHtml = html;
+        lastSeededHtml = html;
+        ResetHistory(source, html);
+        if (_rte is not null)
+        {
+            await _rte.ReseedAsync(html);
+        }
     }
 
     [Inject] private IServiceProvider Services { get; set; } = default!;
@@ -218,7 +251,8 @@ public sealed partial class DxWordEditor : ComponentBase
         builder.OpenComponent<DxRichTextEditor>(20);
         // The editor mounts once and is re-seeded in place (DxRichTextEditor.ReseedAsync) for
         // every model edit — no re-mount — so the caret survives (ADR-0015, Phase C). Value
-        // seeds the initial content; the editor ignores later Value changes to protect edits.
+        // seeds the content; typing, ReseedAsync and a new Document from the host all leave
+        // Value equal to what the editor last showed, so the editor never pushes it again.
         builder.AddComponentParameter(21, nameof(DxRichTextEditor.Value), editorHtml);
         builder.AddComponentParameter(22, nameof(DxRichTextEditor.ValueChanged),
             EventCallback.Factory.Create<string?>(this, OnEditorHtmlChangedAsync));

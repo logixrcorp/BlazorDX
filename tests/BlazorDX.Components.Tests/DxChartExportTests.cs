@@ -250,10 +250,11 @@ public sealed class DxChartExportTests : AsyncBunitContext
 
         Choose(cut, "Download CSV");
 
+        // The export runs after the menu closes (DxChartExport.Later), so wait for it before reading the file.
+        cut.WaitForAssertion(() => Assert.Equal("Downloaded sales.csv", cut.Find("[role=status]").TextContent));
         Assert.Equal("sales.csv", dom.File);
         Assert.Equal(CsvWriter.MimeType, dom.Mime);
         Assert.Equal("Series,Category,Value\r\n2025,North,1234.5\r\n2026,'=cmd,-26\r\n", dom.Text);
-        cut.WaitForAssertion(() => Assert.Equal("Downloaded sales.csv", cut.Find("[role=status]").TextContent));
     }
 
     [Fact]
@@ -263,6 +264,7 @@ public sealed class DxChartExportTests : AsyncBunitContext
 
         Choose(cut, "Download Excel");
 
+        cut.WaitForAssertion(() => Assert.Equal("Downloaded sales.xlsx", cut.Find("[role=status]").TextContent));
         Assert.Equal("sales.xlsx", dom.File);
         Assert.Equal(XlsxWriter.MimeType, dom.Mime);
         using ZipArchive zip = new(new MemoryStream(dom.Bytes!));
@@ -270,7 +272,6 @@ public sealed class DxChartExportTests : AsyncBunitContext
         Assert.Contains("<c r=\"C2\"><v>1234.5</v></c>", sheet, StringComparison.Ordinal);
         Assert.Contains("<c r=\"C3\"><v>-26</v></c>", sheet, StringComparison.Ordinal);
         Assert.Contains("<t xml:space=\"preserve\">=cmd</t>", sheet, StringComparison.Ordinal);   // a text cell: never run
-        cut.WaitForAssertion(() => Assert.Equal("Downloaded sales.xlsx", cut.Find("[role=status]").TextContent));
     }
 
     [Fact]
@@ -316,7 +317,7 @@ public sealed class DxChartExportTests : AsyncBunitContext
 
         Choose(cut, "Download CSV");
 
-        Assert.Equal("X,Open,Value 2,Low,Value 4\r\n1,10,12,9,11\r\n2,11,13,10,12\r\n", dom.Text);
+        cut.WaitForAssertion(() => Assert.Equal("X,Open,Value 2,Low,Value 4\r\n1,10,12,9,11\r\n2,11,13,10,12\r\n", dom.Text));
     }
 
     // A scatter plots X and Y and names its point by Category (/chart-tooltips): both numbers stay.
@@ -335,7 +336,7 @@ public sealed class DxChartExportTests : AsyncBunitContext
 
         Choose(cut, "Download CSV");
 
-        Assert.Equal("Category,X,Value\r\nPens,4.5,820\r\nNotebooks,12,410\r\n", dom.Text);
+        cut.WaitForAssertion(() => Assert.Equal("Category,X,Value\r\nPens,4.5,820\r\nNotebooks,12,410\r\n", dom.Text));
     }
 
     [Theory]

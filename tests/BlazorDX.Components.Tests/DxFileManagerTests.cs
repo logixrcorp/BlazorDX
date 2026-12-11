@@ -445,6 +445,25 @@ public sealed class DxFileManagerTests : AsyncBunitContext
     }
 
     [Fact]
+    public void An_upload_of_more_than_ten_files_reaches_OnUpload()
+    {
+        // CO-05: GetMultipleFiles() defaults to 10 and throws past it, so picking 11 files did nothing at all.
+        IReadOnlyList<IBrowserFile>? uploaded = null;
+        IRenderedComponent<DxFileManager> fm = Render<DxFileManager>(parameters =>
+        {
+            parameters.Add(f => f.Roots, Roots());
+            parameters.Add(f => f.OnUpload,
+                EventCallback.Factory.Create<IReadOnlyList<IBrowserFile>>(this, f => uploaded = f));
+        });
+
+        fm.FindComponent<InputFile>().UploadFiles(
+            [.. Enumerable.Range(0, 11).Select(i => InputFileContent.CreateFromText("x", $"note{i}.txt"))]);
+
+        Assert.Equal(11, uploaded?.Count);
+        Assert.Contains("Uploaded 11 files to Files", fm.Find(".dx-fm-status").TextContent);
+    }
+
+    [Fact]
     public void A_no_op_move_to_the_current_parent_is_rejected_without_throwing()
     {
         // The native-DnD callbacks parse a row index out of a DOM id and now guard
@@ -633,6 +652,7 @@ public sealed class DxFileManagerTests : AsyncBunitContext
     [Fact]
     public void Breadcrumb_and_column_headers_fall_back_to_the_invariant_resource()
     {
+        using CultureScope scope = CultureScope.Invariant();
         Services.AddLocalization();
 
         IRenderedComponent<DxFileManager> fm = Render();

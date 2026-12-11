@@ -20,7 +20,7 @@ public sealed class AccessibilityE2ETests(PlaywrightFixture fx, ITestOutputHelpe
     // request runs every rule carrying the tag, disabled or not. Against the default run this
     // adds exactly one rule, `target-size` (2.5.8, impact serious). Nothing is lost: every
     // default rule carries one of these tags, and `experimental`/`deprecated` stay excluded.
-    private static readonly AxeRunOptions Wcag22AA = new()
+    internal static readonly AxeRunOptions Wcag22AA = new()
     {
         RunOnly = new RunOnlyOptions
         {
@@ -151,6 +151,8 @@ public sealed class AccessibilityE2ETests(PlaywrightFixture fx, ITestOutputHelpe
     [InlineData("/hr/onboarding")]
     [InlineData("/hr/org")]
     [InlineData("/hr/timeoff")]
+    [InlineData("/sales")]               // the sales report: slicers, KPI cards, charts and a map in one DxFilterScope (DX-45)
+    [InlineData("/sales?dir=rtl")]
     public async Task Page_has_no_serious_axe_violations(string route)
     {
         Skip.IfNot(fx.Ready, fx.SkipReason);

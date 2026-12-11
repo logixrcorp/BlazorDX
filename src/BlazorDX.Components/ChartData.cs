@@ -47,13 +47,37 @@ public readonly record struct ChartPoint(
 
 /// <summary>
 /// The point a click, keyboard selection, or hover interaction occurred on, for the discrete-mark
-/// charts (bar, pie, funnel, scatter, stacked bar, radar, candlestick). Continuous/downsampled
+/// charts (bar, stacked bar, pie, funnel, waterfall, scatter, bubble, candlestick, heatmap, radar). Continuous/downsampled
 /// charts (line, area) and the decorative sparkline don't raise this — see
 /// <see cref="BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>.
 /// </summary>
 /// <param name="Index">The point's index into the chart's <c>Points</c> list.</param>
 /// <param name="Point">The point itself.</param>
-public readonly record struct ChartPointEventArgs(int Index, ChartPoint Point);
+public readonly record struct ChartPointEventArgs(int Index, ChartPoint Point)
+{
+    /// <summary>
+    /// Whether Ctrl was held (Ctrl+Enter, Ctrl+Space or Ctrl+click; Cmd+click on a Mac): Power BI's multi-select, which
+    /// adds the point to the selection or takes it out, where a plain selection replaces the selection. Always false on
+    /// a hover. <see cref="FilterState.Toggle(string, ChartPointEventArgs)"/> reads it.
+    /// </summary>
+    public bool MultiSelect { get; init; }
+}
+
+/// <summary>
+/// One of your own records a chart selected (a Sankey, chord or network node, a parallel coordinates row, a word), with
+/// Power BI's multi-select: the <c>OnSelected</c> of <see cref="DxSankeyChart"/>, <see cref="DxChordDiagram"/>,
+/// <see cref="DxNetworkGraph"/>, <see cref="DxParallelCoordinates"/> and <see cref="DxWordCloud"/>. The chart raises it
+/// after the callback that passes the record alone, which stays as it was.
+/// </summary>
+/// <param name="Item">The record, as you listed it.</param>
+public readonly record struct ChartItemEventArgs<T>(T Item)
+{
+    /// <summary>
+    /// Whether Ctrl was held (Ctrl+Enter, Ctrl+Space or Ctrl+click; Cmd+click on a Mac): add the record to the selection
+    /// or take it out, where a plain selection replaces the selection.
+    /// </summary>
+    public bool MultiSelect { get; init; }
+}
 
 /// <summary>
 /// A legend entry's visibility was toggled on a multi-series chart (pie, stacked bar, radar). The
@@ -97,7 +121,11 @@ public readonly record struct ChartZoomChanged2DEventArgs(
 /// as-is); <see cref="X"/>/<see cref="Y"/>/<see cref="Y2"/>/<see cref="Y3"/>/<see cref="Y4"/>
 /// require a numeric-convertible property — a non-numeric property tagged with one of these is
 /// silently not mapped (the field keeps its <see cref="ChartPoint"/> default), the same
-/// non-numeric-columns-degrade-gracefully policy <c>[GridColumn]</c> already uses.
+/// non-numeric-columns-degrade-gracefully policy <c>[GridColumn]</c> already uses. It also keys
+/// each chart's and map's <c>FieldNames</c>, whose summary says which of a mark's values each member
+/// names there: <see cref="Y"/> is also a bullet row's value, <see cref="Y2"/> a bubble's size and a
+/// bullet row's target, <see cref="Y3"/> a bullet row's maximum, and <see cref="Category"/> a map
+/// region's, a node's or a word's name.
 /// </summary>
 public enum ChartField
 {
@@ -110,13 +138,13 @@ public enum ChartField
     /// <summary>→ <see cref="ChartPoint.Y"/>.</summary>
     Y,
 
-    /// <summary>→ <see cref="ChartPoint.Y2"/> (candlestick High).</summary>
+    /// <summary>→ <see cref="ChartPoint.Y2"/> (a candle's high, a bubble's size, a bullet row's target).</summary>
     Y2,
 
-    /// <summary>→ <see cref="ChartPoint.Y3"/> (candlestick Low).</summary>
+    /// <summary>→ <see cref="ChartPoint.Y3"/> (a candle's low, a bullet row's maximum).</summary>
     Y3,
 
-    /// <summary>→ <see cref="ChartPoint.Y4"/> (candlestick Close).</summary>
+    /// <summary>→ <see cref="ChartPoint.Y4"/> (a candle's close).</summary>
     Y4,
 
     /// <summary>→ <see cref="ChartPoint.Series"/>.</summary>
@@ -181,7 +209,15 @@ public readonly record struct BulletPoint(
 /// <summary>The row a click, keyboard selection, or hover interaction occurred on, for <see cref="DxBulletChart"/>.</summary>
 /// <param name="Index">The row's index into the chart's <c>Points</c> list.</param>
 /// <param name="Point">The row itself.</param>
-public readonly record struct BulletPointEventArgs(int Index, BulletPoint Point);
+public readonly record struct BulletPointEventArgs(int Index, BulletPoint Point)
+{
+    /// <summary>
+    /// Whether Ctrl was held (Ctrl+Enter, Ctrl+Space or Ctrl+click; Cmd+click on a Mac): Power BI's multi-select, which
+    /// adds the row to the selection or takes it out, where a plain selection replaces the selection. Always false on
+    /// a hover.
+    /// </summary>
+    public bool MultiSelect { get; init; }
+}
 
 /// <summary>
 /// One box (and, with <see cref="DxBoxPlot.Violin"/>, one density silhouette) for

@@ -1,0 +1,81 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BlazorDX docs MCP server",
+    "version": "1.0.0",
+    "description": "Model Context Protocol over Streamable HTTP, served by BlazorDX's McpHttpHost. Messages are JSON-RPC 2.0 as the MCP specification defines them (https://modelcontextprotocol.io/specification). Its read-only tools serve the BlazorDX docs to coding assistants: search_docs, get_component (parameters, example, context-guide section) and read_guide; the whole context guide is the resource blazordx://guide/blazordx-llms.md. No authentication.",
+    "license": { "name": "MIT", "identifier": "MIT" }
+  },
+  "externalDocs": { "url": "https://blazordx.com/docs#mcp" },
+  "servers": [{ "url": "https://blazordx.com" }],
+  "paths": {
+    "/mcp": {
+      "post": {
+        "summary": "Send one JSON-RPC request or notification",
+        "description": "An initialize request opens a session and answers with an Mcp-Session-Id header. Send that header with every later request.",
+        "parameters": [{ "$ref": "#/components/parameters/SessionId" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JsonRpcMessage" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The JSON-RPC response.",
+            "headers": { "Mcp-Session-Id": { "description": "Set on the answer to initialize.", "schema": { "type": "string" } } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JsonRpcMessage" } } }
+          },
+          "202": { "description": "A notification was accepted. JSON-RPC sends no answer to one." },
+          "400": { "$ref": "#/components/responses/JsonRpcError" },
+          "404": { "$ref": "#/components/responses/UnknownSession" }
+        }
+      },
+      "get": {
+        "summary": "Open the Server-Sent Events stream of server-initiated messages",
+        "parameters": [{ "$ref": "#/components/parameters/SessionId" }],
+        "responses": {
+          "200": { "description": "One JSON-RPC message per event.", "content": { "text/event-stream": { "schema": { "type": "string" } } } },
+          "404": { "$ref": "#/components/responses/UnknownSession" }
+        }
+      },
+      "delete": {
+        "summary": "End the session",
+        "parameters": [{ "$ref": "#/components/parameters/SessionId" }],
+        "responses": { "204": { "description": "The session is over, or was already." } }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "SessionId": {
+        "name": "Mcp-Session-Id",
+        "in": "header",
+        "description": "The session id from the answer to initialize. Required on every request but initialize. Sessions idle for 30 minutes expire.",
+        "schema": { "type": "string" }
+      }
+    },
+    "schemas": {
+      "JsonRpcMessage": {
+        "type": "object",
+        "required": ["jsonrpc"],
+        "properties": {
+          "jsonrpc": { "const": "2.0" },
+          "id": { "type": ["string", "integer", "null"] },
+          "method": { "type": "string" },
+          "params": { "type": "object" },
+          "result": {},
+          "error": { "type": "object" }
+        }
+      }
+    },
+    "responses": {
+      "JsonRpcError": {
+        "description": "The body was empty.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JsonRpcMessage" } } }
+      },
+      "UnknownSession": {
+        "description": "Unknown or expired session. Send initialize again.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JsonRpcMessage" } } }
+      }
+    }
+  }
+}

@@ -90,4 +90,37 @@ public sealed class DxSelectTests : AsyncBunitContext
         Assert.Equal("true", options[0].GetAttribute("aria-selected"));
         Assert.Equal("false", options[2].GetAttribute("aria-selected"));
     }
+
+    [Theory]
+    [InlineData("click")]
+    [InlineData("ArrowDown")]
+    public async Task Opening_with_a_disabled_bound_value_returns_and_starts_on_the_first_enabled_option(string how)
+    {
+        // CO-01: the walk to the bound option never reached a disabled one and spun forever. The handler runs on a
+        // pool thread with a 5 s limit, in its own context that is only disposed once it returned, so a regression
+        // fails the test instead of hanging the run.
+        BunitContext context = new();
+        context.Services.AddScoped<IOverlayInterop, NullOverlayInterop>();
+        context.Services.AddScoped<IAnchorInterop, NullAnchorInterop>();
+        IRenderedComponent<DxSelect<string>> select = context.Render<DxSelect<string>>(parameters => parameters
+            .Add(s => s.Items, Options)
+            .Add(s => s.Value, "CAI"));
+        var trigger = select.Find(".dx-select-trigger");
+
+        await Task.Run(() =>
+        {
+            if (how == "click")
+            {
+                trigger.Click();
+            }
+            else
+            {
+                trigger.KeyDown(new KeyboardEventArgs { Key = how });
+            }
+        }).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal("true", select.Find(".dx-select-trigger").GetAttribute("aria-expanded"));
+        Assert.Equal("0", select.FindAll("[role=option]")[0].GetAttribute("tabindex"));
+        await context.DisposeAsync();
+    }
 }

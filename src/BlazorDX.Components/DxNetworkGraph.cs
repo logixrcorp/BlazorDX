@@ -2,7 +2,6 @@ using System.Globalization;
 using BlazorDX.Primitives.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace BlazorDX.Components;
 
@@ -11,15 +10,20 @@ namespace BlazorDX.Components;
 /// where connected nodes cluster together and unconnected ones drift apart. Pure SVG, pure C# — no
 /// Rust/wasm kernel (see the layout's own remarks for why); styling via dx-chart.css.
 /// </summary>
-/// <remarks>Selection is opt-in, natural tab order — see <see cref="DxTreemap"/>'s remarks.</remarks>
+/// <remarks>
+/// The graph is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+/// the nodes in the order <see cref="Nodes"/> lists them (<see cref="Primitives.Charts.ChartSelectionPrimitive"/>),
+/// and the active or hovered node shows its tooltip. Wiring <see cref="OnNodeSelected"/> or <see cref="OnSelected"/> makes the nodes
+/// buttons that a click, Enter or Space select (with Ctrl, a multi-select); otherwise each is a named image. Until the page is
+/// interactive (static rendering, or before hydration), and inside another chart's tooltip, the graph is an image whose nodes keep their SVG titles.
+/// </remarks>
 public sealed class DxNetworkGraph : ComponentBase
 {
     private static readonly string[] Palette =
         ["#2563eb", "#16a34a", "#d97706", "#dc2626", "#7c3aed", "#0891b2", "#db2777", "#65a30d"];
 
     private IReadOnlyList<ForceNodeLayout> layout = [];
-    private object? lastNodes;
-    private object? lastEdges;
+    private (object? Nodes, object? Edges, int Width, int Height, int Iterations)? built;   // what layout came from (CH-01)
 
     [Parameter, EditorRequired] public IReadOnlyList<GraphNode> Nodes { get; set; } = [];
 
@@ -33,7 +37,18 @@ public sealed class DxNetworkGraph : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// Raised on click or Enter/Space when a node is the active one, with the node as you listed it. It does not say
+    /// whether Ctrl was held: <see cref="OnSelected"/> does.
+    /// </summary>
     [Parameter] public EventCallback<GraphNode> OnNodeSelected { get; set; }
+
+    /// <summary>
+    /// Raised after <see cref="OnNodeSelected"/>, with the node in <see cref="ChartItemEventArgs{T}.Item"/>, and
+    /// <see cref="ChartItemEventArgs{T}.MultiSelect"/> set for Ctrl+click, Ctrl+Enter and Ctrl+Space (Cmd+click on a Mac),
+    /// Power BI's multi-select. Wiring either makes the nodes buttons.
+    /// </summary>
+    [Parameter] public EventCallback<ChartItemEventArgs<GraphNode>> OnSelected { get; set; }
 
     /// <summary>The nodes to highlight, by <see cref="GraphNode.Id"/>; an edge fades when it reaches neither end (see <see cref="DxBarChart.Highlight"/>).</summary>
     [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
@@ -41,8 +56,28 @@ public sealed class DxNetworkGraph : ComponentBase
     /// <summary>The selected nodes, by <see cref="GraphNode.Id"/> (see <see cref="DxBarChart.Selected"/>).</summary>
     [Parameter] public IReadOnlySet<string>? Selected { get; set; }
 
-    /// <summary>The tooltip's content for a node, over its <see cref="GraphNode"/> (see <see cref="DxTreemap.TooltipTemplate"/>).</summary>
+    /// <summary>
+    /// The tooltip's content for a node, over its <see cref="GraphNode"/> (see <see cref="DxBarChart.TooltipTemplate"/>).
+    /// It opens on hover, when the arrow keys make the node active, and on Ctrl+H; unset, the tooltip shows
+    /// the node's label.
+    /// </summary>
     [Parameter] public RenderFragment<GraphNode>? TooltipTemplate { get; set; }
+
+    /// <summary>
+    /// Whether a node shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off. On an interactive page, outside another chart's tooltip, the graph stays a tab stop
+    /// whose arrow keys move between its named nodes; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The name of the field a node shows (see <see cref="DxBarChart.FieldNames"/>): <see cref="ChartField.Category"/>,
+    /// its label ("Service: Billing").
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
 
     private readonly string chartId = $"dx-network-{Guid.NewGuid():N}";
     private readonly ChartSelectionPrimitive selection = new();
@@ -50,17 +85,14 @@ public sealed class DxNetworkGraph : ComponentBase
 
     public DxNetworkGraph() => tip = new(selection, $"{chartId}-tip");
 
-    private bool Interactive => OnNodeSelected.HasDelegate || TooltipTemplate is not null;
-
     protected override void OnParametersSet()
     {
-        if (ReferenceEquals(lastNodes, Nodes) && ReferenceEquals(lastEdges, Edges))
+        if (built == (Nodes, Edges, Width, Height, Iterations))
         {
             return;
         }
 
-        lastNodes = Nodes;
-        lastEdges = Edges;
+        built = (Nodes, Edges, Width, Height, Iterations);
 
         Dictionary<string, int> indexOf = Nodes.Select((n, i) => (n.Id, i)).ToDictionary(t => t.Id, t => t.i);
         List<ForceEdgeInput> edgeInputs = Edges
@@ -79,7 +111,7 @@ public sealed class DxNetworkGraph : ComponentBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        bool interactive = Interactive;
+        IReadOnlyList<GraphNode> nodes = Nodes;
         Dictionary<string, int> indexOf = Nodes.Select((n, i) => (n.Id, i)).ToDictionary(t => t.Id, t => t.i);
 
         builder.OpenElement(0, "div");
@@ -88,8 +120,9 @@ public sealed class DxNetworkGraph : ComponentBase
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "class", "dx-chart-svg");
         builder.AddAttribute(4, "viewBox", $"0 0 {Width} {Height}");
-        builder.AddAttribute(5, "role", interactive ? "application" : "img");
         builder.AddAttribute(6, "aria-label", S["NetworkGraphLabel", "Network graph with {0} nodes and {1} edges", Nodes.Count, Edges.Count]);
+        tip.Target(builder, 50, this, () => RendererInfo, InTooltip, ShowTooltips, Math.Min(nodes.Count, layout.Count), NodeId,
+            ChartSeries.Select(OnNodeSelected, OnSelected, i => nodes[i]));
 
         for (int i = 0; i < Edges.Count; i++)
         {
@@ -120,37 +153,26 @@ public sealed class DxNetworkGraph : ComponentBase
             GraphNode node = Nodes[i];
             ForceNodeLayout pos = layout[i];
             string color = node.Color ?? Palette[i % Palette.Length];
-            bool titled = true;
+            string label = ChartSeries.Label(S, FieldNames, (ChartField.Category, node.Label));
 
             builder.OpenElement(20, "circle");
             builder.SetKey($"node{i}");
-            builder.AddAttribute(21, "class", "dx-network-node dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, node.Id));
+            builder.AddAttribute(21, "class", "dx-network-node dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, node.Id) + tip.State(i));
             builder.AddAttribute(22, "cx", F(pos.X));
             builder.AddAttribute(23, "cy", F(pos.Y));
             builder.AddAttribute(24, "r", "9");
             builder.AddAttribute(25, "fill", color);
             builder.AddAttribute(26, "style", $"animation-delay:{i * 15}ms");
-
-            if (interactive)
+            bool titled = tip.Point(builder, 27, this, i, NodeId(i), node, label, TooltipTemplate is not null);
+            if (tip.Selects)
             {
-                GraphNode captured = node;
-                builder.AddAttribute(27, "tabindex", "0");
-                builder.AddAttribute(39, "role", "button");
-                builder.AddAttribute(28, "aria-label", node.Label);
                 ChartSeries.Pressed(builder, 228, Selected, node.Id);
-                builder.AddAttribute(29, "onclick", EventCallback.Factory.Create(this, () => OnNodeSelected.InvokeAsync(captured)));
-                builder.AddAttribute(30, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(
-                    this, e => !tip.Escape(e) && e.Key is "Enter" or " " ? OnNodeSelected.InvokeAsync(captured) : Task.CompletedTask));
-                builder.AddAttribute(301, "data-dx-nav-keys", string.Empty);   // Space selects without scrolling the page
-                builder.AddAttribute(302, "id", $"{chartId}-p{i}");
-                tip.Own(builder, 303, this, i);
-                titled = tip.Mark(builder, 307, i, node, node.Label, TooltipTemplate is not null);
             }
 
             if (titled)
             {
-                builder.OpenElement(31, "title");
-                builder.AddContent(32, node.Label);
+                builder.OpenElement(40, "title");
+                builder.AddContent(41, label);
                 builder.CloseElement();
             }
 
@@ -166,10 +188,12 @@ public sealed class DxNetworkGraph : ComponentBase
         }
 
         builder.CloseElement();
-        tip.Render(builder, 980, this, $"{chartId}-p{selection.TipIndex}", TooltipTemplate);
+        tip.Render(builder, 980, this, NodeId(selection.TipIndex), TooltipTemplate);
         ChartSeries.Announce(builder, 990, Selected, Highlight, id => indexOf.TryGetValue(id, out int i) ? Nodes[i].Label : null);
         builder.CloseElement();
     }
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private string NodeId(int index) => $"{chartId}-p{index}";
 }

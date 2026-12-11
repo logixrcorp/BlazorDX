@@ -145,7 +145,7 @@ public sealed class TranslationCompletenessTests
     /// failure; inferring it means adding one <c>.de.resx</c> immediately demands the other 64.
     /// </remarks>
     private static string[] ShippedCultures() =>
-        [.. Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "src"), "*.resx", SearchOption.AllDirectories)
+        [.. Directory.EnumerateFiles(Path.Combine(AuditChecklistDriftTests.RepositoryRoot(), "src"), "*.resx", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Select(path => Path.GetFileNameWithoutExtension(path))
@@ -155,21 +155,9 @@ public sealed class TranslationCompletenessTests
             .OrderBy(culture => culture, StringComparer.Ordinal)];
 
     private static IEnumerable<string> InvariantResources() =>
-        Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "src"), "*.resx", SearchOption.AllDirectories)
+        Directory.EnumerateFiles(Path.Combine(AuditChecklistDriftTests.RepositoryRoot(), "src"), "*.resx", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             // A culture-qualified file (Name.fr.resx) is a counterpart, not an invariant.
             .Where(path => !Path.GetFileNameWithoutExtension(path).Contains('.', StringComparison.Ordinal));
-
-    private static string RepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "BlazorDX.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.True(directory is not null, $"No BlazorDX.slnx above {AppContext.BaseDirectory}.");
-        return directory!.FullName;
-    }
 }

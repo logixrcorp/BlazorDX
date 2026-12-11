@@ -2,7 +2,6 @@ using System.Globalization;
 using BlazorDX.Primitives.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace BlazorDX.Components;
 
@@ -15,9 +14,14 @@ namespace BlazorDX.Components;
 /// Styling is token-driven (see dx-chart.css).
 /// </summary>
 /// <remarks>
-/// Selection is a progressive enhancement (see <see cref="DxBarChart"/>'s remarks). The legend is
-/// always click/keyboard-operable — clicking a series name hides its bars across every category
-/// and raises <see cref="OnLegendToggled"/>. <see cref="Percent"/> draws a 100% stacked bar chart.
+/// The chart is one tab stop, as a Power BI visual is (see <see cref="DxBarChart"/>'s remarks): the
+/// arrow keys, Home and End move between the bars, each a named image, and the active or hovered bar
+/// shows its tooltip (<see cref="ShowTooltips"/>). Wiring <see cref="OnPointSelected"/> makes the bars
+/// buttons that a click, Enter or Space select. The legend is always click/keyboard-operable, its
+/// buttons tab stops after the chart's — clicking a series name hides its bars across every category
+/// and raises <see cref="OnLegendToggled"/>. <see cref="Percent"/> draws a 100% stacked bar chart. Until the page
+/// is interactive (static rendering, or before hydration), and inside another chart's tooltip, the chart is an image
+/// whose bars keep their SVG titles.
 /// </remarks>
 public sealed class DxStackedBarChart : ComponentBase
 {
@@ -45,12 +49,22 @@ public sealed class DxStackedBarChart : ComponentBase
     /// </summary>
     [Parameter] public bool Percent { get; set; }
 
+    /// <summary>
+    /// Print each column's total above it, over the series the legend shows; with <see cref="Stacked"/> off,
+    /// each bar's own value. In the current culture. <see cref="Percent"/> prints none. Off by default.
+    /// </summary>
+    [Parameter] public bool ShowValues { get; set; }
+
     [Parameter] public int Width { get; set; } = 640;
 
     [Parameter] public int Height { get; set; } = 260;
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// Raised on click or Enter/Space when a bar is the active (keyboard-focused) point; Ctrl+click, Ctrl+Enter and
+    /// Ctrl+Space raise it with <see cref="ChartPointEventArgs.MultiSelect"/>.
+    /// </summary>
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointSelected { get; set; }
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
@@ -63,8 +77,39 @@ public sealed class DxStackedBarChart : ComponentBase
     /// <inheritdoc cref="DxBarChart.Selected"/>
     [Parameter] public IReadOnlySet<string>? Selected { get; set; }
 
-    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    /// <summary>
+    /// The tooltip's content for a bar, over its point (see <see cref="DxBarChart.TooltipTemplate"/>). It opens on
+    /// hover, when the arrow keys make the bar active, and on Ctrl+H; unset, the tooltip shows the bar's label (its
+    /// series, category and value, or share with <see cref="Percent"/>).
+    /// </summary>
     [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    /// <summary>
+    /// Whether a bar shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+    /// whose arrow keys move between its named bars; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a bar shows (see <see cref="DxBarChart.FieldNames"/>): <see cref="ChartField.Series"/>,
+    /// <see cref="ChartField.Category"/> and <see cref="ChartField.Y"/>, its value ("Product: Online, Region: East, Sales: 10"),
+    /// with <see cref="Percent"/> its share after it ("Sales: 10 (25.0%)").
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the values the chart's data labels and default tooltips show, as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
 
     // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
     [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
@@ -72,8 +117,6 @@ public sealed class DxStackedBarChart : ComponentBase
     private readonly ChartTip<ChartPoint> tip;
 
     public DxStackedBarChart() => tip = new(selection, $"{chartId}-tip");
-
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     private static readonly string[] Palette =
         ["#2563eb", "#16a34a", "#d97706", "#dc2626", "#7c3aed", "#0891b2", "#db2777", "#65a30d"];
@@ -135,7 +178,6 @@ public sealed class DxStackedBarChart : ComponentBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        bool interactive = Interactive;
         builder.OpenElement(0, "div");
         builder.AddAttribute(1, "class", $"dx-chart dx-stacked-chart {Class}".TrimEnd());
 
@@ -145,29 +187,17 @@ public sealed class DxStackedBarChart : ComponentBase
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "class", "dx-chart-svg");
         builder.AddAttribute(4, "viewBox", $"0 0 {Width} {Height}");
-        builder.AddAttribute(5, "role", interactive ? "application" : "img");
-        builder.AddAttribute(6, "aria-label", Percent
+        tip.Target(builder, 5, this, () => RendererInfo, InTooltip, ShowTooltips, Categories.Count * visible.Count, PointId,
+            OnPointSelected.HasDelegate ? SelectAsync : null, OnPointHovered.HasDelegate ? HoverAsync : null);
+        builder.AddAttribute(12, "aria-label", Percent
             ? S["PercentStackedBarChartLabel", "100% stacked bar chart, {0} series across {1} categories", visible.Count, Categories.Count]
             : Stacked
             ? S["StackedBarChartLabel", "Stacked bar chart, {0} series across {1} categories", visible.Count, Categories.Count]
             : S["GroupedBarChartLabel", "Grouped bar chart, {0} series across {1} categories", visible.Count, Categories.Count]);
 
-        if (interactive)
-        {
-            builder.AddAttribute(7, "tabindex", "0");
-            if (selection.HasActive)
-            {
-                builder.AddAttribute(8, "aria-activedescendant", PointId(selection.ActiveIndex));
-            }
-
-            builder.AddAttribute(9, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddAttribute(10, "data-dx-nav-keys", string.Empty);
-            tip.Focus(builder, 11, this);
-        }
-
         if (Categories.Count > 0 && visible.Count > 0)
         {
-            BuildBars(builder, visible, interactive);
+            BuildBars(builder, visible);
         }
 
         builder.CloseElement();
@@ -179,10 +209,12 @@ public sealed class DxStackedBarChart : ComponentBase
         builder.CloseElement();
     }
 
-    private void BuildBars(RenderTreeBuilder builder, IReadOnlyList<string> names, bool interactive)
+    private void BuildBars(RenderTreeBuilder builder, IReadOnlyList<string> names)
     {
         double axis = Height - 20;
         double start = Percent ? PercentGutter : 0;
+        bool values = ShowValues && !Percent;
+        double plot = axis - (values ? 16 : 14);   // room above the highest bar for its value
         double max = Percent ? 1 : Math.Max(1e-9, Maximum(names));
         double slot = (Width - start) / Categories.Count;
         double barArea = Math.Max(1, slot - Gap);
@@ -192,6 +224,7 @@ public sealed class DxStackedBarChart : ComponentBase
             PercentAxis(builder, start, axis);
         }
 
+        List<(double X, double Y, string Text)> printed = [];   // after the bars, so none covers a value
         for (int c = 0; c < Categories.Count; c++)
         {
             double slotX = start + (c * slot) + (Gap / 2);
@@ -200,17 +233,27 @@ public sealed class DxStackedBarChart : ComponentBase
             if (Stacked || Percent)
             {
                 // ponytail: shares assume no negative value, as the stack always has; stack losses below zero to show one.
-                double total = Percent ? names.Sum(n => Value(n, category)) : 1;
+                double total = names.Sum(n => Value(n, category));
                 double y = axis;
+                double top = axis;
                 for (int s = 0; s < names.Count; s++)
                 {
                     double value = Value(names[s], category);
                     double shown = !Percent ? value : total == 0 ? 0 : value / total;
-                    double h = shown / max * (axis - 14);
+                    double h = shown / max * plot;
                     y -= h;
+                    top = Math.Min(top, y);
                     int index = (c * names.Count) + s;
-                    string label = $"{names[s]}, {category}: {(Percent ? shown.ToString("P1", CultureInfo.CurrentCulture) : ChartSeries.Num(value))}";
-                    Rect(builder, index, slotX, y, barArea, h, ColorOf(s, names[s]), label, KeyOf(names[s], category), names[s], category, interactive);
+                    // Named, a share follows the value it is of ("Sales: 10 (25.0%)"), as the pie's does.
+                    string share = shown.ToString("P1", Culture ?? CultureInfo.CurrentCulture);
+                    string label = ChartSeries.Label(S, FieldNames, (ChartField.Series, names[s]), (ChartField.Category, category),
+                        (ChartField.Y, !Percent ? Num(value) : FieldNames is null ? share : $"{Num(value)} ({share})"));
+                    Rect(builder, index, slotX, y, barArea, h, ColorOf(s, names[s]), label, KeyOf(names[s], category), names[s], category);
+                }
+
+                if (values)
+                {
+                    printed.Add((slotX + (barArea / 2), top - 4, Num(total)));
                 }
             }
             else
@@ -218,15 +261,30 @@ public sealed class DxStackedBarChart : ComponentBase
                 double subWidth = barArea / names.Count;
                 for (int s = 0; s < names.Count; s++)
                 {
-                    double h = Value(names[s], category) / max * (axis - 14);
+                    double h = Value(names[s], category) / max * plot;
                     int index = (c * names.Count) + s;
-                    string label = $"{names[s]}, {category}: {ChartSeries.Num(Value(names[s], category))}";
+                    string value = Num(Value(names[s], category));
+                    string label = ChartSeries.Label(S, FieldNames, (ChartField.Series, names[s]), (ChartField.Category, category), (ChartField.Y, value));
                     Rect(builder, index, slotX + (s * subWidth), axis - h, Math.Max(1, subWidth - 1), h,
-                        ColorOf(s, names[s]), label, KeyOf(names[s], category), names[s], category, interactive);
+                        ColorOf(s, names[s]), label, KeyOf(names[s], category), names[s], category);
+                    if (values)
+                    {
+                        printed.Add((slotX + ((s + 0.5) * subWidth), axis - Math.Max(0, h) - 4, value));
+                    }
                 }
             }
 
-            Text(builder, slotX + (barArea / 2), Height - 6, category);
+            Text(builder, slotX + (barArea / 2), Height - 6, "dx-bar-label", category);
+        }
+
+        foreach ((double x, double y, string text) in printed)
+        {
+            // A value that might run past the svg's edge is anchored to it instead, whatever the font's width
+            // (.dx-bar-value is always LTR, so start is the left). ponytail: 8.4 px a character is wider than
+            // any common sans at 11px semibold; measure the text if one is wider still.
+            double half = text.Length * 4.2;
+            string anchor = x - half < 0 ? "start" : x + half > Width ? "end" : "middle";
+            Text(builder, anchor == "start" ? 3 : anchor == "end" ? Width - 3 : x, y, "dx-bar-value", text, anchor);
         }
     }
 
@@ -260,41 +318,29 @@ public sealed class DxStackedBarChart : ComponentBase
 
     private void Rect(
         RenderTreeBuilder builder, int index, double x, double y, double w, double h, string fill, string label,
-        string? key, string series, string category, bool interactive)
+        string? key, string series, string category)
     {
-        string css = "dx-bar-rect dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, key, series);
-        if (interactive && selection.IsActive(index))
-        {
-            css += " dx-chart-mark-active";
-        }
-
-        if (interactive && selection.IsHovered(index))
-        {
-            css += " dx-chart-mark-hovered";
-        }
-
         builder.OpenElement(10, "rect");
         builder.SetKey(index);
-        builder.AddAttribute(11, "class", css);
+        builder.AddAttribute(11, "class", "dx-bar-rect dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, key, series) + tip.State(index));
         builder.AddAttribute(12, "x", F(x));
         builder.AddAttribute(13, "y", F(y));
         builder.AddAttribute(14, "width", F(Math.Max(0, w)));
         builder.AddAttribute(15, "height", F(Math.Max(0, h)));
         builder.AddAttribute(16, "fill", fill);
         builder.AddAttribute(116, "style", $"animation-delay:{index * 18}ms");
-
-        if (interactive)
+        ChartPoint point = index == selection.TipIndex ? FindPoint(series, category) ?? new(Category: category, Series: series) : default;
+        bool titled = tip.Point(builder, 117, this, index, PointId(index), point, label, TooltipTemplate is not null);
+        if (tip.Selects)
         {
-            int captured = index;
-            builder.AddAttribute(17, "id", PointId(index));
-            builder.AddAttribute(118, "role", "button");
-            builder.AddAttribute(18, "aria-label", label);
             ChartSeries.Pressed(builder, 218, Selected, key, series);
-            builder.AddAttribute(19, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
-            builder.AddAttribute(20, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
-            builder.AddAttribute(21, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
-            ChartPoint point = index == selection.TipIndex ? FindPoint(series, category) ?? new(Category: category, Series: series) : default;
-            tip.Mark(builder, 121, index, point, label, TooltipTemplate is not null);
+        }
+
+        if (titled)
+        {
+            builder.OpenElement(122, "title");
+            builder.AddContent(123, label);
+            builder.CloseElement();
         }
 
         builder.CloseElement();
@@ -319,18 +365,18 @@ public sealed class DxStackedBarChart : ComponentBase
             builder.AddAttribute(68, "x", F(start - 6));
             builder.AddAttribute(69, "y", F(y + 4));
             builder.AddAttribute(70, "text-anchor", "end");
-            builder.AddContent(71, (t / 4.0).ToString("P0", CultureInfo.CurrentCulture));
+            builder.AddContent(71, (t / 4.0).ToString("P0", Culture ?? CultureInfo.CurrentCulture));
             builder.CloseElement();
         }
     }
 
-    private static void Text(RenderTreeBuilder builder, double x, double y, string content)
+    private static void Text(RenderTreeBuilder builder, double x, double y, string cssClass, string content, string anchor = "middle")
     {
         builder.OpenElement(25, "text");
-        builder.AddAttribute(26, "class", "dx-bar-label");
+        builder.AddAttribute(26, "class", cssClass);
         builder.AddAttribute(27, "x", F(x));
         builder.AddAttribute(28, "y", F(y));
-        builder.AddAttribute(29, "text-anchor", "middle");
+        builder.AddAttribute(29, "text-anchor", anchor);
         builder.AddContent(30, content);
         builder.CloseElement();
     }
@@ -374,47 +420,20 @@ public sealed class DxStackedBarChart : ComponentBase
 
     private string PointId(int index) => $"{chartId}-p{index}";
 
-    private async Task OnKeyDownAsync(KeyboardEventArgs args)
-    {
-        int count = Categories.Count * VisibleSeriesNames().Count;
-        if (tip.Escape(args) || selection.MoveActive(args.Key, count))
-        {
-            StateHasChanged();
-            return;
-        }
-
-        if ((args.Key is "Enter" or " ") && selection.HasActive)
-        {
-            await SelectAsync(selection.ActiveIndex);
-        }
-    }
-
     // Resolves a flat (category, series) index back to the ChartPoint it represents.
-    private Task SelectAsync(int index)
+    private Task SelectAsync(int index, bool multi)
     {
         IReadOnlyList<string> names = VisibleSeriesNames();
-        selection.SetActive(index, Categories.Count * names.Count);
-        if (!OnPointSelected.HasDelegate || names.Count == 0)
-        {
-            return Task.CompletedTask;
-        }
-
         int c = index / names.Count;
         int s = index % names.Count;
         string category = Categories[c];
         string series = names[s];
         ChartPoint point = FindPoint(series, category) ?? new ChartPoint(Category: category, Y: 0, Series: series);
-        return OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, point));
+        return OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, point) { MultiSelect = multi });
     }
 
     private Task HoverAsync(int index)
     {
-        selection.SetHovered(index);
-        if (!OnPointHovered.HasDelegate)
-        {
-            return Task.CompletedTask;
-        }
-
         IReadOnlyList<string> names = VisibleSeriesNames();
         if (index < 0 || names.Count == 0)
         {

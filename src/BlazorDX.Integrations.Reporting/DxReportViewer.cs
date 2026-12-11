@@ -659,68 +659,14 @@ public sealed class DxReportViewer : ComponentBase
     /// True when <paramref name="value"/> is safe to use as a same-origin URL: empty,
     /// or a relative reference with no scheme and no <c>//</c> authority. Rejects
     /// absolute URLs (<c>http:</c>, <c>https:</c>, <c>javascript:</c>, <c>data:</c>, …)
-    /// and protocol-relative <c>//host</c> values.
+    /// and protocol-relative <c>//host</c> values. The value is read as a browser reads it
+    /// (tabs and newlines removed, control characters trimmed, <c>\</c> as <c>/</c>), so
+    /// <c>java&lt;TAB&gt;script:</c> and <c>/\host</c> are rejected too.
     /// </summary>
     internal static bool IsRelativeUrl(string? value)
     {
-        if (string.IsNullOrEmpty(value))
-        {
-            return true;
-        }
-
-        string trimmed = value.Trim();
-        if (trimmed.Length == 0)
-        {
-            return true;
-        }
-
-        // Protocol-relative ("//host/…") borrows the page scheme but a foreign host.
-        if (trimmed.StartsWith("//", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        // A leading-colon control char (e.g. ":evil") or a "scheme:" prefix is absolute.
-        int colon = trimmed.IndexOf(':');
-        if (colon < 0)
-        {
-            return true;
-        }
-
-        if (colon == 0)
-        {
-            return false;
-        }
-
-        // A colon that appears only after a path separator (e.g. "/a/b:c") is part of
-        // the path, not a scheme; a scheme cannot contain a slash before its colon.
-        int slash = trimmed.IndexOfAny(new[] { '/', '?', '#' });
-        if (slash >= 0 && slash < colon)
-        {
-            return true;
-        }
-
-        // Otherwise the leading "token:" is a scheme — reject it.
-        string scheme = trimmed[..colon];
-        return !IsSchemeToken(scheme);
-    }
-
-    private static bool IsSchemeToken(string s)
-    {
-        if (s.Length == 0 || !char.IsLetter(s[0]))
-        {
-            return false;
-        }
-
-        foreach (char c in s)
-        {
-            if (!char.IsLetterOrDigit(c) && c is not ('+' or '-' or '.'))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        string url = DxUrl.Normalize(value ?? string.Empty);
+        return DxUrl.Scheme(url) is null && !DxUrl.IsSchemeRelative(url);
     }
 
     // The embedded frame must always carry a non-empty accessible name (WCAG 4.1.2).

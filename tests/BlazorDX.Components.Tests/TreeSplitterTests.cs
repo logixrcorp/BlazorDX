@@ -56,6 +56,58 @@ public sealed class TreeSplitterTests : AsyncBunitContext
         Assert.Single(tree.FindAll(".dx-tree-selected"));
     }
 
+    // Children that throw once read 1,000 times, so a walk that goes round a cycle fails the test
+    // instead of overflowing the stack, which kills the test host (and a server).
+    private sealed class BoundedChildren : IReadOnlyList<TreeNode>
+    {
+        private readonly List<TreeNode> items = [];
+        private int reads;
+
+        public TreeNode this[int index] => Read()[index];
+
+        public int Count => Read().Count;
+
+        public void Add(TreeNode node) => items.Add(node);
+
+        public IEnumerator<TreeNode> GetEnumerator() => Read().GetEnumerator();
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+        private List<TreeNode> Read() =>
+            ++reads < 1_000 ? items : throw new InvalidOperationException("The walk went round the cycle.");
+    }
+
+    private static List<TreeNode> CyclicTree()   // A -> B -> A
+    {
+        BoundedChildren childrenOfA = new();
+        TreeNode a = new("A", childrenOfA);
+        childrenOfA.Add(new TreeNode("B", [a]));
+        return [a];
+    }
+
+    [Fact]
+    public void TreeView_with_cyclic_data_expanded_on_load_leaves_out_a_node_under_itself()
+    {
+        IRenderedComponent<DxTreeView> tree = Render<DxTreeView>(p => p
+            .Add(t => t.Items, CyclicTree())
+            .Add(t => t.InitiallyExpanded, true));
+
+        Assert.Equal(["A", "B"], tree.FindAll(".dx-tree-label").Select(l => l.TextContent));
+    }
+
+    [Fact]
+    public void TreeView_expanding_into_cyclic_data_leaves_out_a_node_under_itself()
+    {
+        IRenderedComponent<DxTreeView> tree = Render<DxTreeView>(p => p.Add(t => t.Items, CyclicTree()));
+
+        tree.FindAll(".dx-tree-twisty")[0].Click();   // A: A, B
+        tree.FindAll(".dx-tree-twisty")[1].Click();   // B opens; its child A is B's ancestor
+        tree.Find("[role=tree]").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });   // the keys walk the rows too
+
+        Assert.Equal(["A", "B"], tree.FindAll(".dx-tree-label").Select(l => l.TextContent));
+        Assert.Equal("true", tree.FindAll("[role=treeitem]")[1].GetAttribute("aria-expanded"));
+    }
+
     [Fact]
     public void Splitter_sizes_the_first_pane_and_exposes_a_separator()
     {

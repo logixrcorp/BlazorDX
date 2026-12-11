@@ -1,9 +1,13 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using BlazorDX.Components;
+using BlazorDX.Compute;
 using BlazorDX.Interop;
 using Bunit;
 using Bunit.Rendering;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -95,11 +99,22 @@ public sealed class ChartHighlightTests : AsyncBunitContext
         {
             ["Words"] = (IReadOnlyList<WordCloudEntry>)[new("A", 3), new("B", 2)], ["OnWordSelected"] = On<WordCloudEntry>(),
         }, 1, 1, 1),
+        // A box fades with its violin, whiskers, caps, median and outliers (seven shapes for B, and C's
+        // outlier makes eight), and its marks are images, which take no aria-pressed (see the box plot's selection fact).
+        ["box plot"] = (typeof(DxBoxPlot), new()
+        {
+            ["Groups"] = (IReadOnlyList<BoxPlotGroup>)[new("A", [1, 2, 3, 4, 5]), new("B", [2, 3, 4, 5, 6]), new("C", [3, 4, 5, 6, 7, 40])],
+            ["Violin"] = true,
+        }, 1, 15, 0),
         // One image, no selection: its North bar and South marker in category A.
         ["combo"] = (typeof(DxComboChart), new() { ["Points"] = TwoSeries, ["LineSeries"] = (IReadOnlyList<string>)["South"] }, 2, 2, 0),
     };
 
-    public ChartHighlightTests() => Services.AddScoped<IChartZoomInterop, NullChartZoomInterop>();   // scatter, bubble
+    public ChartHighlightTests()
+    {
+        Services.AddScoped<IChartZoomInterop, NullChartZoomInterop>();   // scatter, bubble
+        Services.AddScoped<IGridCompute, ManagedGridCompute>();   // box plot
+    }
 
     public static TheoryData<string> Charts => [.. Cases.Keys];
 
@@ -194,6 +209,32 @@ public sealed class ChartHighlightTests : AsyncBunitContext
         Assert.Equal("Nothing selected", cut.Find("[role=status]").TextContent);
     }
 
+    // A box is a role="img" under the plot's arrow keys, which takes no aria-pressed: as a map's
+    // marks, it is outlined and the status says it is selected.
+    [Fact]
+    public void A_box_plot_selection_outlines_its_box_and_the_status_names_it_without_aria_pressed()
+    {
+        IRenderedComponent<ContainerFragment> cut = RenderChart("box plot", selected: new HashSet<string> { "A" });
+
+        Assert.Equal(["img hl", "img", "img"], cut.FindAll("rect.dx-boxplot-box").Select(b => b.GetAttribute("role") + (b.ClassList.Contains("dx-chart-hl") ? " hl" : "")));
+        Assert.Single(cut.FindAll(".dx-chart-hl"));
+        Assert.Empty(cut.FindAll("[aria-pressed], .dx-chart-dim"));   // a selection outlines; only a highlight fades
+        IElement status = cut.Find("[role=status]");
+        Assert.Equal("polite", status.GetAttribute("aria-live"));
+        Assert.Equal("Selected: A", status.TextContent);
+
+        cut = RenderChart("box plot", highlight: new HashSet<string> { "B" }, selected: new HashSet<string>());
+        Assert.Equal(["dx-chart-dim", "dx-chart-hl", "dx-chart-dim"], cut.FindAll("rect.dx-boxplot-box").Select(b => b.ClassList.Last()));
+        // A faded box's other shapes fade with it.
+        bool[] Faded(string css) => [.. cut.FindAll(css).Select(m => m.ClassList.Contains("dx-chart-dim"))];
+        Assert.Equal([true, false, true], Faded("polygon.dx-boxplot-violin"));
+        Assert.Equal([true, true, false, false, true, true], Faded("line.dx-boxplot-whisker"));
+        Assert.Equal([true, true, false, false, true, true], Faded("line.dx-boxplot-whisker-cap"));
+        Assert.Equal([true, false, true], Faded("line.dx-boxplot-median"));
+        Assert.Equal([true], Faded("circle.dx-boxplot-outlier"));   // C's 40
+        Assert.Equal("Nothing selected. Highlighted: B", cut.Find("[role=status]").TextContent);
+    }
+
     // DxGraph hands both to the kind it renders, so a DxGraph user can show a selection and cross-highlight.
     [Theory]
     [InlineData(GraphKind.Bar)]
@@ -266,5 +307,47 @@ public sealed class ChartHighlightTests : AsyncBunitContext
         cut = RenderChart("radar", highlight: new HashSet<string> { "B" }, selected: new HashSet<string> { "X" });
         Assert.Equal(["dx-chart-drawin dx-chart-dim", "dx-chart-drawin dx-chart-hl"], cut.FindAll("svg > g").Select(g => g.ClassName));
         Assert.Contains("dx-chart-hl", cut.Find("g.dx-chart-dim > circle.dx-radar-vertex").ClassName);
+    }
+
+    // The browser applies Blazor's attribute diff, which walks an element's attributes in rising sequence order. An axis
+    // label wrote its class first with a higher number, so when the highlight left its axis the label lost every
+    // attribute with the class and jumped to (0, 0) unstyled. bUnit's markup does not show that, so this reads the frames.
+    [Fact]
+    public void A_highlighted_radar_writes_each_elements_attributes_in_rising_sequence_order()
+    {
+        IRenderedComponent<ContainerFragment> cut = RenderChart("radar", highlight: new HashSet<string> { "X" });
+        cut.Find("svg").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });   // an active mark: every attribute the chart has
+
+        var runs = DxChartZoomTests.AttributeRuns(cut.FindComponent<DxRadarChart>().Instance).ToList();
+
+        Assert.Contains(runs, e => e.Element == "text" && e.Attributes.Any(a => a.Name == "class"));
+        Assert.All(runs, e => Assert.True(
+            e.Attributes.Zip(e.Attributes.Skip(1)).All(p => p.First.Sequence < p.Second.Sequence), $"{e.Element}: {string.Join(", ", e.Attributes)}"));
+    }
+
+    // cross-highlighting.md keyed the box plot by "what its selection event returns" (it raises none),
+    // said every discrete-mark chart but the histogram takes both (the combo takes no Selected) and
+    // every selected mark carries aria-pressed, and pointed its two cues at a combo chart rule.
+    [Fact]
+    public void The_cross_highlighting_page_says_what_the_code_does()
+    {
+        string root = AuditChecklistDriftTests.RepositoryRoot();
+        string page = File.ReadAllText(Path.Combine(root, "docs", "learn", "cross-highlighting.md"));
+
+        string keyedByEvent = Regex.Match(page, @"selection event returns:(.*?)\.\s", RegexOptions.Singleline).Groups[1].Value;
+        Assert.Contains("bullet row", keyedByEvent);
+        bool boxPlotRaisesEvent = typeof(DxBoxPlot).GetProperties().Any(p => p.PropertyType.Name.StartsWith("EventCallback", StringComparison.Ordinal));
+        Assert.Equal(boxPlotRaisesEvent, keyedByEvent.Contains("box plot", StringComparison.Ordinal));
+
+        string concept = page[..page.IndexOf("```razor", StringComparison.Ordinal)];
+        Assert.Equal(typeof(DxHistogram).GetProperty("Highlight") is null, concept.Contains("histogram excepted", StringComparison.Ordinal));
+        Assert.Equal(typeof(DxComboChart).GetProperty("Selected") is null, concept.Contains("combo chart takes `Highlight` only", StringComparison.Ordinal));
+        string selectedLine = concept[concept.IndexOf("- `Selected`", StringComparison.Ordinal)..];
+        bool boxPlotPressed = RenderChart("box plot", selected: new HashSet<string> { "A" }).FindAll("[aria-pressed]").Count > 0;
+        Assert.Equal(boxPlotPressed, !selectedLine.Contains("box plot", StringComparison.Ordinal));
+
+        int cssLine = int.Parse(Regex.Match(page, @"dx-chart\.css:(\d+)").Groups[1].Value, CultureInfo.InvariantCulture);
+        string css = Path.Combine(root, "src", "BlazorDX.Components", "wwwroot", "dx-chart.css");
+        Assert.Contains("Highlight and selection", File.ReadLines(css).ElementAt(cssLine - 1));
     }
 }

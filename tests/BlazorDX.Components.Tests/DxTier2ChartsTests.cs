@@ -45,11 +45,24 @@ public sealed class DxTier2ChartsTests : AsyncBunitContext
             .Add(c => c.Root, SampleTree())
             .Add(c => c.OnNodeSelected, e => selected = e));
 
-        chart.Find("rect.dx-treemap-cell[tabindex]").Click();
+        chart.Find("rect.dx-treemap-cell[role=button]").Click();
 
         Assert.NotNull(selected);
         Assert.Equal(["Web", "Search"], selected!.Value.Path);
         Assert.Equal("Search", selected.Value.Node.Label);
+    }
+
+    [Theory]
+    [InlineData("#d97706", true)]   // white on it is 3.2:1, black 6.6:1
+    [InlineData("#fff", true)]
+    [InlineData("#2563eb", false)]
+    [InlineData("var(--dx-accent)", false)]   // not a colour it can read: white, as before
+    public void Treemap_label_is_black_on_a_light_cell(string color, bool dark)
+    {
+        IRenderedComponent<DxTreemap> chart = Render<DxTreemap>(p => p
+            .Add(c => c.Root, new ChartTreeNode("All", Children: [new("Web", Value: 1, Color: color)])));
+
+        Assert.Equal(dark, chart.Find("text.dx-treemap-label").ClassList.Contains("dx-treemap-label-dark"));
     }
 
     [Fact]
@@ -78,7 +91,7 @@ public sealed class DxTier2ChartsTests : AsyncBunitContext
             .Add(c => c.Root, SampleTree())
             .Add(c => c.OnNodeSelected, e => selected = e));
 
-        chart.FindAll("path.dx-sunburst-arc[tabindex]")[0].Click();
+        chart.FindAll("path.dx-sunburst-arc[role=button]")[0].Click();
 
         Assert.NotNull(selected);
         Assert.Equal("Web", selected!.Value.Node.Label);   // first top-level branch
@@ -161,14 +174,14 @@ public sealed class DxTier2ChartsTests : AsyncBunitContext
             .Add(c => c.Links, links)
             .Add(c => c.OnNodeSelected, e => selected = e));
 
-        chart.FindAll("rect.dx-sankey-node[tabindex]")[0].Click();
+        chart.FindAll("rect.dx-sankey-node[role=button]")[0].Click();
 
         Assert.NotNull(selected);
         Assert.Equal("A", selected!.Value.Label);
     }
 
     [Fact]
-    public void Sankey_stays_non_interactive_with_no_tabindex_when_no_handler_wired()
+    public void Sankey_nodes_are_named_images_and_no_tab_stops_when_no_handler_wired()
     {
         (List<SankeyNode> nodes, List<SankeyLink> links) = SampleFlow();
         IRenderedComponent<DxSankeyChart> chart = Render<DxSankeyChart>(p => p
@@ -176,5 +189,8 @@ public sealed class DxTier2ChartsTests : AsyncBunitContext
             .Add(c => c.Links, links));
 
         Assert.Empty(chart.FindAll("rect.dx-sankey-node[tabindex]"));
+        // A node's value is the larger of its inflow and outflow, which its height shows: B takes 10 in and sends 10 out.
+        // The flows that leave it follow.
+        Assert.Equal(["A: 10 (→ B: 10)", "B: 10 (→ C: 10)", "C: 10"], chart.FindAll("rect.dx-sankey-node[role=img]").Select(n => n.GetAttribute("aria-label")));
     }
 }

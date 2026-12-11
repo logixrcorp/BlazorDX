@@ -22,7 +22,7 @@ public sealed class DxBoxPlot : ComponentBase
     private IReadOnlyList<int[]> violinBins = [];
     private double axisMin;
     private double axisMax = 1;
-    private object? lastGroups;
+    private (object? Groups, bool Violin)? built;   // what stats and violinBins were computed from (CH-01)
 
     [Parameter, EditorRequired] public IReadOnlyList<BoxPlotGroup> Groups { get; set; } = [];
 
@@ -37,10 +37,51 @@ public sealed class DxBoxPlot : ComponentBase
 
     /// <summary>
     /// The tooltip's content for a group's box, over its <see cref="BoxPlotGroup"/> (see
-    /// <see cref="DxHistogram.TooltipTemplate"/>; <see cref="BoxPlotStatistics.Compute"/> gives its
-    /// quartiles). Unset, the tooltip shows the box's label (median, quartiles and range).
+    /// <see cref="DxBarChart.TooltipTemplate"/>; <see cref="BoxPlotStatistics.Compute"/> gives its
+    /// quartiles): the pointer on a box, the arrow keys on the chart, or Ctrl+H open its tooltip. Unset, the
+    /// tooltip shows the box's label (median, quartiles and range), with the field names <see cref="FieldNames"/> gives.
     /// </summary>
     [Parameter] public RenderFragment<BoxPlotGroup>? TooltipTemplate { get; set; }
+
+    /// <summary>
+    /// Whether a box shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+    /// whose arrow keys move between its named boxes; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a box shows (see <see cref="DxBarChart.FieldNames"/>): <see cref="ChartField.Category"/>,
+    /// its group's <see cref="BoxPlotGroup.Label"/>, and <see cref="ChartField.Y"/>, the values its median, quartiles
+    /// and range sum up ("Region: East, Sales: median 3, Q1 2, Q3 4, range 1–5").
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the values the chart's data labels and default tooltips show, as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
+
+    /// <summary>
+    /// The boxes to highlight, by their group's <see cref="BoxPlotGroup.Label"/>: the other boxes fade with their violin,
+    /// whiskers, median and outliers, these draw a thicker outline, and a polite status names them (see
+    /// <see cref="DxBarChart.Highlight"/>).
+    /// </summary>
+    [Parameter] public IReadOnlySet<string>? Highlight { get; set; }
+
+    /// <summary>
+    /// The selected boxes, by the same labels: a thicker outline, and named by a polite status (see
+    /// <see cref="DxBarChart.Selected"/>; a box is an image inside the plot's one tab stop, so the status says it, not <c>aria-pressed</c>).
+    /// </summary>
+    [Parameter] public IReadOnlySet<string>? Selected { get; set; }
 
     // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
     [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
@@ -58,12 +99,12 @@ public sealed class DxBoxPlot : ComponentBase
 
     protected override async Task OnParametersSetAsync()
     {
-        if (ReferenceEquals(lastGroups, Groups))
+        if (built == (Groups, Violin))
         {
             return;
         }
 
-        lastGroups = Groups;
+        built = (Groups, Violin);
 
         double min = double.PositiveInfinity;
         double max = double.NegativeInfinity;
@@ -131,12 +172,10 @@ public sealed class DxBoxPlot : ComponentBase
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "class", "dx-chart-svg");
         builder.AddAttribute(4, "viewBox", $"0 0 {Width} {Height}");
-        builder.AddAttribute(5, "role", InTooltip is null ? "application" : "img");
         builder.AddAttribute(6, "aria-label", S["BoxPlotLabel", "Box plot with {0} groups", Groups.Count]);
-        if (InTooltip is null)
-        {
-            tip.Keys(builder, 7, this, Enumerable.Range(0, Groups.Count).Count(Drawn), BoxId);
-        }
+        // Last of the focus target's attributes: Blazor matches an element's attributes by sequence number, in order, so
+        // the chart's name, numbered lower but written after Target, would leave the page with the active mark's on Escape.
+        tip.Target(builder, 7, this, () => RendererInfo, InTooltip, ShowTooltips, Enumerable.Range(0, Groups.Count).Count(Drawn), BoxId);
 
         const double labelSpace = 22;
         double axisH = Height - labelSpace;
@@ -161,19 +200,25 @@ public sealed class DxBoxPlot : ComponentBase
             double cx = (i * slot) + (slot / 2);
             string color = group.Color ?? Palette[i % Palette.Length];
             BoxPlotStats s = stats[i];
+            string emphasis = ChartSeries.Emphasis(Highlight, Selected, group.Label);
+            string fade = emphasis == " dx-chart-dim" ? emphasis : string.Empty;   // the box's other shapes fade with it
 
             if (Violin && violinBins.Count > i && violinBins[i].Length > 0)
             {
-                BuildViolin(builder, i, violinBins[i], cx, Y, maxViolinWidth, axisMin, axisMax, color);
+                BuildViolin(builder, i, violinBins[i], cx, Y, maxViolinWidth, axisMin, axisMax, color, fade);
             }
 
-            Whisker(builder, cx, Y(s.Min), Y(s.Q1), boxWidth * 0.5);
-            Whisker(builder, cx, Y(s.Q3), Y(s.Max), boxWidth * 0.5);
+            Whisker(builder, cx, Y(s.Min), Y(s.Q1), boxWidth * 0.5, fade);
+            Whisker(builder, cx, Y(s.Q3), Y(s.Max), boxWidth * 0.5, fade);
 
-            string label = S["BoxPlotPointLabel", "{0}: median {1}, Q1 {2}, Q3 {3}, range {4}–{5}", group.Label, ChartSeries.Num(s.Median), ChartSeries.Num(s.Q1), ChartSeries.Num(s.Q3), ChartSeries.Num(s.Min), ChartSeries.Num(s.Max)];
+            // Without FieldNames the box keeps its one localized sentence (French spaces its colon); with them, each field is named.
+            string label = FieldNames is null
+                ? S["BoxPlotPointLabel", "{0}: median {1}, Q1 {2}, Q3 {3}, range {4}–{5}", group.Label, Num(s.Median), Num(s.Q1), Num(s.Q3), Num(s.Min), Num(s.Max)]
+                : ChartSeries.Label(S, FieldNames, (ChartField.Category, group.Label), (ChartField.Y,
+                    S["BoxPlotStatistics", "median {0}, Q1 {1}, Q3 {2}, range {3}–{4}", Num(s.Median), Num(s.Q1), Num(s.Q3), Num(s.Min), Num(s.Max)]));
             builder.OpenElement(30, "rect");
             builder.SetKey($"box{i}");
-            builder.AddAttribute(31, "class", "dx-boxplot-box dx-chart-drawin" + tip.State(box));
+            builder.AddAttribute(31, "class", "dx-boxplot-box dx-chart-drawin" + emphasis + tip.State(box));
             builder.AddAttribute(32, "x", F(cx - (boxWidth / 2)));
             builder.AddAttribute(33, "y", F(Y(s.Q3)));
             builder.AddAttribute(34, "width", F(boxWidth));
@@ -193,7 +238,7 @@ public sealed class DxBoxPlot : ComponentBase
             builder.CloseElement();
 
             builder.OpenElement(40, "line");
-            builder.AddAttribute(41, "class", "dx-boxplot-median");
+            builder.AddAttribute(41, "class", "dx-boxplot-median" + fade);
             builder.AddAttribute(42, "x1", F(cx - (boxWidth / 2)));
             builder.AddAttribute(43, "y1", F(Y(s.Median)));
             builder.AddAttribute(44, "x2", F(cx + (boxWidth / 2)));
@@ -204,7 +249,7 @@ public sealed class DxBoxPlot : ComponentBase
             {
                 builder.OpenElement(50, "circle");
                 builder.SetKey($"out{i}-{o}");
-                builder.AddAttribute(51, "class", "dx-boxplot-outlier");
+                builder.AddAttribute(51, "class", "dx-boxplot-outlier" + fade);
                 builder.AddAttribute(52, "cx", F(cx));
                 builder.AddAttribute(53, "cy", F(Y(s.Outliers[o])));
                 builder.AddAttribute(54, "r", "3");
@@ -214,6 +259,7 @@ public sealed class DxBoxPlot : ComponentBase
 
         builder.CloseElement();
         tip.Render(builder, 980, this, BoxId(selection.TipIndex), TooltipTemplate);
+        ChartSeries.Announce(builder, 990, Selected, Highlight);
         builder.CloseElement();
     }
 
@@ -222,10 +268,10 @@ public sealed class DxBoxPlot : ComponentBase
     // Whether group i draws a box: not without data, or before the async compute pass has landed.
     private bool Drawn(int i) => Groups[i].Values.Count > 0 && i < stats.Count;
 
-    private static void Whisker(RenderTreeBuilder builder, double cx, double yFrom, double yTo, double capHalfWidth)
+    private static void Whisker(RenderTreeBuilder builder, double cx, double yFrom, double yTo, double capHalfWidth, string fade)
     {
         builder.OpenElement(60, "line");
-        builder.AddAttribute(61, "class", "dx-boxplot-whisker");
+        builder.AddAttribute(61, "class", "dx-boxplot-whisker" + fade);
         builder.AddAttribute(62, "x1", F(cx));
         builder.AddAttribute(63, "y1", F(yFrom));
         builder.AddAttribute(64, "x2", F(cx));
@@ -233,7 +279,7 @@ public sealed class DxBoxPlot : ComponentBase
         builder.CloseElement();
 
         builder.OpenElement(66, "line");
-        builder.AddAttribute(67, "class", "dx-boxplot-whisker-cap");
+        builder.AddAttribute(67, "class", "dx-boxplot-whisker-cap" + fade);
         builder.AddAttribute(68, "x1", F(cx - capHalfWidth));
         builder.AddAttribute(69, "y1", F(yFrom));
         builder.AddAttribute(70, "x2", F(cx + capHalfWidth));
@@ -243,7 +289,7 @@ public sealed class DxBoxPlot : ComponentBase
 
     private static void BuildViolin(
         RenderTreeBuilder builder, int index, int[] bins, double cx, Func<double, double> y, double maxWidth,
-        double axisMin, double axisMax, string color)
+        double axisMin, double axisMax, string color, string fade)
     {
         int peak = Math.Max(1, bins.Max());
         double binValueWidth = Math.Max(1e-9, axisMax - axisMin) / bins.Length;
@@ -266,7 +312,7 @@ public sealed class DxBoxPlot : ComponentBase
 
         builder.OpenElement(20, "polygon");
         builder.SetKey($"violin{index}");
-        builder.AddAttribute(21, "class", "dx-boxplot-violin");
+        builder.AddAttribute(21, "class", "dx-boxplot-violin" + fade);
         builder.AddAttribute(22, "points", points);
         builder.AddAttribute(23, "fill", color);
         builder.CloseElement();

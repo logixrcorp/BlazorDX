@@ -1,6 +1,7 @@
 using BlazorDX.Components;
 using BlazorDX.Compute;
 using BlazorDX.Interop;
+using BlazorDX.Primitives.Grid;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -373,5 +374,51 @@ public sealed class DxDataGridExportTests : AsyncBunitContext
             .Add(g => g.Accessor, new CountRowGridAccessor())
             .Add(g => g.ShowPdfExport, true)).Find(".dx-grid-export").Click();
         Assert.Contains("(5) Tj", PdfText(dom.Bytes!));
+    }
+
+    // Serves two rows per request whatever it is asked for, as a server with a small page size would.
+    private sealed class TwoRowPages(params WidgetRow[] rows) : IGridDataSource<WidgetRow>
+    {
+        public Task<GridDataPage<WidgetRow>> GetRowsAsync(GridDataRequest request, CancellationToken ct)
+        {
+            List<WidgetRow> all = [.. rows.Where(row => request.Filters.All(f => row.Name.Contains(f.Text, StringComparison.OrdinalIgnoreCase)))];
+            if (request.Sort is [{ Descending: true }, ..])
+            {
+                all.Reverse();
+            }
+
+            return Task.FromResult(new GridDataPage<WidgetRow>([.. all.Skip(request.Skip).Take(Math.Min(2, request.Take))], all.Count));
+        }
+    }
+
+    // GR-06: a remote grid holds only a window of rows, so its exports and Copy page through the source
+    // for every row that passes the filters, in the sort's order.
+    [Fact]
+    public void A_remote_grid_exports_and_copies_every_row_that_passes_the_filters()
+    {
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(parameters => parameters
+            .Add(g => g.DataSource, new TwoRowPages(
+                new() { Name = "Alpha", Quantity = 10 }, new() { Name = "Beta", Quantity = 20 }, new() { Name = "Zulu", Quantity = 99 },
+                new() { Name = "Gamma", Quantity = 30 }, new() { Name = "Delta", Quantity = 40 }))
+            .Add(g => g.Accessor, new WidgetRowGridAccessor())
+            .Add(g => g.Filterable, true)
+            .Add(g => g.ShowClipboard, true)
+            .Add(g => g.ShowExport, true)
+            .Add(g => g.ShowExcelExport, true)
+            .Add(g => g.ShowPdfExport, true));
+        grid.FindAll(".dx-grid-filter-input")[0].Input("a");   // all but Zulu
+        grid.FindAll(".dx-grid-th-label")[0].Click();
+        grid.FindAll(".dx-grid-th-label")[0].Click();          // descending
+
+        grid.FindAll(".dx-grid-export")[0].Click();
+        grid.WaitForAssertion(() => Assert.Equal("Name\tQuantity\nDelta\t40\nGamma\t30\nBeta\t20\nAlpha\t10\n", dom.Clipboard));
+        grid.FindAll(".dx-grid-export")[1].Click();
+        grid.WaitForAssertion(() => Assert.Equal("Name,Quantity\r\nDelta,40\r\nGamma,30\r\nBeta,20\r\nAlpha,10\r\n", dom.Content));
+        grid.FindAll(".dx-grid-export")[2].Click();
+        grid.WaitForAssertion(() => Assert.Contains("<c r=\"B5\"><v>10</v></c>", SheetXml(dom.Bytes!)));
+        grid.FindAll(".dx-grid-export")[3].Click();
+        grid.WaitForAssertion(() => Assert.Contains("(Alpha) Tj", PdfText(dom.Bytes!)));
+        Assert.Contains("(Delta) Tj", PdfText(dom.Bytes!));
+        Assert.DoesNotContain("(Zulu) Tj", PdfText(dom.Bytes!));
     }
 }

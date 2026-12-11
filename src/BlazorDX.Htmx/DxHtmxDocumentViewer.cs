@@ -633,59 +633,29 @@ public sealed class DxHtmxDocumentViewer : ComponentBase
     /// scheme allowlist (http, https, blob, and <c>data:application/pdf</c>); rejects
     /// everything else — notably <c>javascript:</c>, <c>vbscript:</c>, <c>file:</c>, and
     /// HTML data URLs — to prevent script injection through the source value.
+    /// The source is read as a browser's URL parser reads it (tabs and newlines removed,
+    /// control characters trimmed from the ends), so <c>java&lt;TAB&gt;script:</c> is refused too.
     /// </summary>
     public static bool IsSafeSource(string? source)
     {
-        if (string.IsNullOrWhiteSpace(source))
+        string url = DxUrl.Normalize(source ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(url))
         {
             return false;
         }
 
-        string value = source.Trim();
-
-        int colon = value.IndexOf(':');
-        if (colon <= 0)
+        switch (DxUrl.Scheme(url))
         {
-            // No colon (relative path) is safe; a leading colon is not.
-            return colon != 0;
-        }
-
-        string scheme = value[..colon];
-        if (!IsSchemeToken(scheme))
-        {
-            // The colon is part of a relative path, not a scheme. Safe.
-            return true;
-        }
-
-        switch (scheme.ToLowerInvariant())
-        {
+            case null:   // relative: resolves against the page's own http(s) URL
             case "http":
             case "https":
             case "blob":
                 return true;
             case "data":
-                return value[(colon + 1)..].TrimStart()
+                return url["data:".Length..].TrimStart()
                     .StartsWith("application/pdf", StringComparison.OrdinalIgnoreCase);
             default:
                 return false;
         }
-    }
-
-    private static bool IsSchemeToken(string s)
-    {
-        if (s.Length == 0 || !char.IsLetter(s[0]))
-        {
-            return false;
-        }
-
-        foreach (char c in s)
-        {
-            if (!char.IsLetterOrDigit(c) && c is not ('+' or '-' or '.'))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

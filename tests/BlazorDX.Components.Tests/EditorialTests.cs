@@ -25,6 +25,7 @@ public sealed class EditorialTests : AsyncBunitContext
     [Fact]
     public void Layout_renders_text_only_hero_by_default()
     {
+        using CultureScope scope = CultureScope.Invariant();
         IRenderedComponent<DxEditorialLayout> layout = Render<DxEditorialLayout>(p => p
             .Add(l => l.Title, "A Title")
             .Add(l => l.Published, new DateOnly(2026, 7, 17)));

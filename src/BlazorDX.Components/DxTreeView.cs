@@ -65,9 +65,9 @@ public sealed class DxTreeView : ComponentBase
 
     private void ExpandAll(TreeNode node)
     {
-        if (node.HasChildren)
+        // Add is false for a node already met, so cyclic data stops here.
+        if (node.HasChildren && expanded.Add(node))
         {
-            expanded.Add(node);
             foreach (TreeNode child in node.Children)
             {
                 ExpandAll(child);
@@ -89,16 +89,24 @@ public sealed class DxTreeView : ComponentBase
 
         builder.AddAttribute(5, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
 
+        HashSet<TreeNode> path = new(ReferenceEqualityComparer.Instance);
         foreach (TreeNode node in Items)
         {
-            BuildNode(builder, node, 1);
+            BuildNode(builder, node, 1, path);
         }
 
         builder.CloseElement();
     }
 
-    private void BuildNode(RenderTreeBuilder builder, TreeNode node, int level)
+    // path holds the open ancestors of node. A node already on it is its own ancestor (cyclic
+    // data): it is left out, or the render would go round the cycle until the stack overflowed.
+    private void BuildNode(RenderTreeBuilder builder, TreeNode node, int level, HashSet<TreeNode> path)
     {
+        if (path.Contains(node))
+        {
+            return;
+        }
+
         bool isExpanded = expanded.Contains(node);
         bool isActive = ReferenceEquals(node, active);
         bool isSelected = ReferenceEquals(node, Selected);
@@ -154,10 +162,13 @@ public sealed class DxTreeView : ComponentBase
             builder.OpenElement(30, "ul");
             builder.AddAttribute(31, "role", "group");
             builder.AddAttribute(32, "class", "dx-tree-group");
+            path.Add(node);
             foreach (TreeNode child in node.Children)
             {
-                BuildNode(builder, child, level + 1);
+                BuildNode(builder, child, level + 1, path);
             }
+
+            path.Remove(node);
 
             builder.CloseElement();
         }
@@ -249,14 +260,22 @@ public sealed class DxTreeView : ComponentBase
     private List<TreeNode> FlattenVisible()
     {
         List<TreeNode> result = new();
+        HashSet<TreeNode> path = new(ReferenceEqualityComparer.Instance);   // as in BuildNode
         void Walk(IReadOnlyList<TreeNode> nodes)
         {
             foreach (TreeNode node in nodes)
             {
+                if (path.Contains(node))
+                {
+                    continue;
+                }
+
                 result.Add(node);
                 if (node.HasChildren && expanded.Contains(node))
                 {
+                    path.Add(node);
                     Walk(node.Children);
+                    path.Remove(node);
                 }
             }
         }

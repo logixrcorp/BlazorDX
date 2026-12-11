@@ -287,69 +287,32 @@ public sealed class DxDocumentViewer : ComponentBase
     /// <c>data:image/*</c> and <c>data:application/pdf</c>); rejects everything else —
     /// notably <c>javascript:</c>, <c>vbscript:</c>, <c>file:</c>, and HTML data URLs —
     /// to prevent script injection through the source value.
+    /// The source is read as a browser's URL parser reads it (tabs and newlines removed,
+    /// control characters trimmed from the ends), so <c>java&lt;TAB&gt;script:</c> is refused too.
     /// </summary>
     public static bool IsSafeSource(string? source)
     {
-        if (string.IsNullOrWhiteSpace(source))
+        string url = DxUrl.Normalize(source ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(url))
         {
             return false;
         }
 
-        string value = source.Trim();
-
-        // Find the scheme: characters up to the first ':' that form a valid URI scheme
-        // (letter followed by letters/digits/+/-/.). No such prefix => relative URL.
-        int colon = value.IndexOf(':');
-        if (colon <= 0)
+        switch (DxUrl.Scheme(url))
         {
-            // No colon at all, or leading colon: treat as a relative reference (safe).
-            // A leading '/', './', '../', '#', '?', or bare path are all relative.
-            return colon != 0;
-        }
-
-        // A path segment containing ':' before any '/' '?' '#' is still relative
-        // (e.g. "a:b" is not a scheme if a slash/query/fragment came first). But here
-        // colon is the first such char, so verify the prefix is a real scheme.
-        string scheme = value[..colon];
-        if (!IsSchemeToken(scheme))
-        {
-            // Not a valid scheme token => the colon is part of a relative path. Safe.
-            return true;
-        }
-
-        scheme = scheme.ToLowerInvariant();
-        switch (scheme)
-        {
+            case null:   // relative: resolves against the page's own http(s) URL
             case "http":
             case "https":
             case "blob":
                 return true;
             case "data":
-                string rest = value[(colon + 1)..].TrimStart();
+                string rest = url["data:".Length..].TrimStart();
                 return rest.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
                     || rest.StartsWith("application/pdf", StringComparison.OrdinalIgnoreCase);
             default:
                 // javascript:, vbscript:, file:, mailto:, data:text/html, etc.
                 return false;
         }
-    }
-
-    private static bool IsSchemeToken(string s)
-    {
-        if (s.Length == 0 || !char.IsLetter(s[0]))
-        {
-            return false;
-        }
-
-        foreach (char c in s)
-        {
-            if (!char.IsLetterOrDigit(c) && c is not ('+' or '-' or '.'))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private void ZoomButton(RenderTreeBuilder builder, int seq, string label, string ariaLabel, System.Action onClick)

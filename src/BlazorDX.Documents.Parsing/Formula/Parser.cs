@@ -11,12 +11,18 @@ namespace BlazorDX.Documents.Formula;
 /// &lt; power (<c>^</c>, right-associative). Parentheses override everything.
 /// A bare unknown identifier and a colon outside a range both raise
 /// <see cref="FormulaSyntaxException"/>, which the engine converts into a
-/// <c>#NAME?</c> value.
+/// <c>#NAME?</c> value. So does a formula past Excel's own limits: longer than 8,192
+/// characters, or nested deeper than 64 levels (parentheses, function arguments, signs
+/// and exponents each add a level). The limits bound the recursion, so a crafted formula
+/// cannot overflow the stack.
 /// </remarks>
 public sealed class Parser
 {
+    private const int MaxNesting = 64;
+
     private readonly IReadOnlyList<Token> _tokens;
     private int _pos;
+    private int _nesting = -1;   // the formula's own operand is level 0
 
     private Parser(IReadOnlyList<Token> tokens) => _tokens = tokens;
 
@@ -99,22 +105,34 @@ public sealed class Parser
     }
 
     // Unary minus binds tighter than the binary tier but looser than power, so
-    // -2^2 parses as -(2^2). A unary plus is accepted and discarded.
+    // -2^2 parses as -(2^2). A unary plus is accepted and discarded. Every nested operand
+    // (in parentheses, a function argument, after a sign, an exponent) comes through here,
+    // so this is where the nesting limit is counted.
     private ExpressionNode ParseUnary()
     {
+        if (++_nesting > MaxNesting)
+        {
+            throw new FormulaSyntaxException($"The formula nests deeper than {MaxNesting} levels.");
+        }
+
+        ExpressionNode node;
         if (Current.Kind == TokenKind.Operator && Current.Text == "-")
         {
             Advance();
-            return new UnaryMinusNode(ParseUnary());
+            node = new UnaryMinusNode(ParseUnary());
         }
-
-        if (Current.Kind == TokenKind.Operator && Current.Text == "+")
+        else if (Current.Kind == TokenKind.Operator && Current.Text == "+")
         {
             Advance();
-            return ParseUnary();
+            node = ParseUnary();
+        }
+        else
+        {
+            node = ParsePower();
         }
 
-        return ParsePower();
+        _nesting--;
+        return node;
     }
 
     // Power is right-associative and binds tighter than unary minus on its right

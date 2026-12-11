@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using BlazorDX.Components;
 using BlazorDX.Compute;
+using BlazorDX.Integrations.PowerBI;
 using BlazorDX.Interop;
 using BlazorDX.Primitives.Diagnostics;
 using BlazorDX.Primitives.Grid;
@@ -167,11 +168,13 @@ public sealed class ObservabilityTests : AsyncBunitContext
 
     private sealed class RecordingLogger : ILogger
     {
-        public List<(LogLevel Level, Exception? Exception)> Logs { get; } = new();
+        public List<(LogLevel Level, Exception? Exception, string Message)> Logs { get; } = new();
         public IDisposable BeginScope<TState>(TState state) where TState : notnull => new Scope();
         public bool IsEnabled(LogLevel logLevel) => true;
         public void Log<TState>(LogLevel level, EventId id, TState state, Exception? ex, Func<TState, Exception?, string> formatter) =>
-            Logs.Add((level, ex));
+            Logs.Add((level, ex, formatter(state, ex)));
+
+        public string[] Warnings() => [.. Logs.Where(l => l.Level == LogLevel.Warning).Select(l => l.Message)];
 
         private sealed class Scope : IDisposable { public void Dispose() { } }
     }
@@ -257,5 +260,83 @@ public sealed class ObservabilityTests : AsyncBunitContext
 
         grid.WaitForAssertion(() =>
             Assert.Contains(diag.Events, e => e.Source == "DxDataGrid.Clipboard" && e.Severity == DiagnosticSeverity.Error));
+    }
+
+    // ---- Off-browser bridges say what they skipped (GR-02) ----
+
+    [Fact]
+    public void Copy_off_browser_reports_a_failure_and_logs_what_it_skipped()
+    {
+        RecordingDiagnostics diag = new();
+        RecordingLoggerFactory logs = new();
+        Services.AddScoped<IDxDiagnostics>(_ => diag);
+        Services.AddSingleton<ILoggerFactory>(logs);
+
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render<DxDataGrid<WidgetRow>>(p => p
+            .Add(g => g.Accessor, new WidgetRowGridAccessor())
+            .Add(g => g.Items, new List<WidgetRow> { new() { Name = "A", Quantity = 1 } })
+            .Add(g => g.ShowClipboard, true));
+
+        grid.Find(".dx-grid-export").Click();   // the Copy button, over the Null bridge
+
+        grid.WaitForAssertion(() =>
+        {
+            Assert.Contains(diag.Events, e => e.Source == "DxDataGrid.Clipboard" && e.Severity == DiagnosticSeverity.Error);
+            Assert.Contains(logs.Logger.Warnings(), m => m.Contains("clipboard", StringComparison.Ordinal));
+        });
+    }
+
+    [Fact]
+    public void A_grid_off_browser_logs_that_it_shows_only_its_first_window_of_rows()
+    {
+        RecordingLoggerFactory logs = new();
+        Services.AddSingleton<ILoggerFactory>(logs);
+
+        Render<DxDataGrid<WidgetRow>>(p => p
+            .Add(g => g.Accessor, new WidgetRowGridAccessor())
+            .Add(g => g.Items, [.. Enumerable.Range(0, 1000).Select(i => new WidgetRow { Name = $"R{i}", Quantity = i })]));
+
+        Assert.Contains(logs.Logger.Warnings(), m => m.Contains("first window of rows", StringComparison.Ordinal));
+    }
+
+    // One call per bridge AddBlazorDXInterop registers off-browser, plus Power BI's: each logs one warning, once.
+    [Fact]
+    public async Task Every_null_bridge_logs_one_warning_per_skipped_feature()
+    {
+        RecordingLoggerFactory logs = new();
+        ServiceCollection services = new();
+        services.AddSingleton<ILoggerFactory>(logs);
+        services.AddSingleton(typeof(ILogger<>), typeof(Logger<>));
+        services.AddBlazorDXInterop();
+        services.AddScoped<IPowerBiInterop, NullPowerBiInterop>();
+        await using ServiceProvider root = services.BuildServiceProvider();
+        await using AsyncServiceScope scope = root.CreateAsyncScope();
+        T Get<T>() where T : notnull => scope.ServiceProvider.GetRequiredService<T>();
+
+        Func<ValueTask>[] calls =
+        [
+            () => Get<IGridDomInterop>().SubscribeScrollAsync("g", () => { }),
+            () => Get<IOverlayInterop>().OpenAsync("o", "", true, true, true, true, () => { }),
+            () => Get<IAnchorInterop>().AttachAsync("f", "a", "bottom", "start", 4),
+            () => Get<IRichTextInterop>().ExecAsync("bold", ""),
+            () => Get<IHotkeyInterop>().SubscribeAsync(_ => { }),
+            () => Get<IImageEditorInterop>().LoadImageAsync("c", "data:,"),
+            () => Get<IFileDndInterop>().RegisterDraggableAsync("d"),
+            async () => await Get<IFileHashInterop>().HashInputFilesAsync("i", "SHA-256"),
+            () => Get<ISchedulerInterop>().RegisterTimeGridAsync("s", 7, 8, 18, 48, _ => { }),
+            () => Get<IDocumentViewerInterop>().PrintAsync("p"),
+            async () => await Get<IChartZoomInterop>().MeasureWidthAsync("z"),
+            async () => await Get<IExportInterop>().ExportSvgAsync("e", "chart.svg"),
+            () => Get<IPowerBiInterop>().EmbedAsync("b", "{}"),
+        ];
+
+        for (int i = 0; i < calls.Length; i++)
+        {
+            await calls[i]();
+            await calls[i]();   // a second call of the same feature stays quiet
+            Assert.Equal(i + 1, logs.Logger.Warnings().Length);
+        }
+
+        Assert.False(await Get<IGridDomInterop>().WriteClipboardAsync("x"));   // copy no longer claims success
     }
 }

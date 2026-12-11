@@ -247,4 +247,30 @@ public sealed class ChartZoomPrimitiveTests
         Assert.True(z.VisibleSpan >= 2.0 - 1e-6); // MinSpanFraction * 100
         Assert.True(z.VisibleMin <= 50 && z.VisibleMax >= 50);
     }
+
+    // Reveal brings a value into the window: it leaves the window alone over a value inside it, centres one outside, and
+    // stops at the domain's edge as PanBy does. Its return value says whether it panned, which the charts raise
+    // OnZoomChanged on.
+    [Fact]
+    public void Reveal_pans_only_to_a_value_outside_the_window_and_says_whether_it_did()
+    {
+        ChartZoomPrimitive z = new();
+        z.SetDomain(0, 100);
+        z.SetVisible(40, 60);
+
+        Assert.False(z.Reveal(50));
+        Assert.Equal(40, z.VisibleMin, precision: 6);
+
+        Assert.True(z.Reveal(80));
+        Assert.Equal(70, z.VisibleMin, precision: 6);
+        Assert.Equal(90, z.VisibleMax, precision: 6);
+
+        Assert.True(z.Reveal(1));
+        Assert.Equal(0, z.VisibleMin, precision: 6);
+        Assert.Equal(20, z.VisibleMax, precision: 6);
+
+        // Beyond the domain, with the window already at that edge: nothing to pan, so it says it did not.
+        Assert.False(z.Reveal(-5));
+        Assert.Equal(0, z.VisibleMin, precision: 6);
+    }
 }

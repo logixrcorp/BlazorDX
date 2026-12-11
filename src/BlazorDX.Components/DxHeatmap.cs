@@ -2,7 +2,6 @@ using System.Globalization;
 using BlazorDX.Primitives.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace BlazorDX.Components;
 
@@ -14,8 +13,13 @@ namespace BlazorDX.Components;
 /// min→max across every cell), not a hand-rolled color scale — theme-safe, and colour is never the
 /// only signal (the value is always in the cell's tooltip/label). Pure SVG; styling via dx-chart.css.
 /// </summary>
-/// <remarks>Selection is a progressive enhancement — see <see cref="DxBarChart"/>'s remarks; the
-/// interactive mark is one grid cell, in <c>Points</c> order.</remarks>
+/// <remarks>
+/// The heatmap is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+/// the cells in <c>Points</c> order, and the active or hovered cell shows its tooltip. Wiring
+/// <see cref="OnPointSelected"/> makes the cells buttons that a click, Enter or Space select;
+/// otherwise each is a named image. Until the page is interactive (static rendering, or before
+/// hydration), and inside another chart's tooltip, the heatmap is an image whose cells keep their SVG titles.
+/// </remarks>
 public sealed class DxHeatmap : ComponentBase
 {
     private readonly ChartSelectionPrimitive selection = new();
@@ -32,6 +36,10 @@ public sealed class DxHeatmap : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// Raised on click or Enter/Space when a cell is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+    /// <see cref="ChartPointEventArgs.MultiSelect"/>.
+    /// </summary>
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointSelected { get; set; }
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
@@ -42,14 +50,46 @@ public sealed class DxHeatmap : ComponentBase
     /// <inheritdoc cref="DxBarChart.Selected"/>
     [Parameter] public IReadOnlySet<string>? Selected { get; set; }
 
-    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    /// <summary>
+    /// The tooltip's content for a cell, over its point (see <see cref="DxBarChart.TooltipTemplate"/>). It opens on
+    /// hover, when the arrow keys make the cell active, and on Ctrl+H; unset, the tooltip shows the cell's row,
+    /// column and value.
+    /// </summary>
     [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    /// <summary>
+    /// Whether a cell shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off. On an interactive page, outside another chart's tooltip, the heatmap stays a tab stop
+    /// whose arrow keys move between its named cells; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a cell shows (see <see cref="DxBarChart.FieldNames"/>): <see cref="ChartField.Series"/>,
+    /// its row, <see cref="ChartField.Category"/>, its column, and <see cref="ChartField.Y"/>, its value
+    /// ("Team: A, Day: Mon, Tickets: 3"). Null (the default) shows the values as before ("A / Mon: 3").
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the values the chart's data labels and default tooltips show, as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
 
     private readonly ChartTip<ChartPoint> tip;
 
     public DxHeatmap() => tip = new(selection, $"{chartId}-tip");
-
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     protected override void OnParametersSet() => selection.ClampTo(Points.Count);
 
@@ -77,7 +117,6 @@ public sealed class DxHeatmap : ComponentBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        bool interactive = Interactive;
         List<string> rows = DistinctInOrder(Points.Select(p => p.Series));
         List<string> cols = DistinctInOrder(Points.Select(p => p.Category));
 
@@ -87,25 +126,14 @@ public sealed class DxHeatmap : ComponentBase
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "class", "dx-chart-svg");
         builder.AddAttribute(4, "viewBox", $"0 0 {Width} {Height}");
-        builder.AddAttribute(5, "role", interactive ? "application" : "img");
-        builder.AddAttribute(6, "aria-label", S["HeatmapLabel", "Heatmap with {0} rows and {1} columns", rows.Count, cols.Count]);
-
-        if (interactive)
-        {
-            builder.AddAttribute(7, "tabindex", "0");
-            if (selection.HasActive)
-            {
-                builder.AddAttribute(8, "aria-activedescendant", PointId(selection.ActiveIndex));
-            }
-
-            builder.AddAttribute(9, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddAttribute(10, "data-dx-nav-keys", string.Empty);
-            tip.Focus(builder, 11, this);
-        }
+        // Every point is a cell: its row and column come from the points themselves.
+        tip.Target(builder, 5, this, () => RendererInfo, InTooltip, ShowTooltips, Points.Count, PointId,
+            OnPointSelected.HasDelegate ? SelectAsync : null, OnPointHovered.HasDelegate ? HoverAsync : null);
+        builder.AddAttribute(12, "aria-label", S["HeatmapLabel", "Heatmap with {0} rows and {1} columns", rows.Count, cols.Count]);
 
         if (rows.Count > 0 && cols.Count > 0)
         {
-            BuildGrid(builder, rows, cols, interactive);
+            BuildGrid(builder, rows, cols);
         }
 
         builder.CloseElement();
@@ -114,7 +142,7 @@ public sealed class DxHeatmap : ComponentBase
         builder.CloseElement();
     }
 
-    private void BuildGrid(RenderTreeBuilder builder, List<string> rows, List<string> cols, bool interactive)
+    private void BuildGrid(RenderTreeBuilder builder, List<string> rows, List<string> cols)
     {
         double rowLabelW = 88;
         double colLabelH = 16;
@@ -150,23 +178,13 @@ public sealed class DxHeatmap : ComponentBase
             double x = rowLabelW + (c * cellW);
             double y = colLabelH + (r * cellH);
             double opacity = 0.12 + ((point.Y - min) / span * 0.88);
-            string label = $"{rows[r]} / {cols[c]}: {ChartSeries.Num(point.Y)}";
-            bool titled = true;
-
-            string css = "dx-heatmap-cell dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(point), point.Series);
-            if (interactive && selection.IsActive(i))
-            {
-                css += " dx-chart-mark-active";
-            }
-
-            if (interactive && selection.IsHovered(i))
-            {
-                css += " dx-chart-mark-hovered";
-            }
+            string label = FieldNames is null
+                ? $"{rows[r]} / {cols[c]}: {Num(point.Y)}"
+                : ChartSeries.Label(S, FieldNames, (ChartField.Series, point.Series), (ChartField.Category, point.Category), (ChartField.Y, Num(point.Y)));
 
             builder.OpenElement(30, "rect");
             builder.SetKey(i);
-            builder.AddAttribute(31, "class", css);
+            builder.AddAttribute(31, "class", "dx-heatmap-cell dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, ChartSeries.Key(point), point.Series) + tip.State(i));
             builder.AddAttribute(32, "x", F(x + 1));
             builder.AddAttribute(33, "y", F(y + 1));
             builder.AddAttribute(34, "width", F(Math.Max(0, cellW - 2)));
@@ -175,17 +193,10 @@ public sealed class DxHeatmap : ComponentBase
             builder.AddAttribute(37, "fill-opacity", F(opacity));
             builder.AddAttribute(38, "style", $"animation-delay:{i * 10}ms");
 
-            if (interactive)
+            bool titled = tip.Point(builder, 140, this, i, PointId(i), point, label, TooltipTemplate is not null);
+            if (tip.Selects)
             {
-                int captured = i;
-                builder.AddAttribute(39, "id", PointId(i));
-                builder.AddAttribute(140, "role", "button");
-                builder.AddAttribute(40, "aria-label", label);
                 ChartSeries.Pressed(builder, 240, Selected, ChartSeries.Key(point), point.Series);
-                builder.AddAttribute(41, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
-                builder.AddAttribute(42, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
-                builder.AddAttribute(43, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
-                titled = tip.Mark(builder, 143, i, point, label, TooltipTemplate is not null);
             }
 
             if (titled)
@@ -199,7 +210,7 @@ public sealed class DxHeatmap : ComponentBase
 
             if (ShowValues)
             {
-                Text(builder, x + (cellW / 2), y + (cellH / 2) + 3, "dx-heatmap-cell-value", ChartSeries.Num(point.Y), "middle");
+                Text(builder, x + (cellW / 2), y + (cellH / 2) + 3, "dx-heatmap-cell-value", Num(point.Y), "middle");
             }
         }
     }
@@ -222,34 +233,12 @@ public sealed class DxHeatmap : ComponentBase
 
     private string PointId(int index) => $"{chartId}-p{index}";
 
-    private async Task OnKeyDownAsync(KeyboardEventArgs args)
-    {
-        if (tip.Escape(args) || selection.MoveActive(args.Key, Points.Count))
-        {
-            StateHasChanged();
-            return;
-        }
-
-        if ((args.Key is "Enter" or " ") && selection.HasActive)
-        {
-            await SelectAsync(selection.ActiveIndex);
-        }
-    }
-
-    private Task SelectAsync(int index)
-    {
-        selection.SetActive(index, Points.Count);
-        return OnPointSelected.HasDelegate
-            ? OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, Points[index]))
-            : Task.CompletedTask;
-    }
+    private Task SelectAsync(int index, bool multi) =>
+        OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, Points[index]) { MultiSelect = multi });
 
     private Task HoverAsync(int index)
     {
-        selection.SetHovered(index);
         ChartPoint point = index >= 0 && index < Points.Count ? Points[index] : default;
-        return OnPointHovered.HasDelegate
-            ? OnPointHovered.InvokeAsync(new ChartPointEventArgs(index, point))
-            : Task.CompletedTask;
+        return OnPointHovered.InvokeAsync(new ChartPointEventArgs(index, point));
     }
 }

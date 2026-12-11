@@ -6,7 +6,7 @@
           Description="Excel and Word files parsed on the server by BlazorDX XlsxReader and DocxReader and rendered as semantic HTML, with no WebAssembly download.">
     @* htmx loads here, on the 3 pages that use it, rather than site-wide (see /privacy). It goes in
        PageMeta because a page shows only one HeadContent. *@
-    <script src="https://unpkg.com/htmx.org@2.0.3" integrity="sha384-0895/pl2MU10Hqc6jd4RvrthNlDiE9U1tWmX7WRESftEDRosgxNsQG/Ze9YMRzHq" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/htmx.org@2.0.11" integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg" crossorigin="anonymous"></script>
 </PageMeta>
 
 <h1>Static-SSR + HTMX document viewer</h1>
@@ -59,7 +59,7 @@ else
 }
 
 <h2>Usage</h2>
-<CodeBlock Code='@("<DxHtmxDocumentViewer Kind=\"HtmxDocumentKind.Excel\" Source=\"/files/book.xlsx\" />")' />
+<CodeBlock Code='@("<DxHtmxDocumentViewer Kind=\"HtmxDocumentKind.Excel\" Bytes=\"bytes\" Name=\"book.xlsx\" />")' />
 
 @code {
     [SupplyParameterFromQuery] public string? Kind { get; set; }

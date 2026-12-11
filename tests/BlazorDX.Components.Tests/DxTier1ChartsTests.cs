@@ -25,14 +25,18 @@ public sealed class DxTier1ChartsTests : AsyncBunitContext
 
     // ---- Waterfall: running-total math + an absolute "total" bar resets it ----
 
+    // DX-20, Power BI's model: every chart is one tab stop; with nothing to select, its bars are named images, not buttons.
     [Fact]
-    public void Waterfall_stays_a_decorative_img_with_no_handlers_wired()
+    public void Waterfall_with_no_handlers_wired_is_one_tab_stop_whose_bars_are_images()
     {
         IRenderedComponent<DxWaterfallChart> chart = Render<DxWaterfallChart>(p => p
             .Add(c => c.Points, new List<ChartPoint> { new(Category: "Start", Y2: 100), new(Category: "Add", Y: 20) }));
 
-        Assert.Equal("img", chart.Find("svg").GetAttribute("role"));
-        Assert.Empty(chart.FindAll("rect.dx-waterfall-rect[onclick]"));
+        Assert.Equal("application", chart.Find("svg").GetAttribute("role"));
+        Assert.Equal("0", chart.Find("svg").GetAttribute("tabindex"));
+        Assert.All(chart.FindAll("rect.dx-waterfall-rect"), r => Assert.Equal("img", r.GetAttribute("role")));
+        Assert.Equal(["Start: total 100", "Add: +20 (running total 120)"], chart.FindAll("rect.dx-waterfall-rect").Select(r => r.GetAttribute("aria-label")));
+        Assert.Empty(chart.FindAll("rect.dx-waterfall-rect[blazor\\:onclick]"));
     }
 
     [Fact]
@@ -58,6 +62,28 @@ public sealed class DxTier1ChartsTests : AsyncBunitContext
         Assert.Equal(200, selected.Value.Point.Y2);
     }
 
+    [Fact]
+    public void Waterfall_ShowValues_prints_each_change_above_its_bar()
+    {
+        using CultureScope _ = CultureScope.For("en-US");
+        IRenderedComponent<DxWaterfallChart> chart = Render<DxWaterfallChart>(p => p
+            .Add(c => c.Points, new List<ChartPoint>
+            {
+                new(Category: "Start", Y2: 4000), new(Category: "Gain", Y: 1250.5), new(Category: "Loss", Y: -6000), new(Category: "End", Y2: -749.5),
+            })
+            .Add(c => c.ShowValues, true));
+
+        var values = chart.FindAll("text.dx-bar-value");
+        Assert.Equal(["4,000", "+1,250.5", "-6,000", "-749.5"], values.Select(v => v.TextContent));
+        // A falling bar's too: 4 above its top edge, the highest at 16, so no label meets a bar, a connector or the chart's edge.
+        double[] tops = [.. chart.FindAll("rect.dx-waterfall-rect").Select(r => double.Parse(r.GetAttribute("y")!, CultureInfo.InvariantCulture))];
+        Assert.Equal(16, tops.Min());
+        Assert.Equal(tops.Select(y => y - 4), values.Select(v => double.Parse(v.GetAttribute("y")!, CultureInfo.InvariantCulture)));
+
+        chart.Render(p => p.Add(c => c.ShowValues, false));
+        Assert.Empty(chart.FindAll("text.dx-bar-value"));
+    }
+
     // ---- Bubble: Y2 sizes the dot, scaled into [MinRadius, MaxRadius] ----
 
     [Fact]
@@ -75,6 +101,24 @@ public sealed class DxTier1ChartsTests : AsyncBunitContext
         Assert.Equal(5, R(0), 3);      // Y2 = 0 -> min of the observed size range
         Assert.Equal(30, R(1), 3);     // Y2 = 100 -> max of the observed size range
         Assert.Equal(5, R(2), 3);      // no Y2 -> falls back to MinRadius
+    }
+
+    // DX-20: a bubble's label (its name, title and default tooltip) gives every field the bubble uses, its size (Y2) last.
+    // Its X and Y place it, so they show with a category too (Power BI: "the field name and value for each field used in
+    // the visual"), with FieldNames or without: the names are all they change.
+    [Fact]
+    public void Bubble_FieldNames_name_its_category_X_Y_and_size()
+    {
+        using CultureScope _ = CultureScope.Invariant();
+        Dictionary<ChartField, string> names = new() { [ChartField.Category] = "Store", [ChartField.X] = "Price", [ChartField.Y] = "Sales", [ChartField.Y2] = "Units" };
+        IRenderedComponent<DxBubbleChart> chart = Render<DxBubbleChart>(p => p
+            .Add(c => c.Points, new List<ChartPoint> { new(4.5, 820, Y2: 30), new(1, 2, Category: "Omaha", Y2: 7), new(3, 9) }));
+        IRenderedComponent<DxBubbleChart> named = Render<DxBubbleChart>(p => p
+            .Add(c => c.Points, chart.Instance.Points).Add(c => c.FieldNames, names));
+
+        Assert.Equal(["(4.5, 820): size 30", "Omaha (1, 2): size 7", "(3, 9)"], chart.FindAll("circle.dx-bubble-dot").Select(c => c.GetAttribute("aria-label")));
+        Assert.Equal(["Price: 4.5, Sales: 820, Units: 30", "Store: Omaha, Price: 1, Sales: 2, Units: 7", "Price: 3, Sales: 9"],
+            named.FindAll("circle.dx-bubble-dot").Select(c => c.GetAttribute("aria-label")));
     }
 
     [Fact]
@@ -107,6 +151,19 @@ public sealed class DxTier1ChartsTests : AsyncBunitContext
 
         Assert.Equal(3, chart.FindAll("rect.dx-heatmap-cell").Count);
         Assert.Equal(2, chart.FindAll("text.dx-heatmap-label").Count(t => t.GetAttribute("text-anchor") == "start"));   // 2 rows
+    }
+
+    // Without FieldNames a cell's name, title and default tooltip read as they did before DX-20: "row / column: value".
+    [Fact]
+    public void Heatmap_cell_reads_row_slash_column_without_FieldNames()
+    {
+        IRenderedComponent<DxHeatmap> chart = Render<DxHeatmap>(p => p
+            .Add(c => c.Points, new List<ChartPoint> { new(Category: "Mon", Series: "Team A", Y: 3), new(Category: "Tue", Series: "Team A", Y: 7) }));
+
+        Assert.Equal("Team A / Mon: 3", chart.Find("rect.dx-heatmap-cell").GetAttribute("aria-label"));
+        Assert.Equal("Team A / Mon: 3", chart.Find("rect.dx-heatmap-cell title").TextContent);
+        chart.Find("svg").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+        Assert.Equal("Team A / Mon: 3", chart.Find(".dx-chart-tip[role=tooltip]").TextContent);
     }
 
     [Fact]

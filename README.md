@@ -2,9 +2,9 @@
 
 ### 🌐 Live demo & docs → **[blazordx.com](https://blazordx.com)**
 
-> ⚠️ **Beta — not for production.** BlazorDX was built with substantial AI assistance, is
-> largely untested, and is published for **evaluation and testing only**. It is not designed
-> for production workloads. See [Status](#status).
+> ⚠️ **Beta — not for production.** BlazorDX was built with substantial AI assistance and is
+> published for **evaluation and testing only**. It is not designed for production workloads.
+> See [Status](#status).
 
 > Headless Blazor components for .NET 10, styled through CSS variables.
 > MIT-licensed. No reflection in the library's own code. C# components, with Rust compiled to WebAssembly for the grid's numeric work.
@@ -66,6 +66,34 @@ feature; the full set lives under `_content/BlazorDX.Components/`):
 
 The Rust `dx_grid.wasm` and the JS bridges ship inside the package as static web assets and
 load automatically, with no extra build tooling on the consumer side.
+
+### Render mode
+
+BlazorDX components need Interactive WebAssembly, or Interactive Auto once the page runs on
+WebAssembly. Their browser features (scrolling, focus, overlays, downloads, the clipboard, drag)
+run through small TypeScript bridges that only WebAssembly can call. Static SSR and prerendering
+draw the first view and need none of them. On Interactive Server the components render and take
+clicks and keys, but every browser feature does nothing, and each logs a warning the first time
+it is skipped:
+
+- `DxDataGrid`, `DxTreeGrid`, `DxVirtualize` and the editable `DxSpreadsheetViewer` show only their
+  first window of rows (31 with the grid's defaults) above blank space.
+- Exports and downloads save nothing: the grid's CSV, Excel and PDF, a chart's data, the spreadsheet
+  and Word editors, the image editor. A chart's SVG or PNG export reports failure, the grid's Copy
+  button reports a failure, and printing does nothing.
+- Overlays open and close, but none traps or returns focus, locks the page's scroll or closes on an
+  outside click; `DxDialog`, popovers and the command palette do not close on Escape. Menus, selects,
+  pickers and tooltips are not placed next to what opened them.
+- The grid does not scroll its active row into view, and focus does not move where a component
+  moves it. `DxHotkeys` does nothing.
+- `DxRichTextEditor` shows an empty surface that cannot format. What is typed never reaches its bound
+  value, and the first keystroke empties a value it was given. `DxImageEditor` draws nothing.
+- Dragging does nothing: `DxScheduler` appointments, `DxFileManager` items, a zoomable chart's pan.
+- `DxPowerBiReport` does not embed its report.
+
+To let your AI assistant look up components and parameters while it writes BlazorDX code, connect it
+to the docs' MCP server, `https://blazordx.com/mcp` (no sign-in). In Claude Code:
+`claude mcp add --transport http blazordx https://blazordx.com/mcp`.
 
 > **Packages:** `BlazorDX.Components` (styled, start here) · `BlazorDX.Primitives` (headless +
 > the source generator) · `BlazorDX.Interop` · `BlazorDX.Compute` · `BlazorDX.Security` ·
@@ -133,8 +161,8 @@ the other demos, and [COMPONENTS.md](https://github.com/logixrcorp/BlazorDX/blob
 
 ## Status
 
-> **Beta release.** This project was created with substantial assistance from AI systems and
-> has had only limited testing. Expect defects, gaps, and breaking changes. It is **not intended
+> **Beta release.** BlazorDX was built with substantial AI assistance and is published for
+> evaluation and testing only. Expect defects, gaps, and breaking changes. It is **not intended
 > for production use**. Treat it as a preview to evaluate and give feedback on.
 
 BlazorDX spans **100+ components** across overlays, inputs, navigation, the data-grid

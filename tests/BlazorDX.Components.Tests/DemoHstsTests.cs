@@ -12,14 +12,8 @@ public sealed class DemoHstsTests
     [Fact]
     public void The_demo_sends_hsts_for_a_year_with_subdomains()
     {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "BlazorDX.slnx")))
-        {
-            dir = dir.Parent;
-        }
-
-        Assert.NotNull(dir);
-        string program = File.ReadAllText(Path.Combine(dir!.FullName, "samples", "BlazorDX.Demo", "BlazorDX.Demo", "Program.cs"));
+        string program = File.ReadAllText(Path.Combine(
+            AuditChecklistDriftTests.RepositoryRoot(), "samples", "BlazorDX.Demo", "BlazorDX.Demo", "Program.cs"));
 
         Assert.Contains("o.MaxAge = TimeSpan.FromDays(365);", program, StringComparison.Ordinal);
         Assert.Contains("o.IncludeSubDomains = true;", program, StringComparison.Ordinal);

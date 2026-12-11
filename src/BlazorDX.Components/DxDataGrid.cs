@@ -819,7 +819,11 @@ public sealed class DxDataGrid<TRow> : DataGridPrimitive<TRow>
         builder.AddAttribute(402, "role", "gridcell");
         builder.AddAttribute(403, "aria-colspan", VisibleColumnCount);
         builder.AddAttribute(404, "aria-expanded", expanded ? "true" : "false");
-        builder.AddAttribute(405, "class", "dx-grid-group-cell");
+        builder.AddAttribute(405, "class", IsActiveGroup(groupIndex) ? "dx-grid-group-cell dx-grid-cell-active" : "dx-grid-group-cell");
+        if (IsActiveGroup(groupIndex))
+        {
+            builder.AddAttribute(406, "id", ActiveCellId);   // aria-activedescendant target
+        }
 
         builder.OpenElement(46, "span");
         builder.AddAttribute(47, "class", "dx-grid-group-toggle");

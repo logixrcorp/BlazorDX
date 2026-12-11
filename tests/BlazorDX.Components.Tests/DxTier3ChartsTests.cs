@@ -7,7 +7,7 @@ using Xunit;
 
 namespace BlazorDX.Components.Tests;
 
-/// <summary>The four parking-lot chart types: Network graph, Parallel coordinates, Word cloud, Chord diagram; and the keyboard marks they share with the Sankey, sunburst and treemap.</summary>
+/// <summary>The four parking-lot chart types: Network graph, Parallel coordinates, Word cloud, Chord diagram; and the keyboard marks of the word cloud and parallel coordinates.</summary>
 public sealed class DxTier3ChartsTests : AsyncBunitContext
 {
     // ---- DxNetworkGraph ----
@@ -24,6 +24,7 @@ public sealed class DxTier3ChartsTests : AsyncBunitContext
 
         Assert.Equal(3, chart.FindAll("circle.dx-network-node").Count);
         Assert.Equal(2, chart.FindAll("line.dx-network-edge").Count);
+        Assert.Equal(["A", "B", "C"], chart.FindAll("circle.dx-network-node").Select(n => n.GetAttribute("aria-label")));   // a name alone
     }
 
     [Fact]
@@ -37,7 +38,7 @@ public sealed class DxTier3ChartsTests : AsyncBunitContext
             .Add(c => c.Iterations, 20)
             .Add(c => c.OnNodeSelected, e => selected = e));
 
-        chart.FindAll("circle.dx-network-node[tabindex]")[1].Click();
+        chart.FindAll("circle.dx-network-node[role=button]")[1].Click();
 
         Assert.NotNull(selected);
         Assert.Equal("B", selected!.Value.Label);
@@ -62,6 +63,18 @@ public sealed class DxTier3ChartsTests : AsyncBunitContext
         Assert.Equal(2, chart.FindAll("polyline.dx-parallel-line").Count);
     }
 
+    // One axis draws no line, so the chart has no marks and cancels no key (ADR 0022).
+    [Fact]
+    public void ParallelCoordinates_with_one_axis_draws_no_line_and_cancels_no_key()
+    {
+        IRenderedComponent<DxParallelCoordinates> chart = Render<DxParallelCoordinates>(p => p
+            .Add(c => c.Axes, (List<string>)["X"])
+            .Add(c => c.Rows, (List<ParallelCoordinateRow>)[new("R1", [1]), new("R2", [2])]));
+
+        Assert.Empty(chart.FindAll("polyline"));
+        Assert.Null(chart.Find("svg").GetAttribute("data-dx-nav-keys"));
+    }
+
     [Fact]
     public void ParallelCoordinates_row_click_reports_it_when_wired()
     {
@@ -73,10 +86,11 @@ public sealed class DxTier3ChartsTests : AsyncBunitContext
             .Add(c => c.Rows, rows)
             .Add(c => c.OnRowSelected, e => selected = e));
 
-        chart.FindAll("polyline.dx-parallel-line[tabindex]")[1].Click();
+        chart.FindAll("polyline.dx-parallel-line[role=button]")[1].Click();
 
         Assert.NotNull(selected);
         Assert.Equal("R2", selected!.Value.Label);
+        Assert.Equal("R2, A: 3, B: 4", chart.FindAll("polyline.dx-parallel-line")[1].GetAttribute("aria-label"));   // its label, then each axis's value
     }
 
     // ---- DxWordCloud ----
@@ -108,70 +122,31 @@ public sealed class DxTier3ChartsTests : AsyncBunitContext
         Assert.True(FontSizeOf("big") > FontSizeOf("small"));
     }
 
+    // DX-20: the cloud is the one tab stop and its words buttons inside it, which the arrow keys reach largest first.
     [Fact]
     public void WordCloud_words_are_buttons_that_Enter_and_Space_select_when_wired()
     {
-        List<WordCloudEntry> words = [new("data", 100), new("chart", 60)];
+        List<WordCloudEntry> words = [new("chart", 60), new("data", 100)];
         WordCloudEntry? selected = null;
         IRenderedComponent<DxWordCloud> chart = Render<DxWordCloud>(p => p
             .Add(c => c.Words, words)
             .Add(c => c.OnWordSelected, w => selected = w));
+        void Press(string key) => chart.Find("svg").KeyDown(new KeyboardEventArgs { Key = key });
 
-        // Focusable buttons may not sit in an img (nested-interactive), so the svg is an application.
         Assert.Equal("application", chart.Find("svg").GetAttribute("role"));
-        IElement chartWord = chart.FindAll("text.dx-wordcloud-word").Single(t => t.TextContent.StartsWith("chart", StringComparison.Ordinal));
-        Assert.Equal("button", chartWord.GetAttribute("role"));
-        Assert.Equal("0", chartWord.GetAttribute("tabindex"));
-
-        chartWord.KeyDown(new KeyboardEventArgs { Key = " " });
-        Assert.Equal("chart", selected!.Value.Text);
-
-        selected = null;
-        chart.FindAll("text.dx-wordcloud-word").Single(t => t.TextContent.StartsWith("data", StringComparison.Ordinal))
-            .KeyDown(new KeyboardEventArgs { Key = "Enter" });
-        Assert.Equal("data", selected!.Value.Text);
-    }
-
-    [Fact]
-    public void WordCloud_without_a_handler_stays_one_img_with_no_focusable_words()
-    {
-        IRenderedComponent<DxWordCloud> chart = Render<DxWordCloud>(p => p.Add(c => c.Words, [new WordCloudEntry("data", 100)]));
-
-        Assert.Equal("img", chart.Find("svg").GetAttribute("role"));
-        Assert.Empty(chart.FindAll("[tabindex], [role=button]"));
-    }
-
-    // Every focusable chart mark is a role="button" that Enter and Space select. Space would also
-    // scroll the page: data-dx-nav-keys has the library's JS initializer cancel it (DX-16).
-    [Fact]
-    public void Every_focusable_mark_carries_the_nav_keys_marker()
-    {
-        ChartTreeNode tree = new("All", Children: [new("East", Children: [new("Boston", 3)]), new("West", 4)]);
-        AssertMarks(Render<DxWordCloud>(p => p.Add(c => c.Words, [new WordCloudEntry("data", 100)]).Add(c => c.OnWordSelected, _ => { })));
-        AssertMarks(Render<DxChordDiagram>(p => p
-            .Add(c => c.Nodes, [new ChordNode("A"), new ChordNode("B")]).Add(c => c.Links, [new ChordLink(0, 1, 5)]).Add(c => c.OnNodeSelected, _ => { })));
-        AssertMarks(Render<DxSankeyChart>(p => p
-            .Add(c => c.Nodes, [new SankeyNode("a", "A"), new SankeyNode("b", "B")]).Add(c => c.Links, [new SankeyLink("a", "b", 5)])
-            .Add(c => c.OnNodeSelected, _ => { })));
-        AssertMarks(Render<DxParallelCoordinates>(p => p
-            .Add(c => c.Axes, ["X", "Y"]).Add(c => c.Rows, [new ParallelCoordinateRow("R1", [1, 2])]).Add(c => c.OnRowSelected, _ => { })));
-        AssertMarks(Render<DxSunburst>(p => p.Add(c => c.Root, tree).Add(c => c.OnNodeSelected, _ => { })));
-        AssertMarks(Render<DxTreemap>(p => p.Add(c => c.Root, tree).Add(c => c.OnNodeSelected, _ => { })));
-        AssertMarks(Render<DxNetworkGraph>(p => p
-            .Add(c => c.Nodes, [new GraphNode("a", "A")]).Add(c => c.Edges, (List<GraphEdge>)[]).Add(c => c.Iterations, 5).Add(c => c.OnNodeSelected, _ => { })));
-    }
-
-    private static void AssertMarks<T>(IRenderedComponent<T> chart)
-        where T : IComponent
-    {
-        IReadOnlyList<IElement> marks = chart.FindAll("[tabindex]");
-        Assert.NotEmpty(marks);
-        Assert.All(marks, m =>
+        Assert.All(chart.FindAll("text.dx-wordcloud-word"), w =>
         {
-            Assert.Equal("button", m.GetAttribute("role"));
-            Assert.True(m.HasAttribute("data-dx-nav-keys"), $"{typeof(T).Name}: <{m.LocalName}> has no data-dx-nav-keys");
+            Assert.Equal("button", w.GetAttribute("role"));
+            Assert.Null(w.GetAttribute("tabindex"));
         });
-        Assert.Equal("application", chart.Find("svg").GetAttribute("role"));
+
+        Press("ArrowRight");
+        Press(" ");
+        Assert.Equal(words[1], selected);   // data, the largest, though listed second
+
+        Press("ArrowRight");
+        Press("Enter");
+        Assert.Equal(words[0], selected);
     }
 
     // ---- DxChordDiagram ----
@@ -187,6 +162,8 @@ public sealed class DxTier3ChartsTests : AsyncBunitContext
 
         Assert.Equal(3, chart.FindAll("path.dx-chord-arc").Count);
         Assert.Equal(2, chart.FindAll("path.dx-chord-ribbon").Count);
+        // An arc's value is the sum of the flows to and from its node, which its length shows; the ribbons that leave it follow.
+        Assert.Equal(["A: 10 (→ B: 10)", "B: 15 (→ C: 5)", "C: 5"], chart.FindAll("path.dx-chord-arc").Select(n => n.GetAttribute("aria-label")));
     }
 
     [Fact]
@@ -200,7 +177,7 @@ public sealed class DxTier3ChartsTests : AsyncBunitContext
             .Add(c => c.Links, links)
             .Add(c => c.OnNodeSelected, e => selected = e));
 
-        chart.FindAll("path.dx-chord-arc[tabindex]")[0].Click();
+        chart.FindAll("path.dx-chord-arc[role=button]")[0].Click();
 
         Assert.NotNull(selected);
         Assert.Equal("A", selected!.Value.Label);

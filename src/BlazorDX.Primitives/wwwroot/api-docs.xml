@@ -335,17 +335,17 @@
         <member name="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive">
             <summary>
             Headless roving-index selection/focus state for a discrete-mark chart (one bar, slice, radar
-            series, candle, or scatter dot per index). Geometry-agnostic by design: it only knows a point
+            vertex, candle, or scatter dot per index). Geometry-agnostic by design: it only knows a point
             count, not layout — the same state machine serves a categorical bar chart, an angular pie
             chart, and a polar radar chart alike, mirroring the WAI-ARIA roving-tabindex pattern already
-            used for the DataGrid, Scheduler, and Calendar active-cell models. Continuous/downsampled
-            charts (line, area) and the decorative sparkline are deliberately out of scope — thousands of
-            LTTB-selected points aren't discrete, keyboard-tabbable marks the way a bar or slice is; those
-            chart types are better served by a future zoom/pan interaction, not per-point selection.
+            used for the DataGrid, Scheduler, and Calendar active-cell models. The line and area charts
+            use it for the point the arrow keys make active and the point whose tooltip shows; per-point
+            selection stays out of scope there, as their thousands of downsampled points are not discrete
+            marks the way a bar or slice is. The decorative sparkline does not use it.
             </summary>
         </member>
         <member name="P:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.ActiveIndex">
-            <summary>The keyboard-focused point's index, or -1 when nothing has been focused yet.</summary>
+            <summary>The active point's index, or -1 when none is: before the first navigation key, and after <see cref="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.ClearActive"/> (Escape).</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.HoveredIndex">
             <summary>The pointer-hovered point's index, or -1 when nothing is hovered.</summary>
@@ -374,14 +374,32 @@
         <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.ShowActiveTip">
             <summary>Shows the tooltip for the active point, as the chart takes focus, unless one is open.</summary>
         </member>
-        <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.ShowTip(System.Int32)">
-            <summary>Shows the tooltip for a point that took focus itself (a chart whose marks are each a tab stop).</summary>
-        </member>
         <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.CloseTip">
             <summary>Closes the tooltip (Escape, blur, the pointer gone).</summary>
         </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.ClearActive">
+            <summary>
+            Leaves the points, as Escape leaves a Power BI visual's data points: no point is active, so Enter and Space
+            select nothing until the next navigation key or Ctrl+H makes the first point active again.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.ToggleTip(System.Int32)">
+            <summary>
+            Ctrl+H, as in Power BI: hides the active point's tooltip when it shows, else shows it, making the first point
+            active when none is (as the first arrow key does). Returns false, changing nothing, with no points.
+            </summary>
+        </member>
         <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.SetActive(System.Int32,System.Int32)">
-            <summary>Makes <paramref name="index"/> the active (focused) point directly, e.g. on click.</summary>
+            <summary>
+            Makes <paramref name="index"/> the active (focused) point directly, e.g. on click. An open tooltip moves to it,
+            unless the pointer rests on another: a click through a tooltip selects the point behind it.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.SetActive(System.Int32,System.Int32,System.Boolean)">
+            <summary>
+            As <see cref="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.SetActive(System.Int32,System.Int32)"/>. With <paramref name="byPointer"/> false (Enter or Space on the active
+            point) an open tooltip stays where it is, as the pointer may rest on it.
+            </summary>
         </member>
         <member name="M:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.ClampTo(System.Int32)">
             <summary>Re-anchors the active index into range after the point count changes (e.g. new data).</summary>
@@ -397,10 +415,10 @@
         </member>
         <member name="T:BlazorDX.Primitives.Charts.ChartZoomPrimitive">
             <summary>
-            Headless visible-domain state for a continuous chart's zoom/pan (line, area — the two chart
-            types <see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>'s doc comment names as "better served by a future
-            zoom/pan interaction, not per-point selection"). Tracks a [VisibleMin, VisibleMax] window
-            inside the full [DataMin, DataMax] domain. X-axis only: the visible Y range always covers the
+            Headless visible-domain state for one axis of a continuous chart's zoom/pan: the X window of the
+            line and area charts, and each axis of <see cref="T:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive"/> (scatter, bubble).
+            Tracks a [VisibleMin, VisibleMax] window inside the full [DataMin, DataMax] domain. The line and
+            area charts zoom X only: their visible Y range always covers the
             full dataset regardless of zoom level — the standard "zoom a time series" model narrows the
             X window while keeping Y stable so magnitude stays visually comparable across zoom levels.
             Geometry-agnostic — the caller decides whether the domain is real X units (line chart) or
@@ -450,6 +468,14 @@
             <summary>Convenience for keyboard arrow-key panning: shifts by <paramref name="fraction"/>
             of the current visible span (e.g. 0.1 = 10% per key press) — same clamping as
             <see cref="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.PanBy(System.Double)"/>. A negative fraction pans toward <see cref="P:BlazorDX.Primitives.Charts.ChartZoomPrimitive.DataMin"/>.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.Reveal(System.Double)">
+            <summary>
+            Brings <paramref name="value"/> into the visible window: when it lies outside, pans to centre it, as far as
+            <see cref="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.PanBy(System.Double)"/>'s clamping allows. Returns whether it panned: not for a value inside the window, nor for one
+            beyond the domain's edge where the window already is. A chart calls it when the keyboard makes a mark active that a
+            zoom or pan had left outside the view.
+            </summary>
         </member>
         <member name="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.Reset">
             <summary>Restores the full domain. Also what <see cref="M:BlazorDX.Primitives.Charts.ChartZoomPrimitive.SetDomain(System.Double,System.Double)"/> does on a genuine
@@ -1233,7 +1259,7 @@
             <summary>Maximum length for text fields (0 = unset).</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Forms.DxFieldAttribute.Pattern">
-            <summary>Validation/format regex for text fields.</summary>
+            <summary>Validation/format regex for text fields. The whole value must match, as with <c>[RegularExpression]</c>.</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Forms.DxFieldAttribute.Placeholder">
             <summary>Placeholder text for the rendered input.</summary>
@@ -2122,8 +2148,9 @@
             <summary>
             Footer and per-group aggregates for <see cref="T:BlazorDX.Primitives.Grid.DataGridPrimitive`1"/>. Kept in
             its own partial so the core grid file stays under the 1000-line cap (this is the
-            aggregation concern). Aggregates are computed over the in-memory <c>Items</c> via
-            the compute backend; they are not available in remote mode.
+            aggregation concern). Aggregates are computed via the compute backend over the rows
+            that pass the filters: the footer over all of them, each group header over its own.
+            In remote mode the server computes the group subtotals and there is no footer.
             </summary>
             <typeparam name="TRow">The row type, bound through a generated accessor.</typeparam>
              <summary>
@@ -2158,7 +2185,9 @@
              1000-line cap — this is the navigation concern, not the data concern.
             
              The active cell is addressed by a slot position (into the full, virtualized
-             slot list) plus a display-column position. Focus stays on the grid body and
+             slot list, whichever mode fills it: Items, a remote window or server groups) plus a
+             display-column position. A group header is a slot too, so the arrows reach it and
+             Right/Left open and close it. Focus stays on the grid body and
              the active cell is pointed to with <c>aria-activedescendant</c>, so navigation
              works regardless of which rows are currently realized in the DOM. When the
              active cell crosses the rendered window the grid scrolls it back into view.
@@ -2174,9 +2203,11 @@
             Server-side data binding for <see cref="T:BlazorDX.Primitives.Grid.DataGridPrimitive`1"/>. Kept in its own
             partial: when <see cref="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.DataSource"/> is set the grid enters <see cref="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.RemoteMode"/>,
             where it no longer holds all rows. It fetches only the virtualization window, caches
-            loaded rows by absolute index, and pushes sort/filter down to the source. Grouping,
-            aggregates, in-memory selection, and inline edit are in-memory features and are
-            disabled in remote mode.
+            loaded rows by absolute index, and pushes sort/filter down to the source. Exports and
+            Copy page through the source for every row that passes the filters, and keyboard
+            navigation walks the remote rows. In-memory grouping and footer aggregates, selection,
+            and inline edit are disabled in remote mode (an <see cref="T:BlazorDX.Primitives.Grid.IGridGroupDataSource`1"/>
+            groups and subtotals server-side).
             </summary>
             <typeparam name="TRow">The row type.</typeparam>
             <summary>
@@ -2203,7 +2234,7 @@
             <typeparam name="TRow">The row type, bound through a generated accessor.</typeparam>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.HasAggregations">
-            <summary>Whether an aggregate footer should render (grand totals; in-memory only).</summary>
+            <summary>Whether an aggregate footer should render (totals over the filtered rows; in-memory only).</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ShowGroupAggregates">
             <summary>
@@ -2223,7 +2254,9 @@
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.Items">
             <summary>
             The in-memory rows. Provide this for client-side data, or set
-            <see cref="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.DataSource"/> for server-side (remote) binding instead.
+            <see cref="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.DataSource"/> for server-side (remote) binding instead. A new list (or a change
+            in its length) is sorted and filtered as the grid is, and keeps the ticks and open details
+            only of the row objects it still holds; <see cref="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.SelectionChanged"/> reports a tick that went.
             </summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.Accessor">
@@ -2242,7 +2275,10 @@
             <summary>Column index to group rows by, or -1 for no grouping.</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.Aggregations">
-            <summary>Optional per-column aggregates to show in a footer (column index → statistic).</summary>
+            <summary>
+            Optional per-column aggregates (column index → statistic), over the rows that pass the filters:
+            the footer shows them over all of those rows, and each group header over its own.
+            </summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.Selectable">
             <summary>When true, a selection checkbox column is shown and rows can be selected.</summary>
@@ -2286,7 +2322,7 @@
             <summary>When true, a column chooser (show/hide columns) is available.</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ShowClipboard">
-            <summary>When true, a "Copy" action copies the selected rows (or all visible) as TSV.</summary>
+            <summary>When true, a "Copy" action copies the selected rows (or every row that passes the filters; a remote grid fetches them) as TSV.</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ShowFilterMenu">
             <summary>When true, each header offers an Excel-style distinct-value filter menu.</summary>
@@ -2477,29 +2513,34 @@
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.BuildCsv">
             <summary>
             Builds RFC 4180 CSV of the grid in display-column order over the currently
-            filtered rows in their sorted order. Cell text comes from the generated
+            filtered rows of <c>Items</c> in their sorted order. Cell text comes from the generated
             accessor — no reflection. Hidden columns, group headers, and aggregates are
-            excluded.
+            excluded. A remote grid holds only a window of rows; its export button
+            (<see cref="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ExportCsvAsync"/>) fetches every row from the data source.
             </summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ExportCsvAsync">
-            <summary>Generates the CSV and triggers a client-side download.</summary>
+            <summary>Generates the CSV of every row that passes the filters and triggers a client-side download.</summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.BuildSelectionTsv">
             <summary>
             Builds tab-separated text (header + rows) for the clipboard. Copies the
-            selected rows, or all visible rows when nothing is selected. Hidden columns
+            selected rows, or all visible rows of <c>Items</c> when nothing is selected. Hidden columns
             are excluded; tabs/newlines inside cells collapse to spaces.
             </summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.CopySelectionAsync">
-            <summary>Copies <see cref="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.BuildSelectionTsv"/> to the system clipboard, reporting a failure.</summary>
+            <summary>
+            Copies <see cref="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.BuildSelectionTsv"/> to the system clipboard, reporting a failure. A remote grid,
+            which has no selection, copies every row that passes the filters, fetched from the data source.
+            </summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.KeyboardNavigation">
             <summary>
             When true, the grid supports arrow-key cell navigation: arrows move the
             active cell, Home/End jump to the row edges, Ctrl+Home/End to the grid
-            corners, and PageUp/PageDown move by a viewport.
+            corners, and PageUp/PageDown move by a viewport. Up and Down also stop on
+            group headers, where Right opens a closed group and Left closes an open one.
             </summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ActiveCellId">
@@ -2508,14 +2549,20 @@
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ActiveRow">
             <summary>The original data-row index of the active cell, or -1 when none.</summary>
         </member>
+        <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ActiveGroup">
+            <summary>The group index of the active group header, or -1 when the active cell is not one.</summary>
+        </member>
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ActiveColumn">
             <summary>The display-column position of the active cell, or -1 when none.</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.HasActiveCell">
-            <summary>Whether keyboard navigation is on and an active cell currently exists.</summary>
+            <summary>Whether keyboard navigation is on and an active cell (or group header) currently exists.</summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.IsActiveCell(System.Int32,System.Int32)">
             <summary>Whether the cell at (row, display column) is the active cell.</summary>
+        </member>
+        <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.IsActiveGroup(System.Int32)">
+            <summary>Whether the header of group <paramref name="groupIndex"/> is the active cell.</summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ClampActiveCell">
             <summary>
@@ -2535,11 +2582,12 @@
             currently filtered rows in their sorted order. A cell prints what it shows, in
             its column's format, or its value where the column shows a character the PDF's font
             lacks; the CSV and Excel exports keep the value. Hidden columns, group headers, and
-            aggregates are excluded, as they are there.
+            aggregates are excluded, as they are there. It covers the rows of <c>Items</c>; a remote
+            grid's export button (<see cref="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ExportPdfAsync"/>) fetches its rows from the data source.
             </summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ExportPdfAsync">
-            <summary>Generates the PDF and triggers a client-side download.</summary>
+            <summary>Generates the PDF of every row that passes the filters and triggers a client-side download.</summary>
         </member>
         <member name="P:BlazorDX.Primitives.Grid.DataGridPrimitive`1.DataSource">
             <summary>A server-side data source. When set, the grid binds remotely (see remarks on the type).</summary>
@@ -2608,13 +2656,14 @@
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.BuildXlsx">
             <summary>
             Builds a real .xlsx workbook of the grid in display-column order over the
-            currently filtered rows in their sorted order. Cell text comes from the
+            currently filtered rows of <c>Items</c> in their sorted order. Cell text comes from the
             generated accessor — no reflection. Hidden columns, group headers, and
-            aggregates are excluded, matching the CSV export.
+            aggregates are excluded, matching the CSV export, and so is a remote grid's
+            data, which its export button (<see cref="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ExportXlsxAsync"/>) fetches.
             </summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.DataGridPrimitive`1.ExportXlsxAsync">
-            <summary>Generates the workbook and triggers a client-side download.</summary>
+            <summary>Generates the workbook of every row that passes the filters and triggers a client-side download.</summary>
         </member>
         <member name="T:BlazorDX.Primitives.Grid.GridRowAttribute">
             <summary>
@@ -2668,10 +2717,26 @@
             <summary>A requested sort key: the column's index and header, and direction.</summary>
         </member>
         <member name="T:BlazorDX.Primitives.Grid.GridColumnFilter">
-            <summary>A requested column text filter: the column's index and header, and the text.</summary>
+            <summary>
+            A requested column text filter: the column's index and header, and the text. It keeps the rows
+            whose column text contains <see cref="P:BlazorDX.Primitives.Grid.GridColumnFilter.Text"/>, case-insensitively, as the grid's own filter does,
+            or, when <see cref="P:BlazorDX.Primitives.Grid.GridColumnFilter.Exact"/> is set, the rows whose column text equals it.
+            </summary>
         </member>
         <member name="M:BlazorDX.Primitives.Grid.GridColumnFilter.#ctor(System.Int32,System.String,System.String)">
-            <summary>A requested column text filter: the column's index and header, and the text.</summary>
+            <summary>
+            A requested column text filter: the column's index and header, and the text. It keeps the rows
+            whose column text contains <see cref="P:BlazorDX.Primitives.Grid.GridColumnFilter.Text"/>, case-insensitively, as the grid's own filter does,
+            or, when <see cref="P:BlazorDX.Primitives.Grid.GridColumnFilter.Exact"/> is set, the rows whose column text equals it.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Grid.GridColumnFilter.Exact">
+            <summary>
+            When true, the filter keeps only the rows whose column text equals <see cref="P:BlazorDX.Primitives.Grid.GridColumnFilter.Text"/>, compared
+            as the source compares the column when it groups by it. The grid sets it on the filter that
+            scopes an expanded server group to its key, so that group "Alpha" does not also fetch
+            "Alphabet"'s rows, nor the blank group every row.
+            </summary>
         </member>
         <member name="T:BlazorDX.Primitives.Grid.GridDataRequest">
             <summary>
@@ -2760,8 +2825,9 @@
             A server-side data source that can also group. When a grid is bound to one of these and
             a group column is chosen, the grid asks the server for group summaries (key + count +
             aggregates) up front, then lazily fetches each group's rows through the inherited
-            <see cref="M:BlazorDX.Primitives.Grid.IGridDataSource`1.GetRowsAsync(BlazorDX.Primitives.Grid.GridDataRequest,System.Threading.CancellationToken)"/> — with the group's key added as a
-            filter on the grouped column — only when that group is expanded. So grouping and
+            <see cref="M:BlazorDX.Primitives.Grid.IGridDataSource`1.GetRowsAsync(BlazorDX.Primitives.Grid.GridDataRequest,System.Threading.CancellationToken)"/> — with the group's key added as an
+            <see cref="P:BlazorDX.Primitives.Grid.GridColumnFilter.Exact"/> filter on the grouped column — only when that group is
+            expanded. So grouping and
             subtotals scale to data far larger than memory.
             </summary>
             <typeparam name="TRow">The row type, bound through the generated accessor.</typeparam>
@@ -3969,8 +4035,8 @@
             Null means a single one-off interval.
             </param>
             <remarks>
-            The overlap-lane layout is computed in pure C# (the planned Rust overlap-lane kernel is not
-            wired up; the date math does not need it).
+            Events that overlap in time are laid out side by side in lanes, computed in pure C# (see
+            <see cref="P:BlazorDX.Primitives.Scheduling.ScheduledBlock.Lane"/>; the planned Rust overlap-lane kernel is not wired up and is not needed).
             </remarks>
         </member>
         <member name="M:BlazorDX.Primitives.Scheduling.SchedulerEvent.#ctor(System.String,System.DateTime,System.DateTime,System.String,System.String,System.Nullable{BlazorDX.Primitives.Scheduling.Recurrence})">
@@ -3993,8 +4059,8 @@
             Null means a single one-off interval.
             </param>
             <remarks>
-            The overlap-lane layout is computed in pure C# (the planned Rust overlap-lane kernel is not
-            wired up; the date math does not need it).
+            Events that overlap in time are laid out side by side in lanes, computed in pure C# (see
+            <see cref="P:BlazorDX.Primitives.Scheduling.ScheduledBlock.Lane"/>; the planned Rust overlap-lane kernel is not wired up and is not needed).
             </remarks>
         </member>
         <member name="P:BlazorDX.Primitives.Scheduling.SchedulerEvent.Title">
@@ -4106,6 +4172,13 @@
             with a real index are directly movable.
             </summary>
         </member>
+        <member name="P:BlazorDX.Primitives.Scheduling.ScheduledBlock.Lane">
+            <summary>Zero-based overlap lane in the day column: blocks that overlap in time sit side by side.</summary>
+        </member>
+        <member name="P:BlazorDX.Primitives.Scheduling.ScheduledBlock.LaneCount">
+            <summary>Lanes in this block's group of overlapping blocks (1 when it overlaps none); it takes 1/LaneCount of the
+            column's width.</summary>
+        </member>
         <member name="T:BlazorDX.Primitives.Scheduling.SchedulerPrimitive">
             <summary>
             Tier 1 headless scheduler. Computes the visible cells for the Week, Month, and
@@ -4181,7 +4254,8 @@
             Lays every event into one block per visible day it touches (Week/Day). A
             multi-day or midnight-crossing event yields a separate block on each day
             column it overlaps, with start/end clamped to that day's visible hour range.
-            Recurring seeds are expanded into their visible occurrences first.
+            Recurring seeds are expanded into their visible occurrences first. Blocks that
+            overlap in time get side-by-side lanes (<see cref="P:BlazorDX.Primitives.Scheduling.ScheduledBlock.Lane"/>), per day in start order.
             </summary>
         </member>
         <member name="M:BlazorDX.Primitives.Scheduling.SchedulerPrimitive.EventsOn(System.DateOnly)">
@@ -4354,6 +4428,23 @@
             Composite-formatting overload: <paramref name="english"/> is a composite format string
             (<c>"{0} of {1} columns"</c>) used both as the fallback and — deliberately — with the same
             argument order the resource entry must use, so a translator sees the same placeholders.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.NumberGroups">
+            <summary>Whether a typed number's group separators sit where its culture writes them.</summary>
+            <remarks>
+            .NET's parser takes a group separator anywhere before the decimal point, so a German "12.5" parses as 125 and an English
+            "1,5" as 15: the decimal point of another culture, read as a number ten or a thousand times too big. A separator counts
+            only in the first run of digits, between groups of the culture's sizes (3, or India's 3 then 2s).
+            </remarks>
+        </member>
+        <member name="M:BlazorDX.NumberGroups.Fit(System.String,System.String,System.Int32[])">
+            <summary>Whether every <paramref name="group"/> separator between two digits of <paramref name="text"/> fits <paramref name="sizes"/>.</summary>
+        </member>
+        <member name="M:BlazorDX.NumberGroups.Fit(System.String,System.Globalization.NumberFormatInfo)">
+            <summary>
+            Whether <paramref name="text"/> fits both a number's and a price's grouping in <paramref name="format"/>: .NET's
+            parser takes either (Austria groups 182 000 as a number and 182.000 as a price).
             </summary>
         </member>
     </members>

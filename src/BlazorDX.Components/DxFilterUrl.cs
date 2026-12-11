@@ -23,6 +23,10 @@ public sealed class DxFilterUrl : ComponentBase, IDisposable
 {
     private const string DefaultName = "filter";
 
+    // The queries written whose LocationChanged is still to come, oldest first: on Blazor Server it
+    // takes a round trip, and Nav.Uri is behind until then.
+    // ponytail: each DxFilterUrl knows only its own, so two on a page that write in one round trip lose one's filters.
+    private readonly List<string> writes = [];
     private FilterState? subscribed;
     private string path = string.Empty;
     private bool rendered;
@@ -114,17 +118,23 @@ public sealed class DxFilterUrl : ComponentBase, IDisposable
         // load, one server GET per change; switch to history.replaceState through JS interop if that
         // load ever shows.
         string query = subscribed.ToQuery();
-        if (query != (QueryOf(Nav.Uri) ?? string.Empty))
+        if (query != (writes.LastOrDefault() ?? QueryOf(Nav.Uri) ?? string.Empty))
         {
+            writes.Add(query);
             Nav.NavigateTo(Nav.GetUriWithQueryParameter(Name, query.Length == 0 ? null : query), replace: true);
         }
     }
 
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(() => Read(e));
+
+    private void Read(LocationChangedEventArgs e)
     {
-        if (PathOf(e.Location) == path)
+        string? query = QueryOf(e.Location);
+        int own = e.IsNavigationIntercepted ? -1 : writes.IndexOf(query ?? string.Empty);   // a link is never our own write
+        writes.RemoveRange(0, own + 1);
+        if (PathOf(e.Location) == path && (own < 0 || writes.Count == 0))   // else a newer write has replaced it: reading it would undo that one
         {
-            _ = InvokeAsync(() => subscribed?.LoadQuery(QueryOf(e.Location), Fields));
+            subscribed?.LoadQuery(query, Fields);
         }
     }
 

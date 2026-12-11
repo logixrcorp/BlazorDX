@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using Xunit;
 
@@ -45,14 +46,16 @@ public sealed class ComboChartE2ETests(PlaywrightFixture fx)
         IPage page = await fx.NewPageAsync();
         await page.GotoAsync($"{fx.BaseUrl}/charts-multi?dir=rtl", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60_000 });
 
-        // [minus x, first digit x, label's right edge, its bar's left edge]; BuildHorizontal emits category, bar, value.
+        // [minus x, first digit x, label's right edge, its bar's left edge]; its bar is the one in its row.
         double[] at = await page.EvaluateAsync<double[]>(
             """
             () => {
               const label = [...document.querySelectorAll('.dx-bar-value')].find(t => t.textContent.startsWith('-'));
-              const box = label.getBBox();
+              const box = label.getBBox(), y = label.y.baseVal.getItem(0).value;
+              const bar = [...label.ownerSVGElement.querySelectorAll('rect.dx-bar-rect')]
+                .find(r => r.y.baseVal.value <= y && y <= r.y.baseVal.value + r.height.baseVal.value);
               return [label.getStartPositionOfChar(0).x, label.getStartPositionOfChar(1).x,
-                      box.x + box.width, label.previousElementSibling.x.baseVal.value];
+                      box.x + box.width, bar.x.baseVal.value];
             }
             """);
 
@@ -101,6 +104,42 @@ public sealed class ComboChartE2ETests(PlaywrightFixture fx)
         }
     }
 
+    // Under RTL the plot is mirrored and its first category is at the right, so ArrowLeft moves to the next mark, which is
+    // drawn to the left, and ArrowRight back: each arrow moves the active mark the way it points (BlazorDX.Components.lib.module.js).
+    [SkippableTheory]
+    [InlineData("ltr")]
+    [InlineData("rtl")]
+    public async Task The_arrow_keys_move_the_active_mark_the_way_they_point(string dir)
+    {
+        Skip.IfNot(fx.Ready, fx.SkipReason);
+        IPage page = await fx.NewPageAsync();
+        try
+        {
+            await page.GotoInteractiveAsync($"{fx.BaseUrl}/charts-multi?dir={dir}", ".dx-combo-plot[role=application]");
+            ILocator plot = page.Locator(".dx-combo-plot[role=application]").First;
+            const string ActiveX = "() => { const r = document.querySelector('.dx-combo-plot .dx-chart-mark-active').getBoundingClientRect(); return r.x + (r.width / 2); }";
+            string next = dir == "rtl" ? "ArrowLeft" : "ArrowRight", back = dir == "rtl" ? "ArrowRight" : "ArrowLeft";
+
+            await plot.FocusAsync();
+            await page.Keyboard.PressAsync("Home");
+            await Assertions.Expect(plot).ToHaveAttributeAsync("aria-activedescendant", new Regex("."));
+            string first = (await plot.GetAttributeAsync("aria-activedescendant"))!;
+            double firstX = await page.EvaluateAsync<double>(ActiveX);
+
+            await page.Keyboard.PressAsync(next);
+            await Assertions.Expect(plot).Not.ToHaveAttributeAsync("aria-activedescendant", first);
+            double nextX = await page.EvaluateAsync<double>(ActiveX);
+            Assert.True(dir == "rtl" ? nextX < firstX : nextX > firstX, $"{next} moved the active mark from x {firstX} to {nextX}");
+
+            await page.Keyboard.PressAsync(back);
+            await Assertions.Expect(plot).ToHaveAttributeAsync("aria-activedescendant", first);
+        }
+        finally
+        {
+            await PlaywrightFixture.CloseAsync(page);
+        }
+    }
+
     // SVG text takes the page's direction, which flips the edge text-anchor "start" and "end" name, so a
     // label placed by one edge ran the other way: over its marks or off the chart. dx-chart.css swaps those
     // anchors under :dir(rtl) (DX-6, DX-14). No chart on these pages mirrors its SVG, so under RTL every
@@ -121,7 +160,10 @@ public sealed class ComboChartE2ETests(PlaywrightFixture fx)
             IPage page = await fx.NewPageAsync();
             try
             {
-                await page.GotoAsync($"{fx.BaseUrl}{route}?dir={dirs[d]}", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60_000 });
+                // The client render, once the draw-ins it started end: Chromium measures a text under a running transform
+                // differently (a word cloud's last word 1.6 px narrower), and a slow runner at NetworkIdle shows the prerender.
+                // A chart that renders again after an async compute (histogram, box plot) may still animate; its marks hold no text.
+                await page.GotoInteractiveAsync($"{fx.BaseUrl}{route}?dir={dirs[d]}", ".dx-chart-svg");
                 boxes[d] = await page.EvaluateAsync<string[]>(
                     "() => [...document.querySelectorAll('svg text')].map(t => { const b = t.getBBox(); return [t.textContent, b.x, b.width].join('|'); })");
             }

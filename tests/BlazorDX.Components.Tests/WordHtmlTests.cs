@@ -462,6 +462,29 @@ public sealed class WordHtmlTests
         Assert.Equal("image/png", image.ContentType);   // coerced away from text/html
     }
 
+    [Fact]
+    public void ToHtml_escapes_every_model_string_it_writes_into_an_attribute()
+    {
+        // DI-08: a .docx font name and a FromHtml image type reach style="..." and src="..." as-is.
+        const string Breakout = "x\" onmouseover=alert(1) x=\"><img src=x onerror=alert(2)>";
+        WordDocument doc = new([
+            new WordParagraph([new WordRun("hi", Color: Breakout, Highlight: Breakout, FontFamily: Breakout)]),
+            new WordTable([new WordTableRow([new WordTableCell([new WordRun("c")], Shading: Breakout)])]),
+            new WordImage([1, 2], "image/x\" onerror=\"alert(3)"),
+        ]);
+        string fromHtml = WordHtml.ToHtml(WordHtml.FromHtml(
+            "<img src='data:image/x\" onerror=\"alert(4)\" x=\";base64,AAAA'>"));
+        string fromDocx = WordHtml.ToHtml(DocxReader.Read(DocxWriter.Write(new WordDocument([
+            new WordParagraph([new WordRun("hi", FontFamily: Breakout)])]))));
+
+        foreach (string html in new[] { WordHtml.ToHtml(doc), fromHtml, fromDocx })
+        {
+            AngleSharp.Dom.IDocument dom = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+            Assert.DoesNotContain(dom.All.SelectMany(e => e.Attributes), a => a.Name.StartsWith("on", StringComparison.Ordinal));
+            Assert.True(dom.QuerySelectorAll("img").Length <= 1, html);
+        }
+    }
+
     // ------------------------------------------------------------------
     // helpers
     // ------------------------------------------------------------------

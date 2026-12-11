@@ -24,6 +24,7 @@
   border-radius: var(--dx-radius, 8px);
   background: var(--dx-surface, #ffffff);
 }
+.dx-map-svg:focus { outline: none; }   /* Chromium's frame after a mouse click */
 .dx-map-svg:focus-visible {
   outline: 2px solid var(--dx-accent, #2563eb);
   outline-offset: 2px;
@@ -36,7 +37,6 @@
   stroke: var(--dx-text-muted, #475569);
   stroke-width: 0.75;
   stroke-linejoin: round;
-  cursor: pointer;
 }
 .dx-map-region.dx-map-none,
 .dx-map-tile.dx-map-none {
@@ -47,6 +47,9 @@
   fill-opacity: 0.55;
   stroke: var(--dx-surface, #ffffff);
   stroke-width: 1.5;
+}
+/* The pointer cursor only where a click selects the shape (OnSelected): a click on an image does nothing. */
+:is(.dx-map-region, .dx-map-tile, .dx-map-point)[role="button"] {
   cursor: pointer;
 }
 
@@ -119,6 +122,7 @@
   block-size: 12px;
   background: var(--dx-map-fill);
   border: 1px solid var(--dx-text-muted, #475569);
+  forced-color-adjust: none;   /* as the regions it stands for */
 }
 .dx-map-swatch.dx-map-none {
   border-style: dashed;
@@ -203,4 +207,23 @@
 }
 .dx-map-zoom-level {
   font-variant-numeric: tabular-nums;
+}
+
+/* A shape's tooltip, as dx-chart.css draws it, for a page that links only this file: fixed beside its
+   shape by the positioning bridge, and hidden until it is placed. */
+.dx-chart-tip {
+  position: fixed;
+  z-index: 1100;
+  max-inline-size: min(20rem, calc(100vw - 16px));
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  background: var(--dx-surface, #ffffff);
+  color: var(--dx-text, #0f172a);
+  border: 1px solid var(--dx-text-muted, #475569);
+  border-radius: var(--dx-radius, 8px);
+  box-shadow: var(--dx-shadow, 0 12px 32px rgba(15, 23, 42, 0.22));
+}
+.dx-chart-tip-pending {
+  visibility: hidden;
 }

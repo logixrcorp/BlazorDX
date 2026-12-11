@@ -259,9 +259,10 @@ public static class FunctionLibrary
                     return value;
                 }
 
-                // Text that is neither a number nor TRUE/FALSE is ignored, as in Excel.
-                if (value.Kind == CellValueKind.Text &&
-                    !Coercion.TryToBool(value, out _, out _))
+                // Empty cells, and text that is neither a number nor TRUE/FALSE, are ignored,
+                // as in Excel.
+                if (value.Kind == CellValueKind.Blank ||
+                    (value.Kind == CellValueKind.Text && !Coercion.TryToBool(value, out _, out _)))
                 {
                     continue;
                 }

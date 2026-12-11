@@ -79,7 +79,7 @@ internal static class ChartSeries
     /// <summary>
     /// A <c>ul</c> of toggle buttons. <paramref name="dash"/> per entry: <c>null</c> draws a square
     /// swatch (a bar series), a pattern draws a short line in it (a line series). In a tooltip
-    /// (<paramref name="inTooltip"/>) the buttons take the pointer but are no tab stop (<see cref="LegendButton"/>).
+    /// (<paramref name="inTooltip"/>) the buttons are no tab stop (<see cref="LegendButton"/>) and take no press (dx-chart.css).
     /// </summary>
     public static void RenderLegend(
         RenderTreeBuilder builder, object receiver, IReadOnlyList<(string Key, string Label, string Color, string? Dash)> entries,
@@ -142,6 +142,7 @@ internal static class ChartSeries
     /// <summary>
     /// A legend button inside another chart's tooltip: <c>tabindex="-1"</c>, since the panel never takes
     /// focus (WCAG 2.4.3); Tab from the chart would land in it, and the chart's blur then removes it.
+    /// dx-chart.css lets it take no press either, which would move focus into the panel the same way.
     /// </summary>
     public static void LegendButton(RenderTreeBuilder builder, int sequence, bool inTooltip)
     {
@@ -150,6 +151,21 @@ internal static class ChartSeries
             builder.AddAttribute(sequence, "tabindex", "-1");
         }
     }
+
+    /// <summary>
+    /// A chart's selection of the app's own record, <paramref name="item"/> of a mark: the callback that passes the record
+    /// alone, then <c>OnSelected</c>, which also says whether Ctrl was held. Null where neither is wired, so the marks are
+    /// no buttons.
+    /// </summary>
+    public static Func<int, bool, Task>? Select<T>(EventCallback<T> plain, EventCallback<ChartItemEventArgs<T>> onSelected, Func<int, T> item) =>
+        plain.HasDelegate || onSelected.HasDelegate
+            ? async (i, multi) =>
+            {
+                T chosen = item(i);
+                await plain.InvokeAsync(chosen);
+                await onSelected.InvokeAsync(new ChartItemEventArgs<T>(chosen) { MultiSelect = multi });
+            }
+            : null;
 
     /// <summary>Flips <paramref name="key"/>'s membership of <paramref name="hidden"/> and raises the callback.</summary>
     public static Task ToggleAsync(
@@ -242,13 +258,52 @@ internal static class ChartSeries
     /// A value as a mark's label and default tooltip read it, in the reader's culture ("3,450.5",
     /// "3.450,5"), as <c>Percent</c> and the map's values are; never <c>F</c>, the invariant coordinate format.
     /// </summary>
-    public static string Num(double v) => v.ToString("#,0.##", CultureInfo.CurrentCulture);
+    public static string Num(double v) => Num(v, null, null);
+
+    /// <summary>
+    /// A value in a chart's <c>ValueFormat</c> and <c>Culture</c>: a null or blank <paramref name="format"/> is
+    /// <c>#,0.##</c>, a null <paramref name="culture"/> the current culture.
+    /// </summary>
+    public static string Num(double v, string? format, CultureInfo? culture) =>
+        v.ToString(string.IsNullOrWhiteSpace(format) ? "#,0.##" : format, culture ?? CultureInfo.CurrentCulture);
 
     /// <summary>A number standing in for a category's name (an unlabelled line or area point's X): the culture's decimal separator, no grouping, so a year reads "2020".</summary>
     public static string Name(double v) => v.ToString("0.##", CultureInfo.CurrentCulture);
 
     /// <summary>An (x, y) pair, split by the culture's list separator: "(4.5, 820)", "(4,5; 820)".</summary>
-    public static string Pair(double x, double y) => $"({Num(x)}{CultureInfo.CurrentCulture.TextInfo.ListSeparator} {Num(y)})";
+    public static string Pair(double x, double y) => Pair(x, y, null, null);
+
+    /// <summary>An (x, y) pair with y in <paramref name="yFormat"/> (see <see cref="Num(double, string?, CultureInfo?)"/>), x in <c>#,0.##</c>, both in <paramref name="culture"/>.</summary>
+    public static string Pair(double x, double y, string? yFormat, CultureInfo? culture) =>
+        $"({Num(x, null, culture)}{(culture ?? CultureInfo.CurrentCulture).TextInfo.ListSeparator} {Num(y, yFormat, culture)})";
+
+    /// <summary>
+    /// A mark's label, which its name, title and default tooltip show: the values of the fields it uses, its measure
+    /// last, a null value being a field it does not use (no series). Without <paramref name="names"/> it reads
+    /// "S1, East: 10" as before; with a chart's <c>FieldNames</c> each value follows its field's name, as in Power BI's
+    /// default tooltip ("Product: S1, Region: East, Sales: 10"), a field the map leaves out shows its value alone, and an
+    /// empty value is left out, as a null one is (a point with no category reads "Sales: 10", not "Region: , Sales: 10").
+    /// A mark with one field and no measure (a network node: its name) reads as that value alone. A name and its value
+    /// are joined as the reader's language writes it (<see cref="Named"/>: French spaces the colon).
+    /// </summary>
+    public static string Label(
+        DxStrings<DxChartResources> s, IReadOnlyDictionary<ChartField, string>? names, params ReadOnlySpan<(ChartField Field, string? Value)> fields)
+    {
+        List<string> parts = [];
+        foreach ((ChartField field, string? value) in fields)
+        {
+            if (value is not null && (names is null || value.Length > 0))
+            {
+                parts.Add(names is not null && names.TryGetValue(field, out string? name) ? Named(s, name, value) : value);
+            }
+        }
+
+        return names is null && parts.Count > 1 ? $"{string.Join(", ", parts[..^1])}: {parts[^1]}" : string.Join(", ", parts);
+    }
+
+    // S, as a chart names its own: LocalizedStringConsistencyTests reads S["Key", "English"] call sites.
+    /// <summary>A field's name and its value, "Sales: 10", or "Ventes : 10" in French.</summary>
+    public static string Named(DxStrings<DxChartResources> S, string name, string value) => S["ChartFieldValue", "{0}: {1}", name, value];
 
     private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 

@@ -393,7 +393,8 @@ public sealed class DxFileManager : FileManagerPrimitive, IAsyncDisposable
 
     private async Task HandleUploadAsync(InputFileChangeEventArgs args)
     {
-        IReadOnlyList<IBrowserFile> files = args.GetMultipleFiles();
+        // Every picked file: GetMultipleFiles() stops at 10 and throws past it (CO-05).
+        IReadOnlyList<IBrowserFile> files = args.GetMultipleFiles(args.FileCount);
         AnnounceUpload(files.Count, SelectedFolder);
         await FocusStatusAsync();
         if (OnUpload.HasDelegate)

@@ -10,8 +10,8 @@ public static partial class WordHtml
 {
     /// <summary>
     /// Serializes a <see cref="WordDocument"/> to clean semantic HTML. Every block becomes
-    /// a real element and all text is HTML-escaped, so the result is safe to load directly
-    /// into a <c>contentEditable</c> surface.
+    /// a real element and all text and every attribute value is HTML-escaped, so the result is
+    /// safe to load directly into a <c>contentEditable</c> surface.
     /// </summary>
     /// <param name="document">The document model to serialize.</param>
     /// <returns>The HTML markup; an empty string for a document with no blocks.</returns>
@@ -47,8 +47,9 @@ public static partial class WordHtml
 
     private static void AppendImage(StringBuilder sb, WordImage image)
     {
-        sb.Append("<img src=\"data:").Append(image.ContentType).Append(";base64,")
-          .Append(Convert.ToBase64String(image.Data)).Append("\" alt=\"");
+        sb.Append("<img src=\"data:");
+        AppendEscaped(sb, image.ContentType);
+        sb.Append(";base64,").Append(Convert.ToBase64String(image.Data)).Append("\" alt=\"");
         AppendEscaped(sb, image.AltText ?? string.Empty);
         sb.Append('"');
         if (image.Width > 0)
@@ -176,7 +177,7 @@ public static partial class WordHtml
 
                 string shade = string.IsNullOrEmpty(cell.Shading)
                     ? string.Empty
-                    : " style=\"background-color:" + cell.Shading + ";\"";
+                    : " style=\"background-color:" + Escaped(cell.Shading) + ";\"";
                 string span = cell.ColSpan > 1
                     ? " colspan=\"" + cell.ColSpan.ToString(CultureInfo.InvariantCulture) + "\""
                     : string.Empty;
@@ -256,17 +257,17 @@ public static partial class WordHtml
                 sb.Append("<span style=\"");
                 if (!string.IsNullOrEmpty(run.Color))
                 {
-                    sb.Append("color:").Append(run.Color).Append(';');
+                    sb.Append("color:").Append(Escaped(run.Color)).Append(';');
                 }
 
                 if (!string.IsNullOrEmpty(run.Highlight))
                 {
-                    sb.Append("background-color:").Append(run.Highlight).Append(';');
+                    sb.Append("background-color:").Append(Escaped(run.Highlight)).Append(';');
                 }
 
                 if (!string.IsNullOrEmpty(run.FontFamily))
                 {
-                    sb.Append("font-family:").Append(run.FontFamily).Append(';');
+                    sb.Append("font-family:").Append(Escaped(run.FontFamily)).Append(';');
                 }
 
                 if (run.FontSizePoints is > 0 and double pt)
@@ -316,9 +317,16 @@ public static partial class WordHtml
         }
     }
 
-    // HTML text escaping. & < > are escaped always; " is escaped too so the same routine
-    // is safe in an attribute context if reused. Control chars XML 1.0 forbids are dropped
-    // (tab/newline/return kept), matching DocxWriter's escaper.
+    private static string Escaped(string value)
+    {
+        StringBuilder sb = new();
+        AppendEscaped(sb, value);
+        return sb.ToString();
+    }
+
+    // HTML text escaping. & < > are escaped always; " is escaped too, so the same routine
+    // escapes every model string written into an attribute (DI-08). Control chars XML 1.0
+    // forbids are dropped (tab/newline/return kept), matching DocxWriter's escaper.
     private static void AppendEscaped(StringBuilder sb, string value)
     {
         foreach (char c in value)

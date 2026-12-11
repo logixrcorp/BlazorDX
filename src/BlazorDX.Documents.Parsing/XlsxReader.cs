@@ -51,11 +51,11 @@ public static class XlsxReader
     // the dense row would pre-pad that many cells — so such a reference is treated as invalid.
     private const int MaxColumns = 16384;
 
-    // Upper bound on cells materialized for one sheet. With columns clamped to MaxColumns a single
-    // row can't blow up, but rows × up-to-16384 still multiplies; this fails a hostile sheet cleanly
-    // rather than exhausting memory. ~16M cells is generous for a viewer and bounds the backing
-    // arrays to tens of MB.
-    private const long MaxCellsPerSheet = 16L * 1024 * 1024;
+    // Upper bound on cells materialized for the whole workbook. With columns clamped to MaxColumns a
+    // single row can't blow up, but rows × up-to-16384 still multiplies, and so do sheets: one value
+    // at XFD in each of 1,024 rows is 16M cells (about 270 MB) from a 7 KB part, and a budget per
+    // sheet let every extra sheet add that again. ~16M cells is generous for a viewer.
+    private const long MaxCells = 16L * 1024 * 1024;
 
     private static readonly XmlReaderSettings ReaderSettings = new()
     {
@@ -138,11 +138,21 @@ public static class XlsxReader
         IReadOnlyList<(string Name, string RelId)> sheetRefs = ReadWorkbookSheets(zip);
 
         List<Worksheet> sheets = new(sheetRefs.Count);
+        HashSet<ZipArchiveEntry> parts = [];
+        long cells = 0;
         foreach ((string name, string relId) in sheetRefs)
         {
             string? partPath = relId.Length != 0 && relationships.TryGetValue(relId, out string? p) ? p : null;
             ZipArchiveEntry? entry = partPath is null ? null : zip.GetEntry(partPath);
-            sheets.Add(ReadWorksheet(name, entry, sharedStrings, cachedValues));
+
+            // Excel gives every sheet its own part; one part listed as many sheets only multiplies cells.
+            if (entry is not null && !parts.Add(entry))
+            {
+                throw new InvalidDataException(
+                    $"xlsx sheet '{name}' reuses the part '{entry.FullName}' of an earlier sheet and was rejected.");
+            }
+
+            sheets.Add(ReadWorksheet(name, entry, sharedStrings, cachedValues, ref cells));
         }
 
         return new Workbook(sheets);
@@ -299,16 +309,22 @@ public static class XlsxReader
 
     // Parses one worksheet part into a dense, padded grid. A missing/empty part
     // yields an empty sheet (no rows, zero columns) so the model stays well-formed.
-    private static Worksheet ReadWorksheet(string name, ZipArchiveEntry? entry, IReadOnlyList<string> sharedStrings, bool cachedValues)
+    // totalCells counts the whole workbook's cells, against MaxCells: the cells streamed in while
+    // reading, then the padded grid this sheet keeps.
+    private static Worksheet ReadWorksheet(
+        string name, ZipArchiveEntry? entry, IReadOnlyList<string> sharedStrings, bool cachedValues, ref long totalCells)
     {
         if (entry is null)
         {
             return new Worksheet(name, [], 0);
         }
 
+        long earlierSheets = totalCells;
+        InvalidDataException OverBudget() =>
+            new($"xlsx workbook exceeds the {MaxCells}-cell limit at sheet '{name}' and was rejected.");
+
         // Read every <row> as a dense, left-anchored list of cell strings.
         List<List<string>> rows = [];
-        long totalCells = 0;
 
         using Stream content = OpenChecked(entry);
         using XmlReader reader = XmlReader.Create(content, ReaderSettings);
@@ -324,10 +340,9 @@ public static class XlsxReader
 
             List<string> row = ReadRow(reader, sharedStrings, cachedValues);
             totalCells += row.Count;
-            if (totalCells > MaxCellsPerSheet)
+            if (totalCells > MaxCells)
             {
-                throw new InvalidDataException(
-                    $"xlsx sheet '{name}' exceeds the {MaxCellsPerSheet}-cell limit and was rejected.");
+                throw OverBudget();
             }
 
             rows.Add(row);
@@ -361,6 +376,14 @@ public static class XlsxReader
                     usedColumns = lastValue + 1;
                 }
             }
+        }
+
+        // Padding can build far more cells than were read: 10,000 empty <row/>s and one value at XFD
+        // are 914 bytes but 164M padded cells. So charge the padded grid before building it.
+        totalCells = earlierSheets + ((long)usedRows * usedColumns);
+        if (totalCells > MaxCells)
+        {
+            throw OverBudget();
         }
 
         // Drop trailing all-empty rows, then square every remaining row to the used width

@@ -31,8 +31,12 @@ That one descriptor:
 - projects as an AI tool via `FormTool` / `FormAiTool<T>`.
 
 DataAnnotations models work too: a model annotated only with `[Required]`, `[Range]`,
-`[StringLength]`, `[EmailAddress]`, `[Display]`, and `IValidatableObject` becomes a tool by
-adding the single class-level `[DxFormModel]`.
+`[StringLength]` (with `MinimumLength`), `[MaxLength]`, `[MinLength]`, `[RegularExpression]`,
+`[EmailAddress]`, `[Display]`, and `IValidatableObject` becomes a tool by adding the single
+class-level `[DxFormModel]`. A pattern must match the whole value, as `RegularExpressionAttribute`
+requires, and an attribute's `ErrorMessage` is kept. Any other validation attribute on a field
+(`[Url]`, `[Phone]`, `[Compare]`, `[CreditCard]`, a custom one, a `[Range]` over a `Type`) runs
+through DataAnnotations itself, after the field's own checks pass.
 
 ## Projecting a model to a tool
 
@@ -435,7 +439,7 @@ evaluator reads a flat scalar value with no dotted-path traversal, and this pass
 ### Input validation is the boundary
 
 Because arguments flow through the source-generated `Validate` and typed setters, the model's own
-rules (`Required`, `Min`/`Max`, `MaxLength`, `Pattern`, `IValidatableObject`) reject bad or
+rules (`Required`, `Min`/`Max`, `MaxLength`/`MinLength`, `Pattern`, `IValidatableObject`) reject bad or
 malicious tool calls — and the errors are returned to the AI so it can self-correct.
 
 ## What's next

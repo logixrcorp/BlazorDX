@@ -4,19 +4,22 @@
 @using BlazorDX.Primitives.Overlays
 
 <PageMeta Title="Blazor linked filtering dashboard"
-          Description="A bar chart, a pie chart and a grid share one DxFilterScope. Select a mark to filter or highlight the others, and remove filters from the filter bar." />
+          Description="A bar chart, a pie, a box plot and a grid share one DxFilterScope. Select a mark to filter or highlight the others, and remove filters from the filter bar." />
 
 <h1>BlazorDX linked filtering</h1>
 
 <p class="dx-demo-meta">
-    A bar chart, a pie and a grid share one <code>FilterState</code> through a
+    A bar chart, a pie, a box plot and a grid share one <code>FilterState</code> through a
     <code>DxFilterScope</code>. Select a bar or a slice (click it, or Tab to the chart, move with the
-    arrow keys and press Enter) to filter the other two; select it again to clear it. Each visual is
+    arrow keys and press Enter) to filter the others; select it again to clear it. Hold Ctrl as you
+    select (Ctrl+click or Ctrl+Enter) to add a mark or take one out. Each visual is
     filtered by every field but its own, so the region chart keeps all four regions, outlines the
     selected one and fades the rest. Switch to Highlight and the charts keep every order: a
     selection fades the marks it does not reach (each region sells three of the four products) and
     outlines the ones it does, while the grid, which cannot fade a row, still narrows. Tick orders in
-    the grid to filter or highlight both charts by them. The filter bar lists what is active: remove
+    the grid to filter or highlight the charts by them. The box plot shows each product's order
+    amounts over the same orders as the pie, so it fades and outlines the same products, and a
+    product selected in the pie is outlined there too. The filter bar lists what is active: remove
     one filter with its ×, or every filter with Clear all.
 </p>
 
@@ -40,6 +43,11 @@
             <DxPieChart Points="ProductSlices" Size="220"
                         Highlight='filters.Highlight(Rows("Product"), keys, "Product")' Selected='filters.Values("Product")'
                         OnPointSelected='e => filters.Toggle("Product", e)' />
+        </section>
+        <section style="flex:0 1 420px; min-inline-size:0">
+            <h2>Order amounts by product</h2>
+            <DxBoxPlot Groups="ProductAmounts" Width="420" Height="240"
+                       Highlight='filters.Highlight(Rows("Product"), keys, "Product")' Selected='filters.Values("Product")' />
         </section>
     </div>
 
@@ -80,10 +88,10 @@
 
     protected override void OnInitialized() => filters.Changed += () =>
     {
-        // DxDataGrid keeps its sort and ticked rows by row index and has no parameter for its
-        // ticks, so it starts over (@key) when the region or product filter changes its rows (and
-        // the orders it had ticked stop filtering), and when the Order filter changes outside it
-        // (its chip, Clear all), so it never keeps, and later re-sends, orders the bar has dropped.
+        // DxDataGrid has no parameter for its ticks, so it starts over (@key) when the region or
+        // product filter changes its rows (and the orders it had ticked stop filtering), and when the
+        // Order filter changes outside it (its chip, Clear all), so it never keeps, and later re-sends,
+        // orders the bar has dropped.
         string key = string.Join(";", filters.Fields.Where(f => f != "Order").Select(f => $"{f}={string.Join(",", filters.Values(f))}"));
         bool rowsChanged = key != rowsKey;
         if (rowsChanged || !filters.Values("Order").SetEquals(ticked))
@@ -109,6 +117,17 @@
     private IReadOnlyList<ChartPoint> RegionBars => Totals(Regions, "Region", o => o.Region);
 
     private IReadOnlyList<ChartPoint> ProductSlices => Totals(Products, "Product", o => o.Product);
+
+    // Each product's order amounts, over the pie's rows, so the box plot fades and outlines what the pie does. A product
+    // with no orders there is left out, as a box plot draws an empty group's label and no box. The pie keeps it, a 0% slice.
+    private IReadOnlyList<BoxPlotGroup> ProductAmounts
+    {
+        get
+        {
+            IReadOnlyList<OrderRow> rows = Rows("Product");
+            return [.. Products.Select(p => new BoxPlotGroup(p, [.. rows.Where(o => o.Product == p).Select(o => (double)o.Amount)])).Where(g => g.Values.Count > 0)];
+        }
+    }
 
     // A chart's rows: every order in highlight mode, else the orders every other field allows.
     private IReadOnlyList<OrderRow> Rows(string field) => filters.Highlighting ? orders : filters.Apply(orders, keys, except: field);

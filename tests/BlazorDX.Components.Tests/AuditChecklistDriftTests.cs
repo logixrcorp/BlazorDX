@@ -33,7 +33,7 @@ public sealed class AuditChecklistDriftTests
             dir = dir.Parent;
         }
 
-        Assert.NotNull(dir);
+        Assert.True(dir is not null, $"No BlazorDX.slnx above {AppContext.BaseDirectory}.");
         return dir!.FullName;
     }
 

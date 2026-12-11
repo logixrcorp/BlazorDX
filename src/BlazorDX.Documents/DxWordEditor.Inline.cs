@@ -264,7 +264,8 @@ public sealed partial class DxWordEditor
 
     // ---- Pure model transforms ---------------------------------------------------
     // Run-containers are numbered in document order: heading/paragraph = one each, then each
-    // list item, then each table cell — matching WordHtml.ToHtml and the selection bridge.
+    // list item, then each table cell a merge does not cover — matching WordHtml.ToHtml and the
+    // selection bridge. MapContainers is the one walk that numbers them.
 
     private static WordDocument ToggleInline(
         WordDocument document, int containerIndex, int start, int end, InlineFormat format) =>
@@ -328,127 +329,37 @@ public sealed partial class DxWordEditor
     // Toggles the block owning the target run-container between a paragraph and a level-2
     // heading, preserving its runs and alignment. The toolbar's only formatBlock value is
     // <h2>, so this models it as a heading toggle. List items and table cells can't be
-    // headings, so those are a no-op (the container index still advances).
-    private static WordDocument ToggleHeading(WordDocument document, int containerIndex)
-    {
-        int seen = -1;
-        var blocks = new WordBlock[document.Blocks.Count];
-        for (int i = 0; i < document.Blocks.Count; i++)
+    // headings, so those are a no-op.
+    private static WordDocument ToggleHeading(WordDocument document, int containerIndex) =>
+        MapTargetBlock(document, containerIndex, block => block switch
         {
-            blocks[i] = HeadingBlock(document.Blocks[i], ref seen, containerIndex);
-        }
-
-        return new WordDocument(blocks);
-    }
-
-    private static WordBlock HeadingBlock(WordBlock block, ref int seen, int target)
-    {
-        switch (block)
-        {
-            case WordHeading h:
-                seen++;
-                return seen == target ? new WordParagraph(h.Runs, h.Alignment, h.LineSpacing, h.IndentLevel) : h;
-            case WordParagraph p:
-                seen++;
-                return seen == target ? new WordHeading(2, p.Runs, p.Alignment, p.LineSpacing, p.IndentLevel) : p;
-            case WordList l:
-                seen += l.Items.Count;
-                return l;
-            case WordTable t:
-                foreach (WordTableRow row in t.Rows)
-                {
-                    seen += row.Cells.Count;
-                }
-
-                return t;
-            default:
-                return block;
-        }
-    }
+            WordHeading h => new WordParagraph(h.Runs, h.Alignment, h.LineSpacing, h.IndentLevel),
+            WordParagraph p => new WordHeading(2, p.Runs, p.Alignment, p.LineSpacing, p.IndentLevel),
+            _ => block,
+        });
 
     // Sets the block owning the target run-container to a named style: level 0 = body paragraph,
     // 1-6 = the matching heading. Preserves runs and alignment. List items / table cells can't be
-    // styled as headings, so those are a no-op (the container index still advances).
-    private static WordDocument SetBlockLevel(WordDocument document, int containerIndex, int level)
-    {
-        int seen = -1;
-        var blocks = new WordBlock[document.Blocks.Count];
-        for (int i = 0; i < document.Blocks.Count; i++)
+    // styled as headings, so those are a no-op.
+    private static WordDocument SetBlockLevel(WordDocument document, int containerIndex, int level) =>
+        MapTargetBlock(document, containerIndex, block => block switch
         {
-            blocks[i] = StyleBlock(document.Blocks[i], ref seen, containerIndex, level);
-        }
-
-        return new WordDocument(blocks);
-    }
-
-    private static WordBlock StyleBlock(WordBlock block, ref int seen, int target, int level)
-    {
-        switch (block)
-        {
-            case WordHeading h:
-                seen++;
-                return seen != target ? h
-                    : level <= 0 ? new WordParagraph(h.Runs, h.Alignment, h.LineSpacing, h.IndentLevel)
-                    : new WordHeading(Math.Clamp(level, 1, 6), h.Runs, h.Alignment, h.LineSpacing, h.IndentLevel);
-            case WordParagraph p:
-                seen++;
-                return seen != target ? p
-                    : level <= 0 ? p
-                    : new WordHeading(Math.Clamp(level, 1, 6), p.Runs, p.Alignment, p.LineSpacing, p.IndentLevel);
-            case WordList l:
-                seen += l.Items.Count;
-                return l;
-            case WordTable t:
-                foreach (WordTableRow row in t.Rows)
-                {
-                    seen += row.Cells.Count;
-                }
-
-                return t;
-            default:
-                return block;
-        }
-    }
+            WordHeading h when level <= 0 => new WordParagraph(h.Runs, h.Alignment, h.LineSpacing, h.IndentLevel),
+            WordHeading h => h with { Level = Math.Clamp(level, 1, 6) },
+            WordParagraph p when level > 0 =>
+                new WordHeading(Math.Clamp(level, 1, 6), p.Runs, p.Alignment, p.LineSpacing, p.IndentLevel),
+            _ => block,
+        });
 
     // Sets paragraph alignment on the block owning the target run-container. Alignment lives
-    // on headings and paragraphs only; list items and table cells carry none, so those are a
-    // no-op (the container index still advances so the addressing stays consistent).
-    private static WordDocument SetAlignment(WordDocument document, int containerIndex, WordAlignment alignment)
-    {
-        int seen = -1;
-        var blocks = new WordBlock[document.Blocks.Count];
-        for (int i = 0; i < document.Blocks.Count; i++)
+    // on headings and paragraphs only; list items and table cells carry none, so those are a no-op.
+    private static WordDocument SetAlignment(WordDocument document, int containerIndex, WordAlignment alignment) =>
+        MapTargetBlock(document, containerIndex, block => block switch
         {
-            blocks[i] = AlignBlock(document.Blocks[i], ref seen, containerIndex, alignment);
-        }
-
-        return new WordDocument(blocks);
-    }
-
-    private static WordBlock AlignBlock(WordBlock block, ref int seen, int target, WordAlignment alignment)
-    {
-        switch (block)
-        {
-            case WordHeading h:
-                seen++;
-                return seen == target ? h with { Alignment = alignment } : h;
-            case WordParagraph p:
-                seen++;
-                return seen == target ? p with { Alignment = alignment } : p;
-            case WordList l:
-                seen += l.Items.Count; // items occupy containers but carry no alignment
-                return l;
-            case WordTable t:
-                foreach (WordTableRow row in t.Rows)
-                {
-                    seen += row.Cells.Count;
-                }
-
-                return t;
-            default:
-                return block;
-        }
-    }
+            WordHeading h => h with { Alignment = alignment },
+            WordParagraph p => p with { Alignment = alignment },
+            _ => block,
+        });
 
     private static WordDocument SetLineSpacing(WordDocument document, int containerIndex, double multiplier) =>
         MapTargetBlock(document, containerIndex, block => block switch
@@ -492,61 +403,57 @@ public sealed partial class DxWordEditor
         WordDocument document, int containerIndex, Func<IReadOnlyList<WordRun>, IReadOnlyList<WordRun>> map)
     {
         int seen = -1;
-        var blocks = new WordBlock[document.Blocks.Count];
-        for (int i = 0; i < document.Blocks.Count; i++)
+        return document with
         {
-            blocks[i] = MapBlock(document.Blocks[i], ref seen, containerIndex, map);
-        }
-
-        return new WordDocument(blocks);
+            Blocks = [.. document.Blocks.Select(b => MapContainers(b, runs => ++seen == containerIndex ? map(runs) : runs))],
+        };
     }
 
-    private static WordBlock MapBlock(
-        WordBlock block, ref int seen, int target, Func<IReadOnlyList<WordRun>, IReadOnlyList<WordRun>> map)
+    // The one walk over run-containers, which every command's addressing goes through. It
+    // rebuilds a block with map applied to the runs of each of its run-containers, in the order
+    // WordHtml.ToHtml renders them and the selection bridge (richtext.ts) counts them: a heading
+    // or paragraph is one, each list item one, each table cell one, except a cell covered by a
+    // merge (ColSpan 0), which is not rendered and so is not a container. The with-expressions
+    // keep every field map does not touch: alignment, line spacing and indent on blocks, shading
+    // and span on cells.
+    private static WordBlock MapContainers(
+        WordBlock block, Func<IReadOnlyList<WordRun>, IReadOnlyList<WordRun>> map) => block switch
     {
-        switch (block)
+        WordHeading h => h with { Runs = map(h.Runs) },
+        WordParagraph p => p with { Runs = map(p.Runs) },
+        WordList l => l with { Items = [.. l.Items.Select(map)] },
+        WordTable t => t with
         {
-            case WordHeading heading:
-                seen++;
-                return seen == target ? heading with { Runs = map(heading.Runs) } : heading;
-
-            case WordParagraph paragraph:
-                seen++;
-                return seen == target ? paragraph with { Runs = map(paragraph.Runs) } : paragraph;
-
-            case WordList list:
+            Rows = [.. t.Rows.Select(r => r with
             {
-                var items = new IReadOnlyList<WordRun>[list.Items.Count];
-                for (int k = 0; k < list.Items.Count; k++)
-                {
-                    seen++;
-                    items[k] = seen == target ? map(list.Items[k]) : list.Items[k];
-                }
+                Cells = [.. r.Cells.Select(c => c.ColSpan == 0 ? c : c with { Runs = map(c.Runs) })],
+            })],
+        },
+        _ => block, // images and any future container-less block
+    };
 
-                return list with { Items = items };
-            }
+    // Run-containers a block contributes (see MapContainers).
+    private static int ContainerCount(WordBlock block)
+    {
+        int count = 0;
+        MapContainers(block, runs =>
+        {
+            count++;
+            return runs;
+        });
+        return count;
+    }
 
-            case WordTable table:
+    // Visits each run-container of the document in order (see MapContainers).
+    private static void ForEachRunList(WordDocument document, Action<IReadOnlyList<WordRun>> action)
+    {
+        foreach (WordBlock block in document.Blocks)
+        {
+            MapContainers(block, runs =>
             {
-                var rows = new WordTableRow[table.Rows.Count];
-                for (int r = 0; r < table.Rows.Count; r++)
-                {
-                    var cells = new WordTableCell[table.Rows[r].Cells.Count];
-                    for (int c = 0; c < table.Rows[r].Cells.Count; c++)
-                    {
-                        seen++;
-                        WordTableCell cell = table.Rows[r].Cells[c];
-                        cells[c] = seen == target ? new WordTableCell(map(cell.Runs)) : cell;
-                    }
-
-                    rows[r] = new WordTableRow(cells);
-                }
-
-                return new WordTable(rows);
-            }
-
-            default:
-                return block; // images and any future container-less block
+                action(runs);
+                return runs;
+            });
         }
     }
 

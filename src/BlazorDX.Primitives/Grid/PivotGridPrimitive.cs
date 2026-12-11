@@ -23,8 +23,16 @@ public class PivotGridPrimitive<TRow> : ComponentBase
     // Joins a row's field values into its node key.
     private const char PathSeparator = '\0';
 
-    private readonly HashSet<string> collapsed = new();
-    private readonly HashSet<string> collapsedColumns = new();
+    // Keys, buckets and totals all compare as DxDataGrid's groups do, case-insensitively: "East" and
+    // "east" are one row (shown as spelt first), and its cells and totals hold both.
+    private static readonly StringComparer KeyComparer = StringComparer.OrdinalIgnoreCase;
+    private static readonly IEqualityComparer<(string Row, string Col)> CellComparer =
+        EqualityComparer<(string Row, string Col)>.Create(
+            (left, right) => KeyComparer.Equals(left.Row, right.Row) && KeyComparer.Equals(left.Col, right.Col),
+            key => HashCode.Combine(KeyComparer.GetHashCode(key.Row), KeyComparer.GetHashCode(key.Col)));
+
+    private readonly HashSet<string> collapsed = new(KeyComparer);
+    private readonly HashSet<string> collapsedColumns = new(KeyComparer);
     private List<TreeGridRow<string>> nodes = [];
     private List<TreeGridRow<string>> columnNodes = [];
     private List<TreeGridRow<string>> visibleColumns = [];
@@ -32,9 +40,9 @@ public class PivotGridPrimitive<TRow> : ComponentBase
     private int activeIndex = -1;
     private int[] lastRowFields = [];
     private int[] lastColumnFields = [];
-    private readonly Dictionary<(string Row, string Col), double> cells = new();
-    private readonly Dictionary<string, double> rowTotals = new();
-    private readonly Dictionary<string, double> colTotals = new();
+    private readonly Dictionary<(string Row, string Col), double> cells = new(CellComparer);
+    private readonly Dictionary<string, double> rowTotals = new(KeyComparer);
+    private readonly Dictionary<string, double> colTotals = new(KeyComparer);
     private double grandTotal = double.NaN;
     private object? lastItems;
     private (int Row, int Col, int Value, GridAggregateKind Kind) lastConfig = (-1, -1, -1, default);
@@ -228,9 +236,9 @@ public class PivotGridPrimitive<TRow> : ComponentBase
         // Bucket row indices by (rowKey, colKey); also keep per-row, per-col, and
         // all-index lists so totals aggregate the raw values, not the cell results.
         // One bucket per level on each axis: a parent node's cells and total are its level's subtotals.
-        Dictionary<(string, string), List<int>> byCell = new();
-        Dictionary<string, List<int>> byRow = new();
-        Dictionary<string, List<int>> byCol = new();
+        Dictionary<(string, string), List<int>> byCell = new(CellComparer);
+        Dictionary<string, List<int>> byRow = new(KeyComparer);
+        Dictionary<string, List<int>> byCol = new(KeyComparer);
         List<int> all = new(Items.Count);
 
         for (int i = 0; i < Items.Count; i++)
@@ -299,7 +307,7 @@ public class PivotGridPrimitive<TRow> : ComponentBase
     // their field's values (its first item's), since a formatted date's text does not sort in its order.
     private string[] Sorted(Dictionary<string, List<int>> items, int[] fields) =>
     [
-        .. items.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Order(Comparer<string>.Create((left, right) =>
+        .. items.Keys.Order(Comparer<string>.Create((left, right) =>
         {
             string[] l = left.Split(PathSeparator), r = right.Split(PathSeparator);
             int level = l.Zip(r).TakeWhile(pair => pair.First.Equals(pair.Second, StringComparison.OrdinalIgnoreCase)).Count();
@@ -381,7 +389,7 @@ public class PivotGridPrimitive<TRow> : ComponentBase
         while (activeKey is not null)
         {
             string key = activeKey;
-            int index = rows.FindIndex(row => row.Row == key);
+            int index = rows.FindIndex(row => KeyComparer.Equals(row.Row, key));
             if (index >= 0)
             {
                 activeIndex = index;

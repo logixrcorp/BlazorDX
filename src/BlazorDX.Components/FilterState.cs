@@ -86,15 +86,34 @@ public sealed class FilterState
     }
 
     /// <summary>
-    /// Toggles the value of a chart's selected point: its <see cref="ChartPoint.Tag"/> when that is
-    /// a string (so a chart can show a formatted label and filter by a raw key), else its
-    /// <see cref="ChartPoint.Category"/>. A point with neither changes nothing.
+    /// Selects <paramref name="value"/> for <paramref name="field"/> as Power BI selects a data point:
+    /// with <paramref name="multiSelect"/> (Ctrl held) as <see cref="Toggle(string, string)"/>, adding it or
+    /// taking it out; without, it becomes the field's only selected value, or the field is cleared when it
+    /// was that already. Pass a chart's or map's <c>MultiSelect</c>: <c>e =&gt; filters.Toggle("State", e.Id, e.MultiSelect)</c>.
+    /// </summary>
+    public void Toggle(string field, string value, bool multiSelect)
+    {
+        if (multiSelect)
+        {
+            Toggle(field, value);
+        }
+        else
+        {
+            Set(field, !matches.ContainsKey(field) && Values(field) is { Count: 1 } only && only.Contains(value) ? [] : [value]);
+        }
+    }
+
+    /// <summary>
+    /// Selects the value of a chart's selected point as Power BI does
+    /// (<see cref="Toggle(string, string, bool)"/> with its <see cref="ChartPointEventArgs.MultiSelect"/>): its
+    /// <see cref="ChartPoint.Tag"/> when that is a string (so a chart can show a formatted label and filter by a
+    /// raw key), else its <see cref="ChartPoint.Category"/>. A point with neither changes nothing.
     /// </summary>
     public void Toggle(string field, ChartPointEventArgs selection)
     {
         if ((selection.Point.Tag as string ?? selection.Point.Category) is { } value)
         {
-            Toggle(field, value);
+            Toggle(field, value, selection.MultiSelect);
         }
     }
 

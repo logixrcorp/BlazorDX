@@ -7,7 +7,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 // direction goes with text-anchor: under RTL "start" is a text's right edge, as on the page.
 const INLINED = [
   "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-dasharray",
-  "stroke-linecap", "stroke-linejoin", "opacity", "visibility", "display", "font-family", "font-size",
+  "stroke-linecap", "stroke-linejoin", "paint-order", "opacity", "visibility", "display", "font-family", "font-size",
   "font-weight", "font-style", "direction", "text-anchor", "dominant-baseline", "stop-color",
   "stop-opacity",
 ];

@@ -26,6 +26,7 @@ public sealed class SiteLayoutE2ETests(PlaywrightFixture fx)
     [InlineData("/charts", 320, NoSidewaysScroll)]
     [InlineData("/layout", 320, NoSidewaysScroll)]
     [InlineData("/hr/employee/1", 320, NoSidewaysScroll)]
+    [InlineData("/sales", 320, NoSidewaysScroll)]
     [InlineData("/scheduler", 320, $"all('.dx-sched-view').length === 3 && all('.dx-sched-views, .dx-sched-view').every({Fits})")]
     [InlineData("/grid", 320, "all('.dx-grid-toolbar > *').length > 3 && all('.dx-grid-toolbar > *').every(e => e.getBoundingClientRect().left >= 0)")]
     [InlineData("/pivot", 320, $"all('.dx-pivot-tools').length > 0 && all('.dx-pivot-tools').every({Fits})")]

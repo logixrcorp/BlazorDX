@@ -170,6 +170,38 @@ public sealed class DocxReaderTests
         Assert.Empty(doc.Blocks);
     }
 
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("vbscript:msgbox(1)")]
+    [InlineData("data:text/html,x")]
+    [InlineData("file:///etc/passwd")]
+    public void A_hyperlink_outside_http_https_and_mailto_reads_as_plain_text(string target)
+    {
+        // DI-08: WordRun.Href promises only http/https/mailto survive parsing; the .docx path skipped the check.
+        using MemoryStream stream = new();
+        stream.Write(DocxWriter.Write(new WordDocument([
+            new WordParagraph([new WordRun("click", Href: "https://example.com/x")])])));
+        using (ZipArchive zip = new(stream, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            ZipArchiveEntry rels = zip.GetEntry("word/_rels/document.xml.rels")!;
+            string xml;
+            using (StreamReader reader = new(rels.Open()))
+            {
+                xml = reader.ReadToEnd();
+            }
+
+            rels.Delete();
+            AddEntry(zip, "word/_rels/document.xml.rels", xml.Replace("https://example.com/x", target, StringComparison.Ordinal));
+        }
+
+        WordDocument doc = DocxReader.Read(stream.ToArray());
+
+        WordRun run = Assert.Single(Assert.IsType<WordParagraph>(Assert.Single(doc.Blocks)).Runs);
+        Assert.Equal("click", run.Text);
+        Assert.Null(run.Href);
+        Assert.DoesNotContain("href", WordHtml.ToHtml(doc), StringComparison.Ordinal);
+    }
+
     private static string PlainText(IReadOnlyList<WordRun> runs) =>
         string.Concat(runs.Select(r => r.Text));
 
@@ -199,6 +231,31 @@ public sealed class DocxReaderTests
 
         InvalidDataException ex = Assert.Throws<InvalidDataException>(() => DocxReader.Read(bytes));
         Assert.Contains("size limit", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void A_huge_grid_span_is_clamped_to_64_columns()
+    {
+        // gridSpan 10,000,000 in a 280-byte file made ten million cells (668 MB). A Word table has
+        // at most 63 columns, and the HTML path already clamps colspan to 64.
+        WordDocument doc = ReadBody(
+            "<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val=\"1000000\"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>");
+
+        WordTableRow row = Assert.Single(Assert.IsType<WordTable>(Assert.Single(doc.Blocks)).Rows);
+        Assert.Equal(64, row.Cells.Count);
+        Assert.Equal(64, row.Cells[0].ColSpan);
+    }
+
+    [Fact]
+    public void Tables_past_a_million_cells_in_one_document_are_rejected()
+    {
+        // The budget is for the whole document: one table of 512,000 cells reads, two do not.
+        string cells = string.Concat(Enumerable.Repeat("<w:tc><w:tcPr><w:gridSpan w:val=\"64\"/></w:tcPr></w:tc>", 8_000));
+        string table = $"<w:tbl><w:tr>{cells}</w:tr></w:tbl>";
+
+        Assert.Equal(512_000, Assert.IsType<WordTable>(Assert.Single(ReadBody(table).Blocks)).Rows[0].Cells.Count);
+        InvalidDataException ex = Assert.Throws<InvalidDataException>(() => ReadBody(table + table));
+        Assert.Contains("cell limit", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]

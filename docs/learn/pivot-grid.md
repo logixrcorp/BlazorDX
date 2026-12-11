@@ -33,7 +33,8 @@ single `ColumnFields` entry) the header is the one row it always was.
   bucket per level on each axis, keyed by the level's path (`Europe`, `Europe`+`Germany`, ...), and
   aggregates each bucket from the raw values through the compute backend. A parent's `Cell`,
   `RowTotal` and `ColumnTotal` are its subtotals, and a `Mean` subtotal is the mean of its rows, not
-  of its children's means.
+  of its children's means. Every bucket, key and total compares case-insensitively, as `DxDataGrid`'s
+  groups do, so "East" and "east" are one row (spelt as it first appears) that holds both.
 - **The tree is the sorted keys.** A node key joins its fields with `'\0'`, so sorting the keys
   ordinally lists each parent before its children and its next sibling. `Flatten` keeps the nodes
   under expanded ancestors and puts the active row back on its node, or on the nearest visible
@@ -54,7 +55,7 @@ single `ColumnFields` entry) the header is the one row it always was.
 - **WAI-ARIA treegrid (ADR 0012).** A nested pivot is a `<table role="treegrid">`, as
   [`DxTreeGrid`](../../src/BlazorDX.Components/DxTreeGrid.cs) is: rows carry `aria-level` and,
   on parents, `aria-expanded`; the table is the single tab stop and `aria-activedescendant` names
-  the active row, ringed by an outline. The twisty buttons take `tabindex="-1"` and a name
+  the active row, ringed by an outline while the keyboard is on the table. The twisty buttons take `tabindex="-1"` and a name
   ("Collapse Europe") because the keys already reach them through the treegrid.
 - **Column buttons are plain disclosure buttons.** The treegrid's keys move rows, not columns, so
   each parent column header holds a native `<button aria-expanded>` named by its label, in Tab

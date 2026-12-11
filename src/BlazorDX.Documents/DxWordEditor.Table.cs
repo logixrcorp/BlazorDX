@@ -116,8 +116,8 @@ public sealed partial class DxWordEditor
     private static WordTable ReplaceRow(WordTable table, int row, List<WordTableCell> cells)
     {
         var rows = table.Rows.ToArray();
-        rows[row] = new WordTableRow(cells);
-        return new WordTable(rows);
+        rows[row] = rows[row] with { Cells = cells };
+        return table with { Rows = rows };
     }
 
     // The model index of the visualCol-th rendered (non-covered) cell, or -1.
@@ -169,69 +169,40 @@ public sealed partial class DxWordEditor
         return new WordDocument(blocks);
     }
 
-    // Returns a copy of the document with the given cell of the tableIndex-th table shaded.
+    // Returns a copy of the document with the caret's cell of the tableIndex-th table shaded.
+    // The column is a VISUAL index (covered cells aren't rendered), mapped back to the model.
     // Out-of-range targets are a no-op.
-    private static WordDocument SetCellShading(WordDocument document, int tableIndex, int row, int col, string color)
-    {
-        var blocks = new WordBlock[document.Blocks.Count];
-        int seen = -1;
-        for (int i = 0; i < document.Blocks.Count; i++)
+    private static WordDocument SetCellShading(WordDocument document, int tableIndex, int row, int visualCol, string color) =>
+        MapTable(document, tableIndex, table =>
         {
-            if (document.Blocks[i] is WordTable table)
+            if (row < 0 || row >= table.Rows.Count)
             {
-                seen++;
-                blocks[i] = seen == tableIndex ? ShadeCell(table, row, col, color) : table;
+                return table;
             }
-            else
+
+            var cells = table.Rows[row].Cells.ToList();
+            int col = VisibleToModel(cells, visualCol);
+            if (col < 0)
             {
-                blocks[i] = document.Blocks[i];
+                return table;
             }
-        }
 
-        return new WordDocument(blocks);
-    }
-
-    private static WordTable ShadeCell(WordTable table, int row, int col, string color)
-    {
-        if (row < 0 || row >= table.Rows.Count || col < 0 || col >= table.Rows[row].Cells.Count)
-        {
-            return table;
-        }
-
-        var rows = table.Rows.ToArray();
-        var cells = rows[row].Cells.ToArray();
-        cells[col] = cells[col] with { Shading = color };
-        rows[row] = new WordTableRow(cells);
-        return new WordTable(rows);
-    }
+            cells[col] = cells[col] with { Shading = color };
+            return ReplaceRow(table, row, cells);
+        });
 
     // Returns a copy of the document with the requested edit applied to the tableIndex-th
-    // table (in document order). Out-of-range targets and last-row/last-column deletes are
+    // table (in document order). The column is the caret's VISUAL index, mapped back to the
+    // model through the caret's row. Out-of-range targets and last-row/last-column deletes are
     // no-ops. Pure and side-effect-free, so it is unit-testable without the editor.
-    private static WordDocument ApplyTableEdit(WordDocument document, int tableIndex, TableOp op, int row, int col)
-    {
-        var blocks = new WordBlock[document.Blocks.Count];
-        int seen = -1;
-        for (int i = 0; i < document.Blocks.Count; i++)
-        {
-            if (document.Blocks[i] is WordTable table)
-            {
-                seen++;
-                blocks[i] = seen == tableIndex ? EditTable(table, op, row, col) : table;
-            }
-            else
-            {
-                blocks[i] = document.Blocks[i];
-            }
-        }
+    private static WordDocument ApplyTableEdit(WordDocument document, int tableIndex, TableOp op, int row, int visualCol) =>
+        MapTable(document, tableIndex, table => EditTable(table, op, row, visualCol));
 
-        return new WordDocument(blocks);
-    }
-
-    private static WordTable EditTable(WordTable table, TableOp op, int row, int col)
+    private static WordTable EditTable(WordTable table, TableOp op, int row, int visualCol)
     {
         var rows = table.Rows.Select(r => new List<WordTableCell>(r.Cells)).ToList();
         int columns = rows.Count > 0 ? rows[0].Count : 0;
+        int col = row >= 0 && row < rows.Count ? VisibleToModel(rows[row], visualCol) : -1;
 
         switch (op)
         {
@@ -254,9 +225,12 @@ public sealed partial class DxWordEditor
                 break;
 
             case TableOp.InsertColumn:
-                foreach (List<WordTableCell> r in rows)
+                if (col >= 0)
                 {
-                    r.Insert(Math.Clamp(col, 0, r.Count), new WordTableCell([]));
+                    foreach (List<WordTableCell> r in rows)
+                    {
+                        r.Insert(Math.Min(col, r.Count), new WordTableCell([]));
+                    }
                 }
 
                 break;
@@ -276,6 +250,6 @@ public sealed partial class DxWordEditor
                 break;
         }
 
-        return new WordTable(rows.Select(r => new WordTableRow(r)).ToArray());
+        return table with { Rows = [.. rows.Select(r => new WordTableRow(r))] };
     }
 }

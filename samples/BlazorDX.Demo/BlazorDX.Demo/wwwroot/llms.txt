@@ -12,6 +12,11 @@
   usage with code snippets, the full catalog and a minimal end-to-end example. Start here to
   generate BlazorDX code.
 
+## MCP server
+- [https://blazordx.com/mcp](https://blazordx.com/docs#mcp): these docs over MCP (Streamable HTTP, no sign-in).
+  Tools: search_docs, get_component (parameters, example, guide section), read_guide. Claude Code:
+  `claude mcp add --transport http blazordx https://blazordx.com/mcp`. Listed in /.well-known/api-catalog.
+
 ## Docs
 - [Documentation](https://blazordx.com/docs): a parameter table for each component in the catalog and, for most, a link to its live demo.
 - [FAQ](https://blazordx.com/faq): license, beta status, trimming and AOT, accessibility, DevExpress names, install.

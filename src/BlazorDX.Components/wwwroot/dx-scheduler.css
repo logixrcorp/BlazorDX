@@ -125,7 +125,9 @@
 }
 .dx-sched-event {
   position: absolute;
-  left: 3px; right: 3px; /* rtl-exempt: inset from both edges, symmetric */
+  /* Overlap lanes: DxScheduler sets --dx-lane and --dx-lanes on blocks that share their column; one lane fills it. */
+  inset-inline-start: calc(3px + (100% - 6px) * var(--dx-lane, 0) / var(--dx-lanes, 1));
+  inset-inline-end: calc(3px + (100% - 6px) * (var(--dx-lanes, 1) - 1 - var(--dx-lane, 0)) / var(--dx-lanes, 1));
   display: flex;
   flex-direction: column;
   gap: 2px;

@@ -84,10 +84,13 @@ public sealed class FormulaSyntaxException : Exception
 /// A hand-rolled lexer that turns a formula string into a flat token list. It is
 /// allocation-light and culture-invariant: numbers parse with <c>.</c> as the
 /// decimal point regardless of the host locale. A leading <c>=</c> is tolerated and
-/// skipped so both <c>=A1+1</c> and <c>A1+1</c> tokenize identically.
+/// skipped so both <c>=A1+1</c> and <c>A1+1</c> tokenize identically. A formula longer
+/// than Excel's 8,192 characters raises <see cref="FormulaSyntaxException"/>.
 /// </summary>
 public static class Tokenizer
 {
+    private const int MaxLength = 8192;
+
     /// <summary>Tokenizes <paramref name="formula"/> into a list ending with an End token.</summary>
     public static IReadOnlyList<Token> Tokenize(string formula)
     {
@@ -96,6 +99,11 @@ public static class Tokenizer
         {
             tokens.Add(new Token(TokenKind.End, string.Empty));
             return tokens;
+        }
+
+        if (formula.Length > MaxLength)
+        {
+            throw new FormulaSyntaxException($"The formula is longer than {MaxLength} characters.");
         }
 
         int i = 0;

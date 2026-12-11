@@ -12,11 +12,16 @@ namespace BlazorDX.Documents;
 public class SpreadsheetViewerPrimitive : ComponentBase
 {
     private int active;
+    private int? appliedIndex; // the ActiveSheetIndex value last applied
 
     /// <summary>The workbook to display. Sheets render in workbook order as tabs.</summary>
     [Parameter] public Workbook? Workbook { get; set; }
 
-    /// <summary>The zero-based index of the initially active sheet.</summary>
+    /// <summary>
+    /// The zero-based index of the active sheet. It is applied when its value changes (and on
+    /// first render), so a parent re-render does not move the user off the sheet they picked.
+    /// Bind it (<c>@bind-ActiveSheetIndex</c>) to follow the user's sheet from the host.
+    /// </summary>
     [Parameter] public int ActiveSheetIndex { get; set; }
 
     /// <summary>Raised when the active sheet changes (tab click or arrow keys).</summary>
@@ -32,8 +37,16 @@ public class SpreadsheetViewerPrimitive : ComponentBase
     /// <summary>The clamped index of the active sheet.</summary>
     protected int ActiveIndex => active;
 
-    protected override void OnParametersSet() =>
-        active = Sheets.Count == 0 ? 0 : Math.Clamp(ActiveSheetIndex, 0, Sheets.Count - 1);
+    protected override void OnParametersSet()
+    {
+        if (appliedIndex != ActiveSheetIndex)
+        {
+            appliedIndex = ActiveSheetIndex;
+            active = ActiveSheetIndex;
+        }
+
+        active = Sheets.Count == 0 ? 0 : Math.Clamp(active, 0, Sheets.Count - 1);
+    }
 
     /// <summary>Whether <paramref name="index"/> is the active sheet.</summary>
     protected bool IsActive(int index) => index == active;

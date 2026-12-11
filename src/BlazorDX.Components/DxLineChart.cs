@@ -23,13 +23,13 @@ namespace BlazorDX.Components;
 /// <c>preserveAspectRatio="none"</c> and <c>vector-effect="non-scaling-stroke"</c>, which is
 /// exactly what a viewBox crop needs), never re-downsamples past the initial LTTB pass, and only
 /// zooms the X axis — Y always covers the full dataset's range. With <see cref="Zoomable"/> false
-/// (the default), rendering is byte-for-byte identical to before this feature existed.
+/// (the default), it takes no wheel, drag or zoom key, and its viewBox is the whole plot.
 /// <para>
 /// Two or more distinct <see cref="ChartPoint.Series"/> names draw one polyline per series, each
 /// LTTB-downsampled on its own to <see cref="Threshold"/>, over a shared X domain and a Y range
 /// fitted to the visible series. Each line has its own colour and dash pattern, and a legend
 /// hides or restores a series and raises <see cref="OnLegendToggled"/>, as
-/// <see cref="DxStackedBarChart"/>'s does. One series (or none) renders exactly as before.
+/// <see cref="DxStackedBarChart"/>'s does. One series (or none) draws a plain single-series line chart, with no legend.
 /// </para>
 /// </remarks>
 public sealed class DxLineChart : ComponentBase
@@ -42,7 +42,8 @@ public sealed class DxLineChart : ComponentBase
     private double[] xValues = [];
     private double[] yValues = [];
     private int[] selected = [];
-    private object? lastSeries;
+    private ChartPoint[] snapshot = [];   // the points the arrays above were built from
+    private int? builtThreshold;
 
     // Two or more series: each one's own values and downsample, in first-seen order.
     private List<Line> lines = [];
@@ -90,16 +91,44 @@ public sealed class DxLineChart : ComponentBase
     /// <summary>
     /// The tooltip's content for a drawn point, over its <see cref="ChartPoint"/> (see
     /// <see cref="DxBarChart.TooltipTemplate"/>): each point the downsample keeps gets a round target,
-    /// and the pointer on it or the arrow keys (Home, End) on the chart open its tooltip. With
+    /// and the pointer on it, the arrow keys (Home, End) on the chart, or Ctrl+H open its tooltip. With
     /// <see cref="Zoomable"/>, Shift+arrows pan and Shift+Home resets. Unset, the tooltip shows the
     /// point's label (its series, category or X, and Y).
     /// </summary>
     [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
 
+    /// <summary>
+    /// Whether a point shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+    /// whose arrow keys move between its named points; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a point shows (see <see cref="DxBarChart.FieldNames"/>): <see cref="ChartField.Series"/>
+    /// where the point has one, <see cref="ChartField.Category"/> or, for a point without one, <see cref="ChartField.X"/>,
+    /// and <see cref="ChartField.Y"/> ("Month: 3, Sales: 820").
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the values the chart's data labels and default tooltips show, as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
+
     // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop.
     [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
 
     private readonly ChartSelectionPrimitive selection = new();
+    private double[] markX = [];   // each drawn point's X, in drawing order (BuildTargets)
     private readonly ChartTip<ChartPoint> tip;
 
     public DxLineChart() => tip = new(selection, $"{chartId}-tip");
@@ -110,48 +139,41 @@ public sealed class DxLineChart : ComponentBase
 
     protected override async Task OnParametersSetAsync()
     {
-        // Re-downsample only when the series changes (keyed on Points's identity).
-        if (!ReferenceEquals(lastSeries, Points))
+        // Re-downsample only when what it reads changes: the points, compared by value so a list the page changed in
+        // place counts, and Threshold (CH-01). Rendering reads the copy, never the live list, which can shrink first.
+        // ponytail: an O(n) compare per parameter set; a version stamp on the data if a profile ever shows it.
+        if (Threshold == builtThreshold && Points.SequenceEqual(snapshot))
         {
-            lastSeries = Points;
-            xValues = new double[Points.Count];
-            yValues = new double[Points.Count];
-            for (int i = 0; i < Points.Count; i++)
-            {
-                xValues[i] = Points[i].X;
-                yValues[i] = Points[i].Y;
-            }
-
-            // Built aside and swapped in whole: a render between the awaits shows the old lines, not half the new.
-            List<string> seriesNames = ChartSeries.Names(Points);
-            List<Line> built = [];
-            if (seriesNames.Count > 1)
-            {
-                foreach (string name in seriesNames)
-                {
-                    ChartPoint[] source = [.. Points.Where(p => p.Series == name)];
-                    double[] xs = [.. source.Select(p => p.X)];
-                    double[] ys = [.. source.Select(p => p.Y)];
-                    built.Add(new Line(name, xs, ys, await Compute.DownsampleAsync(xs, ys, Threshold), source));
-                }
-
-                selected = [];
-            }
-            else
-            {
-                selected = xValues.Length > 0
-                    ? await Compute.DownsampleAsync(xValues, yValues, Threshold)
-                    : [];
-            }
-
-            (names, lines) = (seriesNames, built);
-
-            zoom.SetDomain(
-                xValues.Length > 0 ? xValues.Min() : 0,
-                xValues.Length > 0 ? xValues.Max() : 0);
-
-            StateHasChanged();
+            return;
         }
+
+        ChartPoint[] data = [.. Points];
+        double[] xs = [.. data.Select(p => p.X)];
+        double[] ys = [.. data.Select(p => p.Y)];
+
+        // Built aside and swapped in whole: a render between the awaits shows the old lines, not half the new.
+        List<string> seriesNames = ChartSeries.Names(data);
+        List<Line> built = [];
+        int[] chosen = [];
+        if (seriesNames.Count > 1)
+        {
+            foreach (string name in seriesNames)
+            {
+                ChartPoint[] source = [.. data.Where(p => p.Series == name)];
+                double[] sx = [.. source.Select(p => p.X)];
+                double[] sy = [.. source.Select(p => p.Y)];
+                built.Add(new Line(name, sx, sy, await Compute.DownsampleAsync(sx, sy, Threshold), source));
+            }
+        }
+        else if (xs.Length > 0)
+        {
+            chosen = await Compute.DownsampleAsync(xs, ys, Threshold);
+        }
+
+        (snapshot, builtThreshold, xValues, yValues, selected, names, lines) =
+            (data, Threshold, xs, ys, chosen, seriesNames, built);
+        zoom.SetDomain(xs.Length > 0 ? xs.Min() : 0, xs.Length > 0 ? xs.Max() : 0);
+        StateHasChanged();
     }
 
     [Inject] private IServiceProvider Services { get; set; } = default!;
@@ -179,12 +201,12 @@ public sealed class DxLineChart : ComponentBase
 
         builder.OpenElement(2, "svg");
         builder.AddAttribute(3, "id", chartId);
-        builder.AddAttribute(4, "class", Zoomable ? "dx-chart-svg dx-chart-zoomable" : "dx-chart-svg");
+        bool zooms = Zoomable && InTooltip is null;   // a chart in a tooltip is a picture
+        builder.AddAttribute(4, "class", zooms ? "dx-chart-svg dx-chart-zoomable" : "dx-chart-svg");
         builder.AddAttribute(5, "viewBox", ViewBox());
         builder.AddAttribute(6, "width", Width);
         builder.AddAttribute(7, "height", Height);
         builder.AddAttribute(8, "preserveAspectRatio", "none");
-        builder.AddAttribute(9, "role", Zoomable || InTooltip is null ? "application" : "img");
         List<Line> visible = lines.Where(l => !hiddenSeries.Contains(l.Name)).ToList();
         int drawn = lines.Count > 0 ? visible.Sum(l => l.Selected.Length) : selected.Length;
         if (lines.Count > 0)
@@ -201,16 +223,12 @@ public sealed class DxLineChart : ComponentBase
                     : $"Line chart of {selected.Length} downsampled points");
         }
 
-        if (Zoomable)
+        if (zooms)
         {
-            builder.AddAttribute(11, "tabindex", "0");
             builder.AddAttribute(12, "onwheel", EventCallback.Factory.Create<WheelEventArgs>(this, OnWheel));
             builder.AddEventPreventDefaultAttribute(13, "onwheel", true);
             builder.AddAttribute(14, "onpointerdown",
                 EventCallback.Factory.Create<PointerEventArgs>(this, StartPanAsync));
-            builder.AddAttribute(15, "onkeydown",
-                EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddAttribute(16, "data-dx-nav-keys", string.Empty);
             builder.AddAttribute(17, "ondblclick", EventCallback.Factory.Create(this, ResetAsync));
             // The overlay below takes over once it is in the DOM; until then (a slow machine, or
             // Server rendering's round trip) the chart itself has to see the drag and its end.
@@ -223,14 +241,10 @@ public sealed class DxLineChart : ComponentBase
             {
                 builder.AddAttribute(173, "data-dx-interactive", "true");
             }
+        }
 
-            tip.Active(builder, 174, drawn, PointId);
-            tip.Focus(builder, 175, this);
-        }
-        else if (InTooltip is null)
-        {
-            tip.Keys(builder, 177, this, drawn, PointId);
-        }
+        // After every other attribute of the svg, numbered above them: the diff takes them in rising order (ADR 0022).
+        tip.Target(builder, 174, this, () => RendererInfo, InTooltip, ShowTooltips, drawn, PointId, onKey: zooms ? OnKeyDownAsync : null);
 
         if (lines.Count == 0)
         {
@@ -251,7 +265,7 @@ public sealed class DxLineChart : ComponentBase
                 builder.AddAttribute(181, "class", "dx-chart-line dx-chart-reveal");
                 builder.AddAttribute(182, "fill", "none");
                 builder.AddAttribute(183, "vector-effect", "non-scaling-stroke");
-                builder.AddAttribute(184, "style", $"stroke:{ChartSeries.Color(Points, names, line.Name)}");
+                builder.AddAttribute(184, "style", $"stroke:{ChartSeries.Color(snapshot, names, line.Name)}");
                 string dash = ChartSeries.Dash(names.IndexOf(line.Name));
                 if (dash.Length > 0)
                 {
@@ -283,13 +297,13 @@ public sealed class DxLineChart : ComponentBase
         if (lines.Count > 0)
         {
             ChartSeries.RenderLegend(builder, this,
-                [.. names.Select((n, i) => (n, n, ChartSeries.Color(Points, names, n), (string?)ChartSeries.Dash(i)))],
+                [.. names.Select((n, i) => (n, n, ChartSeries.Color(snapshot, names, n), (string?)ChartSeries.Dash(i)))],
                 hiddenSeries, key => ChartSeries.ToggleAsync(hiddenSeries, key, OnLegendToggled), InTooltip is not null);
         }
 
         builder.OpenElement(30, "div");
         builder.AddAttribute(31, "class", "dx-chart-caption");
-        builder.AddContent(32, S["PointsCaption", "{0:N0} of {1:N0} points · {2}", drawn, Points.Count, Compute.Backend]);
+        builder.AddContent(32, S["PointsCaption", "{0:N0} of {1:N0} points · {2}", drawn, snapshot.Length, Compute.Backend]);
 
         if (zoomed)
         {
@@ -359,8 +373,9 @@ public sealed class DxLineChart : ComponentBase
     private void BuildTargets(RenderTreeBuilder builder, List<Line> visible)
     {
         (ChartPoint Point, double X, double Y)[] drawn = lines.Count == 0
-            ? [.. selected.Select(i => (Points[i], xValues[i], yValues[i]))]
+            ? [.. selected.Select(i => (snapshot[i], xValues[i], yValues[i]))]
             : [.. visible.SelectMany(l => l.Selected.Select(i => (l.Source[i], l.X[i], l.Y[i])))];
+        markX = [.. drawn.Select(d => d.X)];
         if (drawn.Length == 0)
         {
             return;
@@ -380,9 +395,15 @@ public sealed class DxLineChart : ComponentBase
             builder.AddAttribute(194, "x2", px);
             builder.AddAttribute(195, "y2", py);
             builder.AddAttribute(196, "vector-effect", "non-scaling-stroke");
-            string value = $"{point.Category ?? ChartSeries.Name(x)}: {ChartSeries.Num(y)}";
-            string label = point.Series is null ? value : $"{point.Series}, {value}";
-            tip.Point(builder, 197, this, m, PointId(m), point, label, TooltipTemplate is not null);
+            string label = ChartSeries.Label(S, FieldNames, (ChartField.Series, point.Series),
+                point.Category is null ? (ChartField.X, ChartSeries.Name(x)) : (ChartField.Category, point.Category), (ChartField.Y, Num(y)));
+            if (tip.Point(builder, 197, this, m, PointId(m), point, label, TooltipTemplate is not null))
+            {
+                builder.OpenElement(205, "title");
+                builder.AddContent(206, label);
+                builder.CloseElement();
+            }
+
             builder.CloseElement();
         }
     }
@@ -503,9 +524,10 @@ public sealed class DxLineChart : ComponentBase
 
     private async Task OnKeyDownAsync(KeyboardEventArgs e)
     {
-        if (!e.ShiftKey && !e.CtrlKey && tip.Key(e))
+        if (tip.Toggle(e) || (!e.ShiftKey && !e.CtrlKey && tip.Key(e)))
         {
-            return;   // the points' keys; Shift+arrows pan
+            await RevealAsync();   // the points' keys; Shift+arrows pan
+            return;
         }
 
         switch (e.Key)
@@ -532,11 +554,23 @@ public sealed class DxLineChart : ComponentBase
                 zoom.Reset();
                 break;
             default:
+                // A modified key no zoom uses moves the active point, as on a chart without zoom. Any other key (a bare
+                // Shift or Ctrl, which comes before every Shift+arrow, or Tab) leaves the view where a pan put it.
+                if (tip.Key(e))
+                {
+                    await RevealAsync();
+                }
+
                 return;
         }
 
         await RaiseZoomChangedAsync();
     }
+
+    // A key made a point active that the zoom leaves outside the view: pan to it. A point's place on the zoom's axis is
+    // where the viewBox reads its drawn x (ProjectX pads the plot, the viewBox does not).
+    private Task RevealAsync() =>
+        tip.Reveal(zoom, m => zoom.DataMin + (ProjectX(markX[m]) / Width * (zoom.DataMax - zoom.DataMin))) ? RaiseZoomChangedAsync() : Task.CompletedTask;
 
     private Task ResetAsync()
     {

@@ -67,10 +67,12 @@ public sealed class RemoteGridTests : AsyncBunitContext
         }
     }
 
-    private IRenderedComponent<DxDataGrid<WidgetRow>> Render(IGridDataSource<WidgetRow> source, bool filterable = false) =>
+    private IRenderedComponent<DxDataGrid<WidgetRow>> Render(
+        IGridDataSource<WidgetRow> source, bool filterable = false, bool keyboard = false) =>
         Render<DxDataGrid<WidgetRow>>(parameters => parameters
             .Add(g => g.Accessor, new WidgetRowGridAccessor())
             .Add(g => g.Filterable, filterable)
+            .Add(g => g.KeyboardNavigation, keyboard)
             .Add(g => g.DataSource, source));
 
     [Fact]
@@ -139,5 +141,22 @@ public sealed class RemoteGridTests : AsyncBunitContext
             .Add(g => g.DataSource, new FakeSource(50)));
 
         grid.WaitForAssertion(() => Assert.Empty(grid.FindAll(".dx-grid-select")));
+    }
+
+    // GR-06: the keyboard walks a remote grid's rows as it walks Items, and a click picks the active cell.
+    [Fact]
+    public void The_keyboard_moves_through_a_remote_grids_rows()
+    {
+        IRenderedComponent<DxDataGrid<WidgetRow>> grid = Render(new FakeSource(50), keyboard: true);
+        grid.WaitForAssertion(() => Assert.Equal("Row 1", grid.Find(".dx-grid-cell-active").TextContent));
+        Assert.Equal(grid.Find(".dx-grid-cell-active").Id, grid.Find("[role=grid]").GetAttribute("aria-activedescendant"));
+
+        grid.Find("[role=grid]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
+        grid.Find("[role=grid]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
+        grid.Find("[role=grid]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowRight" });
+        Assert.Equal("3", grid.Find(".dx-grid-cell-active").TextContent);
+
+        grid.FindAll(".dx-grid-row")[4].QuerySelectorAll(".dx-grid-cell")[0].Click();
+        Assert.Equal("Row 5", grid.Find(".dx-grid-cell-active").TextContent);
     }
 }

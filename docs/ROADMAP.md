@@ -1,7 +1,7 @@
 # BlazorDX Roadmap
 
-> **Status: early beta.** BlazorDX was built with substantial AI assistance and has had
-> only limited real-world testing. This roadmap describes direction and intent, not a
+> **Status: early beta.** BlazorDX was built with substantial AI assistance and is published
+> for evaluation and testing only. This roadmap describes direction and intent, not a
 > finished or production-ready product. Dates, scope, and claims below are aspirational and
 > subject to change. It is not intended for production use.
 
@@ -151,7 +151,7 @@ enhancements. None of this should be read as "ready"; it is a beta with work ahe
   pending**: they are client responsibilities, and a component library has no business initiating
   model calls on its host's account. See [docs/ai-integration.md](ai-integration.md).
 - **Chart interactivity** — shipped in full. Point selection, hover, and legend toggling
-  (title-tag tooltips only, not a rich hover card). Zoom/pan for `DxLineChart`/`DxAreaChart`
+  with a tooltip on hover and from the keyboard (see [ADR 0022](adr/0022-chart-keyboard-tooltips.md)). Zoom/pan for `DxLineChart`/`DxAreaChart`
   (X-only, opt-in via `Zoomable`): see [ADR 0017](adr/0017-chart-zoom-pan-strategy.md).
   Rectangular (both-axes) zoom/pan for `DxScatterChart`/`DxBubbleChart` — wheel to zoom
   uniformly, drag to brush-zoom into a region, Shift+drag to pan, keyboard alternative: see

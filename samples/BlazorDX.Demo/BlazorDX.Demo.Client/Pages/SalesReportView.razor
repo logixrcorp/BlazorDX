@@ -1,0 +1,327 @@
+@using System.Globalization
+@using BlazorDX.Components
+@using BlazorDX.Primitives.Geo
+@using BlazorDX.Primitives.Navigation
+
+<DxFilterScope State="filters">
+    <div class="report">
+        <aside aria-label="Filters">
+            <DxSlicer Field="Region" Items="RetailData.Regions" />
+            <DxSlicer Field="Category" Items="RetailData.Categories" />
+            <DxSlicer Field="Channel" Items="RetailData.Channels" />
+            <DxSlicer Field="Quarter" Items="RetailData.Quarters" />
+            <DxFilterBar />
+            <p role="status">@(Split().Now.Count == 0 ? "No sales match these filters." : null)</p>
+        </aside>
+        <DxTabs Items="pages" @bind-SelectedIndex="page" />
+    </div>
+</DxFilterScope>
+
+@code {
+    private const double Thousand = 1000;
+
+    private static readonly string[] Months = [.. DateTimeFormatInfo.InvariantInfo.AbbreviatedMonthNames.Take(12)];
+
+    private static readonly Dictionary<string, Func<RetailSale, string>> keys = new()
+    {
+        ["Region"] = s => s.Region, ["Category"] = s => s.Category, ["Product"] = s => s.Product, ["Channel"] = s => s.Channel,
+        ["State"] = s => s.State, ["Quarter"] = s => s.Quarter, ["Month"] = s => Months[s.Month - 1],
+    };
+
+    private static readonly DrillLevel<RetailSale>[] levels = [new("Quarter", keys["Quarter"]), new("Month", keys["Month"])];
+    private static readonly int[] rowFields = [0, 1], columnFields = [2];
+    private static readonly string[] lastYear = ["2024"];
+
+    private readonly FilterState filters = new();
+    private readonly RetailSaleGridAccessor saleAccessor = new();
+    private readonly RetailProductGridAccessor productAccessor = new();
+    private readonly ConditionalFormat heat = new() { ColorScale = ["#f3faf6", "#8fd0ae"] };
+    private readonly Dictionary<int, ConditionalFormat> formats = new()
+    {
+        [2] = new() { DataBar = true },
+        [3] = new() { ColorScale = ["#f3faf6", "#8fd0ae"] },
+        [4] = new() { IconSet = true, Min = -.1, Max = .1 },   // any rise points up and any fall down
+        [5] = new() { Thresholds = [new(ThresholdOperator.GreaterThan, 5) { Color = "#f4b6b6", Label = "high returns" }] },
+    };
+
+    private readonly Dictionary<string, (List<RetailSale> Now, List<RetailSale> Then)> split = [];
+    private IReadOnlyList<TabItem> pages = [];
+    private IReadOnlyList<GeoFeature>? map;
+    private int page;
+    private int? digits;
+
+    /// <summary>The US states' GeoJSON, or null if it could not be loaded.</summary>
+    [Parameter] public string? StatesJson { get; set; }
+
+    protected override void OnInitialized()
+    {
+        filters.Changed += () =>
+        {
+            split.Clear();
+            digits = null;
+            // Climbing out of a quarter clears Quarter: a month the drill-down no longer shows goes with it.
+            if (filters.Values("Month").Any(m => !filters.Values("Quarter").Contains(RetailData.Quarters[Array.IndexOf(Months, m) / 3])))
+            {
+                filters.Clear("Month");
+            }
+        };
+        pages = [new("Overview", Overview), new("Products", Products), new("Regions", RegionPage)];
+    }
+
+    // Not OnInitialized: the server's prerender first renders this before the page's fetch is done.
+    protected override void OnParametersSet() =>
+        map ??= StatesJson is null ? null : [.. GeoJsonReader.Read(StatesJson).OrderBy(f => f.Name, StringComparer.Ordinal)];
+
+    private RenderFragment Overview => @<div class="report-page">
+        @{ (List<RetailSale> now, List<RetailSale> then) = Split(); }
+        <div style="--c:6; --m:12"><DxKpiCard Label="Revenue" Value="now.Sum(s => s.Revenue)" Previous="then.Sum(s => s.Revenue)" Format="@Money(now.Sum(s => s.Revenue))" ComparisonLabel="vs 2024" Trend="Trend(now, s => s.Revenue)" /></div>
+        <div style="--c:6; --m:12"><DxKpiCard Label="Gross profit" Value="now.Sum(Profit)" Previous="then.Sum(Profit)" Format="@Money(now.Sum(Profit))" ComparisonLabel="vs 2024" Trend="Trend(now, Profit)" /></div>
+        <div style="--c:6; --m:12"><DxKpiCard Label="Units sold" Value="now.Sum(s => s.Units)" Previous="then.Sum(s => s.Units)" Format="N0" ComparisonLabel="vs 2024" Trend="Trend(now, s => s.Units)" /></div>
+        <div style="--c:6; --m:12"><DxKpiCard Label="Units returned" Value="now.Sum(s => s.Returned)" Previous="then.Sum(s => s.Returned)" Format="N0" HigherIsBetter="false" ComparisonLabel="vs 2024" Trend="Trend(now, s => s.Returned)" /></div>
+        <section style="--c:14">
+            <h2>Revenue by month, $K</h2>
+            <div class="report-scroll" style="--w:640px" role="region" tabindex="0" aria-label="Revenue by month">
+                <DxComboChart Points="ByMonth" LineSeries="lastYear" Width="640" Height="300" />
+            </div>
+        </section>
+        <section style="--c:10">
+            <h2>Revenue growth by state, %</h2>
+            @if (map is not null)
+            {
+                <DxMap Features="map" Values="StateGrowth" Projection="GeoProjectionKind.AlbersUsa" Label="Revenue growth by state" Width="440" Height="250"
+                       Selected='filters.Values("State")' OnSelected='e => filters.Toggle("State", e.Id, e.MultiSelect)' />
+            }
+        </section>
+        <section style="--c:7; --m:12">
+            <h2>Revenue by category and quarter, $K</h2>
+            <DxStackedBarChart Categories="Shown" Points="ByCategory" ShowValues Width="310" Height="226"
+                               Highlight='Lit("Category")' Selected='filters.Values("Category")' OnPointSelected='e => filters.Toggle("Category", e.Point.Series!, e.MultiSelect)' />
+        </section>
+        <section style="--c:6; --m:12">
+            <h2>Revenue by channel, $K</h2>
+            <DxBarChart Points="ByChannel" Horizontal="true" Width="256" Height="250"
+                        Highlight='Lit("Channel")' Selected='filters.Values("Channel")' OnPointSelected='e => filters.Toggle("Channel", e)' />
+        </section>
+        <section style="--c:11">
+            <h2>Change from 2024 by product, $K</h2>
+            <div class="report-scroll" style="--w:500px" role="region" tabindex="0" aria-label="Change from 2024 by product">
+                <DxWaterfallChart Points="Bridge" ShowValues UpColor="#00805a" DownColor="#c2410c" TotalColor="#51554d" Width="500" Height="250"
+                                  Selected='filters.Values("Product")' OnPointSelected="SelectChange" />
+            </div>
+        </section>
+    </div>;
+
+    private RenderFragment Products => @<div class="report-page">
+        <section style="--c:10">
+            <h2>Revenue by product, $K</h2>
+            <ul class="dx-pie-legend">
+                @foreach ((string category, string color) in RetailData.Catalog.Select(c => (c.Category, c.Color)).Distinct())
+                {
+                    <li class="dx-pie-legend-item"><span class="dx-pie-swatch" style="background:@color"></span>@category</li>
+                }
+            </ul>
+            <div class="report-scroll" style="--w:450px" role="region" tabindex="0" aria-label="Revenue by product">
+                <DxTreemap Root="Tree" Width="450" Height="520" Highlight='Lit("Product")' Selected='filters.Values("Product")' OnNodeSelected='e => filters.Toggle("Product", e.Node.Label, e.MultiSelect)' />
+            </div>
+        </section>
+        <section style="--c:14">
+            <h2>Revenue by product and quarter, $K</h2>
+            <div class="report-scroll" role="region" tabindex="0" aria-label="Revenue by product and quarter">
+                <DxPivotGrid TRow="RetailSale" Items="Split().Now" Accessor="saleAccessor" RowFields="rowFields" ColumnFields="columnFields" ValueField="3" ConditionalFormat="heat" />
+            </div>
+        </section>
+        <section style="--c:24">
+            <h2>Products</h2>
+            <DxDataGrid TRow="RetailProduct" Items="ProductRows" Accessor="productAccessor" ConditionalFormats="formats" RowHeight="32" ViewportHeight="336" />
+        </section>
+    </div>;
+
+    private RenderFragment RegionPage => @<div class="report-page">
+        <section style="--c:12">
+            <h2>Revenue by quarter and month, $K</h2>
+            <p class="dx-demo-meta">Select a quarter to see its months, and a month to filter everything else.</p>
+            <DxDrillDown TRow="RetailSale" Rows='Split("Quarter", "Month").Now' Levels="levels" Value="s => s.Revenue / Thousand" RootLabel="2025">
+                <div class="report-scroll" style="--w:540px" role="region" tabindex="0" aria-label="Revenue by @context.Level.ToLowerInvariant()">
+                    <DxBarChart Points="[.. context.Points.Select(p => p with { Y = Math.Round(p.Y, Digits) })]" Width="540" Height="400" Highlight="Lit(context.Level)"
+                                OnPointSelected='context.Level == "Month" ? EventCallback.Factory.Create<ChartPointEventArgs>(this, e => filters.Toggle("Month", e)) : context.OnPointSelected' />
+                </div>
+            </DxDrillDown>
+        </section>
+        <section style="--c:12">
+            <h2>Gross margin by state, %</h2>
+            <div class="report-scroll" style="--w:540px" role="region" tabindex="0" aria-label="Gross margin by state">
+                <DxTileMap Values="StateMargin" Label="Gross margin by state" Selected='filters.Values("State")' OnSelected='e => filters.Toggle("State", e.Id, e.MultiSelect)' />
+            </div>
+        </section>
+        <section style="--c:24">
+            <h2>Revenue by region and quarter, $K</h2>
+            <DxSmallMultiples TRow="ChartPoint" Rows="ByRegion" Facet="p => p.Series!" Point="p => p with { Series = null }">
+                <DxBarChart Points="context.Points" Min="context.Min" Max="context.Max" Width="260" Height="220"
+                            Class='@(Lit("Region")?.Contains(context.Facet) == false ? "report-off" : null)' OnPointSelected='e => filters.Toggle("Region", context.Facet, e.MultiSelect)' />
+            </DxSmallMultiples>
+        </section>
+    </div>;
+
+    // This year's and last year's rows that match the filters, but for the fields a visual sets itself.
+    private (List<RetailSale> Now, List<RetailSale> Then) Split(string? except = null, string? andExcept = null)
+    {
+        string key = except + "," + andExcept;
+        if (!split.TryGetValue(key, out (List<RetailSale> Now, List<RetailSale> Then) rows))
+        {
+            Dictionary<string, Func<RetailSale, string>> read = keys.Where(k => k.Key != andExcept).ToDictionary();
+            ILookup<int, RetailSale> years = filters.Apply(RetailData.Sales, read, except).ToLookup(s => s.Year);
+            split[key] = rows = ([.. years[2025]], [.. years[2024]]);
+        }
+
+        return rows;
+    }
+
+    private IReadOnlySet<string>? Lit(string field) => filters.Values(field) is { Count: > 0 } v ? v : null;
+
+    private string[] Shown => Lit("Quarter") is { } q ? [.. RetailData.Quarters.Where(q.Contains)] : RetailData.Quarters;
+
+    private static string Money(double v) => v < 999_500 ? "$#,##0,\"K\"" : "$#,##0,,.0\"M\"";
+
+    private static double Profit(RetailSale s) => s.Revenue - s.Cost;
+
+    // Decimals for the charts' thousands: none, until a selection is small enough to need them.
+    private int Digits => digits ??= Split().Now.Sum(s => s.Revenue) < 1_000_000 ? 2 : 0;
+
+    private double K(IEnumerable<RetailSale> rows) => Math.Round(rows.Sum(s => s.Revenue) / Thousand, Digits);
+
+    // Rounded parts that add up to their rounded total, so a column's label matches the same total elsewhere.
+    private IEnumerable<double> Rounded(IEnumerable<double> parts)
+    {
+        double sum = 0, shown = 0;
+        foreach (double part in parts)
+        {
+            double next = Math.Round(Math.Round(sum += part, Digits) - shown, Digits);
+            shown += next;
+            yield return next;
+        }
+    }
+
+    private static double Percent(double part, double whole, int digits = 0) => whole > 0 ? Math.Round(part / whole * 100, digits) : 0;
+
+    private static double Growth(IEnumerable<RetailSale> now, IEnumerable<RetailSale> then, int digits = 0)
+    {
+        double before = then.Sum(s => s.Revenue);
+        return Percent(now.Sum(s => s.Revenue) - before, before, digits);
+    }
+
+    private static IReadOnlyList<ChartPoint> Trend(List<RetailSale> rows, Func<RetailSale, double> value) =>
+        [.. rows.GroupBy(s => s.Month).OrderBy(g => g.Key).Select(g => new ChartPoint(Y: g.Sum(value)))];
+
+    private IReadOnlyList<ChartPoint> ByMonth
+    {
+        get
+        {
+            (List<RetailSale> now, List<RetailSale> then) = Split();
+            return
+            [
+                .. now.GroupBy(s => s.Month).OrderBy(m => m.Key).SelectMany(m => new[]
+                {
+                    new ChartPoint(Category: Months[m.Key - 1], Series: "2025", Y: K(m), Color: "#00805a"),
+                    new ChartPoint(Category: Months[m.Key - 1], Series: "2024", Y: K(then.Where(s => s.Month == m.Key)), Color: "#d97706"),
+                }),
+            ];
+        }
+    }
+
+    private IReadOnlyList<ChartPoint> ByCategory
+    {
+        get
+        {
+            ILookup<(string, string), RetailSale> now = Split("Category").Now.ToLookup(s => (s.Category, s.Quarter));
+            var categories = RetailData.Catalog.DistinctBy(c => c.Category).ToList();
+            return
+            [
+                .. Shown.SelectMany(q => Rounded(categories.Select(c => now[(c.Category, q)].Sum(s => s.Revenue) / Thousand))
+                    .Zip(categories, (y, c) => new ChartPoint(Category: q, Series: c.Category, Color: c.Color, Y: y))),
+            ];
+        }
+    }
+
+    private IReadOnlyList<ChartPoint> ByChannel
+    {
+        get
+        {
+            ILookup<string, RetailSale> now = Split("Channel").Now.ToLookup(s => s.Channel);
+            return [.. RetailData.Channels.Select(c => new ChartPoint(Category: c, Y: K(now[c])))];
+        }
+    }
+
+    private IReadOnlyList<ChartPoint> ByRegion
+    {
+        get
+        {
+            ILookup<(string, string), RetailSale> now = Split("Region").Now.ToLookup(s => (s.Region, s.Quarter));
+            return [.. RetailData.Regions.SelectMany(r => Shown.Select(q => new ChartPoint(Category: q, Series: r, Y: K(now[(r, q)]))))];
+        }
+    }
+
+    private IReadOnlyList<ChartPoint> Bridge
+    {
+        get
+        {
+            (List<RetailSale> now, List<RetailSale> then) = Split("Product");
+            ILookup<string, RetailSale> n = now.ToLookup(s => s.Product), t = then.ToLookup(s => s.Product);
+            var changes = RetailData.Catalog.Select(c => (c.Product, By: (n[c.Product].Sum(s => s.Revenue) - t[c.Product].Sum(s => s.Revenue)) / Thousand))
+                .Where(c => c.By != 0).OrderByDescending(c => c.By).ToList();
+            return
+            [
+                .. Rounded(changes.Select(c => c.By)).Zip(changes, (y, c) => new ChartPoint(Category: c.Product, Y: y)),
+                new ChartPoint(Category: "Total", Y2: Math.Round(changes.Sum(c => c.By), Digits)),
+            ];
+        }
+    }
+
+    private Dictionary<string, double> ByState(Func<IEnumerable<RetailSale>, IEnumerable<RetailSale>, double> value)
+    {
+        (List<RetailSale> now, List<RetailSale> then) = Split("State");
+        ILookup<string, RetailSale> t = then.ToLookup(s => s.State);
+        return now.GroupBy(s => s.State).ToDictionary(g => g.Key, g => value(g, t[g.Key]));
+    }
+
+    private Dictionary<string, double> StateGrowth => ByState((now, then) => Growth(now, then));
+
+    private Dictionary<string, double> StateMargin => ByState((now, _) => Percent(now.Sum(Profit), now.Sum(s => s.Revenue)));
+
+    private ChartTreeNode Tree
+    {
+        get
+        {
+            ILookup<string, RetailSale> now = Split("Product").Now.ToLookup(s => s.Product);
+            return new("All", Children:
+            [
+                .. RetailData.Catalog.GroupBy(c => (c.Category, c.Color)).Select(g =>
+                    new ChartTreeNode(g.Key.Category, Color: g.Key.Color, Children: [.. g.Select(p => new ChartTreeNode(p.Product, K(now[p.Product]), g.Key.Color))])),
+            ]);
+        }
+    }
+
+    private IReadOnlyList<RetailProduct> ProductRows
+    {
+        get
+        {
+            (List<RetailSale> now, List<RetailSale> then) = Split();
+            ILookup<string, RetailSale> t = then.ToLookup(s => s.Product);
+            return
+            [
+                .. now.GroupBy(s => (s.Product, s.Category)).Select(g => new RetailProduct
+                {
+                    Product = g.Key.Product, Category = g.Key.Category, Revenue = g.Sum(s => s.Revenue), Margin = Percent(g.Sum(Profit), g.Sum(s => s.Revenue), 1),
+                    Growth = Growth(g, t[g.Key.Product], 1), Returns = Percent(g.Sum(s => s.Returned), g.Sum(s => s.Units), 1),
+                }).OrderByDescending(p => p.Revenue),
+            ];
+        }
+    }
+
+    private void SelectChange(ChartPointEventArgs e)
+    {
+        if (e.Point.Category != "Total")
+        {
+            filters.Toggle("Product", e);
+        }
+    }
+}

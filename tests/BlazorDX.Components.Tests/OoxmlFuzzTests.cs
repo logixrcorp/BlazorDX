@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Xml;
 using BlazorDX.Documents;
+using BlazorDX.Documents.Formula;
 using BlazorDX.Primitives.Grid;
 using Xunit;
 
@@ -28,6 +29,7 @@ public sealed class OoxmlFuzzTests
     private const string Sml = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private const string Rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private const string Pkg = "http://schemas.openxmlformats.org/package/2006/relationships";
+    private const string Wml = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
     // Runs the parse on a worker with a timeout (to catch hangs without wedging the suite) and
     // asserts the outcome is success or a documented rejection. Returns the exception (if any) so a
@@ -196,19 +198,39 @@ public sealed class OoxmlFuzzTests
         return sb.ToString();
     }
 
-    private static byte[] BuildXlsx(string sheetData)
+    // Every sheet holds the same sheetData, each in its own part unless sharePart lists one part as all of them.
+    private static byte[] BuildXlsx(string sheetData, int sheets = 1, bool sharePart = false)
     {
         using MemoryStream ms = new();
         using (ZipArchive zip = new(ms, ZipArchiveMode.Create, leaveOpen: true))
         {
-            Add(zip, "xl/workbook.xml",
-                $"<workbook xmlns=\"{Sml}\" xmlns:r=\"{Rel}\"><sheets>" +
-                "<sheet name=\"S\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>");
-            Add(zip, "xl/_rels/workbook.xml.rels",
-                $"<Relationships xmlns=\"{Pkg}\"><Relationship Id=\"rId1\" " +
-                $"Type=\"{Rel}/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>");
-            Add(zip, "xl/worksheets/sheet1.xml",
-                $"<worksheet xmlns=\"{Sml}\"><sheetData>{sheetData}</sheetData></worksheet>");
+            StringBuilder book = new();
+            StringBuilder rels = new();
+            for (int i = 1; i <= sheets; i++)
+            {
+                int part = sharePart ? 1 : i;
+                book.Append($"<sheet name=\"S{i}\" sheetId=\"{i}\" r:id=\"rId{i}\"/>");
+                rels.Append($"<Relationship Id=\"rId{i}\" Type=\"{Rel}/worksheet\" Target=\"worksheets/sheet{part}.xml\"/>");
+                if (part == i)
+                {
+                    Add(zip, $"xl/worksheets/sheet{i}.xml",
+                        $"<worksheet xmlns=\"{Sml}\"><sheetData>{sheetData}</sheetData></worksheet>");
+                }
+            }
+
+            Add(zip, "xl/workbook.xml", $"<workbook xmlns=\"{Sml}\" xmlns:r=\"{Rel}\"><sheets>{book}</sheets></workbook>");
+            Add(zip, "xl/_rels/workbook.xml.rels", $"<Relationships xmlns=\"{Pkg}\">{rels}</Relationships>");
+        }
+
+        return ms.ToArray();
+    }
+
+    private static byte[] BuildDocx(string bodyXml)
+    {
+        using MemoryStream ms = new();
+        using (ZipArchive zip = new(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            Add(zip, "word/document.xml", $"<w:document xmlns:w=\"{Wml}\"><w:body>{bodyXml}</w:body></w:document>");
         }
 
         return ms.ToArray();
@@ -252,5 +274,59 @@ public sealed class OoxmlFuzzTests
             Exception? thrown = await RunAsync(() => _ = WordHtml.FromHtml(html), seed);
             Assert.True(thrown is null, $"seed {seed}: FromHtml threw {thrown?.GetType().Name}: {thrown?.Message}");
         }
+    }
+
+    // ---- 5. Crafted files that took the whole process down (DX-48) ----
+
+    [Fact]
+    public async Task A_formula_100000_levels_deep_is_a_name_error_not_a_stack_overflow()
+    {
+        // A 2 KB file. Opening it in an editable viewer, or saving it, recursed until the stack
+        // overflowed and the host died. The flat chain overflowed the evaluator the same way.
+        string deep = new string('(', 100_000) + "1" + new string(')', 100_000);
+        string flat = "1" + string.Concat(Enumerable.Repeat("+1", 100_000));
+        byte[] bytes = BuildXlsx($"<row r=\"1\"><c r=\"A1\"><f>{deep}</f></c><c r=\"B1\"><f>{flat}</f></c></row>");
+
+        Exception? thrown = await RunAsync(
+            () =>
+            {
+                Workbook workbook = XlsxReader.Read(bytes);
+                var cells = new IncrementalWorkbook(workbook.Sheets[0].Rows);
+                Assert.Equal("#NAME?", cells.GetValue(0, 0).ToDisplayString());
+                Assert.Equal("#NAME?", cells.GetValue(0, 1).ToDisplayString());
+                _ = XlsxWorkbookWriter.Write(workbook);
+            },
+            seed: 0);
+        Assert.True(thrown is null, $"threw {thrown?.GetType().Name}: {thrown?.Message}");
+    }
+
+    [Fact]
+    public async Task Files_of_a_few_kilobytes_that_expanded_to_gigabytes_are_clamped_or_refused()
+    {
+        string Cell(int span) => $"<w:tc><w:tcPr><w:gridSpan w:val=\"{span}\"/></w:tcPr></w:tc>";
+
+        // 300 bytes. A span of int.MaxValue ran out of memory at 6 GB; four of 10,000,000 took 2.7 GB.
+        byte[] wide = BuildDocx(
+            $"<w:tbl><w:tr>{Cell(int.MaxValue)}{string.Concat(Enumerable.Repeat(Cell(10_000_000), 4))}</w:tr></w:tbl>");
+        Exception? thrown = await RunAsync(
+            () => Assert.Equal(5 * 64, ((WordTable)DocxReader.Read(wide).Blocks[0]).Rows[0].Cells.Count),
+            seed: 0);
+        Assert.True(thrown is null, $"threw {thrown?.GetType().Name}: {thrown?.Message}");
+
+        // Spans clamped to 64 still add up: 16 tables of 1,000 such cells pass the document's budget.
+        byte[] many = BuildDocx(string.Concat(Enumerable.Repeat(
+            $"<w:tbl><w:tr>{string.Concat(Enumerable.Repeat(Cell(64), 1_000))}</w:tr></w:tbl>", 16)));
+        Assert.IsType<InvalidDataException>(await RunAsync(() => DocxReader.Read(many), seed: 1));
+
+        // One value at XFD pads its row to 16,384 cells, so 1,024 rows are 16.7M cells in 7 KB. Listed
+        // as 64 sheets that was about 17 GB; four sheets of their own allocated 1 GB.
+        string padded = string.Concat(Enumerable.Range(1, 1_024).Select(r => $"<row r=\"{r}\"><c r=\"XFD{r}\"><v>1</v></c></row>"));
+        Assert.IsType<InvalidDataException>(await RunAsync(() => XlsxReader.Read(BuildXlsx(padded, sheets: 64, sharePart: true)), seed: 2));
+        Assert.IsType<InvalidDataException>(await RunAsync(() => XlsxReader.Read(BuildXlsx(padded, sheets: 4)), seed: 3));
+
+        // 914 bytes. Empty rows read as no cells, but padding the 10,001 kept rows to XFD built
+        // 163,856,384 cells and allocated 2.6 GB.
+        string emptyRows = string.Concat(Enumerable.Repeat("<row/>", 10_000)) + "<row><c r=\"XFD1\"><v>1</v></c></row>";
+        Assert.IsType<InvalidDataException>(await RunAsync(() => XlsxReader.Read(BuildXlsx(emptyRows)), seed: 4));
     }
 }

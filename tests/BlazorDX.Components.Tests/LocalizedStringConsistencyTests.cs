@@ -228,7 +228,7 @@ public sealed class LocalizedStringConsistencyTests
     /// <summary>The <c>src/&lt;project&gt;</c> directory a source file belongs to.</summary>
     private static string ProjectOf(string file)
     {
-        string src = Path.Combine(RepositoryRoot(), "src");
+        string src = Path.Combine(AuditChecklistDriftTests.RepositoryRoot(), "src");
         string relative = Path.GetRelativePath(src, file);
         return Path.Combine(src, relative.Split(Path.DirectorySeparatorChar)[0]);
     }
@@ -238,7 +238,7 @@ public sealed class LocalizedStringConsistencyTests
     // exists to catch. Each project's .resx files stay at that project's root — the placement that
     // makes the default localizer factory work at all (docs/localization.md).
     private static IEnumerable<string> LocalizedComponents() =>
-        Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "src"), "*.cs", SearchOption.AllDirectories)
+        Directory.EnumerateFiles(Path.Combine(AuditChecklistDriftTests.RepositoryRoot(), "src"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             // The helper itself (src/Shared/DxStrings.cs, linked into every package) defines the
@@ -248,17 +248,4 @@ public sealed class LocalizedStringConsistencyTests
             // declare nothing but still hold call sites (see ResourceNameFor).
             .Where(path => ResourceType.IsMatch(File.ReadAllText(path))
                 || CallSite.IsMatch(StripComments(File.ReadAllText(path))));
-
-
-    private static string RepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "BlazorDX.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.True(directory is not null, $"No BlazorDX.slnx above {AppContext.BaseDirectory}.");
-        return directory!.FullName;
-    }
 }

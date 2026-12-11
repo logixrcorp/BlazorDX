@@ -70,6 +70,20 @@ public sealed class GermanRenderingTests : AsyncBunitContext
         Assert.Contains("Kreisdiagramm mit 3 Segmenten", pie.Markup);
     }
 
+    // The words a mark's name adds to its values are German too: a candle's prices, a bullet row's target.
+    [Fact]
+    public void A_marks_name_says_its_words_in_German()
+    {
+        using CultureScope _ = CultureScope.For("de-DE");
+
+        IRenderedComponent<DxCandlestickChart> candles = Render<DxCandlestickChart>(p => p.Add(c => c.Points,
+            [new ChartPoint(X: 0, Y: 10, Y2: 12, Y3: 9, Y4: 11, Category: "A"), new ChartPoint(X: 1, Y: 11, Y2: 13, Y3: 10, Y4: 12, Category: "B")]));
+        IRenderedComponent<DxBulletChart> bullets = Render<DxBulletChart>(p => p.Add(c => c.Points, [new BulletPoint("A", 10, 50), new BulletPoint("B", 20, 60)]));
+
+        Assert.Equal("A: Eröffnung 10, Hoch 12, Tief 9, Schluss 11", candles.Find("g.dx-candle").GetAttribute("aria-label"));
+        Assert.Equal("A: 10 von 100, Ziel 50", bullets.Find("g.dx-bullet-row").GetAttribute("aria-label"));
+    }
+
     [Fact]
     public void A_coalesced_parameter_default_resolves_in_German()
     {

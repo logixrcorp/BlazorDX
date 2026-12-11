@@ -10,6 +10,7 @@
     "lib": ["ES2022", "DOM"],
     "types": [],
     "skipLibCheck": true,
+    "allowJs": true,
     "noEmit": true
   },
   "include": ["src", "test"]

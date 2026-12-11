@@ -67,6 +67,7 @@ public sealed class DxKbdTests : AsyncBunitContext
     [Fact]
     public void Key_names_fall_back_to_the_invariant_resource()
     {
+        using CultureScope scope = CultureScope.Invariant();
         // The real factory, so this proves DxKbd.resx's own values round-trip.
         Services.AddLocalization();
 

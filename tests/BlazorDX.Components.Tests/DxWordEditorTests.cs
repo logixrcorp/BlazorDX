@@ -533,21 +533,20 @@ public sealed class DxWordEditorTests : AsyncBunitContext
             .Add(e => e.Document, SampleDocument()) // table: 2 rows × 2 cols
             .Add(e => e.DocumentChanged, EventCallback.Factory.Create<WordDocument>(this, d => changed = d)));
 
-        // Each click edits the same source document (one-way binding here), so each assert
-        // reflects that single op applied to the 2×2 sample table.
+        // The editor edits its own document, so the ops add up even under one-way binding.
         static WordTable T(WordDocument? d) => d!.Blocks.OfType<WordTable>().Single();
 
         editor.Find("[title='Insert table row']").Click();
         Assert.Equal(3, T(changed).Rows.Count); // 2 rows -> 3
 
         editor.Find("[title='Delete table row']").Click();
-        Assert.Single(T(changed).Rows); // 2 rows -> 1
+        Assert.Equal(2, T(changed).Rows.Count); // 3 rows -> 2
 
         editor.Find("[title='Insert table column']").Click();
         Assert.All(T(changed).Rows, r => Assert.Equal(3, r.Cells.Count)); // 2 cols -> 3
 
         editor.Find("[title='Delete table column']").Click();
-        Assert.All(T(changed).Rows, r => Assert.Single(r.Cells)); // 2 cols -> 1
+        Assert.All(T(changed).Rows, r => Assert.Equal(2, r.Cells.Count)); // 3 cols -> 2
     }
 
     [Fact]

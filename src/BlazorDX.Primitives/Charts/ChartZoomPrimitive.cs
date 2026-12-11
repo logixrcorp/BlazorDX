@@ -1,10 +1,10 @@
 namespace BlazorDX.Primitives.Charts;
 
 /// <summary>
-/// Headless visible-domain state for a continuous chart's zoom/pan (line, area — the two chart
-/// types <see cref="ChartSelectionPrimitive"/>'s doc comment names as "better served by a future
-/// zoom/pan interaction, not per-point selection"). Tracks a [VisibleMin, VisibleMax] window
-/// inside the full [DataMin, DataMax] domain. X-axis only: the visible Y range always covers the
+/// Headless visible-domain state for one axis of a continuous chart's zoom/pan: the X window of the
+/// line and area charts, and each axis of <see cref="ChartRectZoomPrimitive"/> (scatter, bubble).
+/// Tracks a [VisibleMin, VisibleMax] window inside the full [DataMin, DataMax] domain. The line and
+/// area charts zoom X only: their visible Y range always covers the
 /// full dataset regardless of zoom level — the standard "zoom a time series" model narrows the
 /// X window while keeping Y stable so magnitude stays visually comparable across zoom levels.
 /// Geometry-agnostic — the caller decides whether the domain is real X units (line chart) or
@@ -137,6 +137,24 @@ public sealed class ChartZoomPrimitive
     /// of the current visible span (e.g. 0.1 = 10% per key press) — same clamping as
     /// <see cref="PanBy"/>. A negative fraction pans toward <see cref="DataMin"/>.</summary>
     public void PanByFraction(double fraction) => PanBy(fraction * VisibleSpan);
+
+    /// <summary>
+    /// Brings <paramref name="value"/> into the visible window: when it lies outside, pans to centre it, as far as
+    /// <see cref="PanBy"/>'s clamping allows. Returns whether it panned: not for a value inside the window, nor for one
+    /// beyond the domain's edge where the window already is. A chart calls it when the keyboard makes a mark active that a
+    /// zoom or pan had left outside the view.
+    /// </summary>
+    public bool Reveal(double value)
+    {
+        if (value >= VisibleMin && value <= VisibleMax)
+        {
+            return false;
+        }
+
+        double before = VisibleMin;
+        PanBy(value - ((VisibleMin + VisibleMax) / 2));
+        return VisibleMin != before;
+    }
 
     /// <summary>Restores the full domain. Also what <see cref="SetDomain"/> does on a genuine
     /// data change.</summary>

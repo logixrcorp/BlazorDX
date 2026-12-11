@@ -23,12 +23,12 @@ public partial class DataGridPrimitive<TRow>
     // Flat buffer of fetched rows; an expanded group's row slots index into this.
     private readonly List<TRow> remoteGroupRows = [];
 
-    // Rows fetched per group key, so collapsing then re-expanding doesn't refetch.
-    private readonly Dictionary<string, IReadOnlyList<TRow>> remoteGroupRowCache =
-        new(StringComparer.OrdinalIgnoreCase);
+    // Rows fetched per group key, so collapsing then re-expanding doesn't refetch. Keyed by the
+    // server's keys as they are: a server that groups "East" apart from "east" gets two entries.
+    private readonly Dictionary<string, IReadOnlyList<TRow>> remoteGroupRowCache = new();
 
     // Group keys currently expanded (absent = collapsed; server groups default collapsed).
-    private readonly HashSet<string> remoteGroupOpen = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> remoteGroupOpen = new();
 
     // The group column the current summaries were fetched for (re-fetch when it changes).
     private int remoteGroupedColumn = -1;
@@ -127,17 +127,20 @@ public partial class DataGridPrimitive<TRow>
         remoteGroupedColumn = GroupByColumn;
         remoteGroupsLoaded = true;
 
-        // Sort/filter changed → previously-fetched rows may be stale; drop them.
+        // Sort/filter changed → previously-fetched rows may be stale; drop them, then fetch again the
+        // rows of the groups still open, so that none shows as open and empty.
         remoteGroupRowCache.Clear();
-        remoteGroupRows.Clear();
-
-        int total = 0;
-        foreach (GridGroupSummary group in remoteGroups)
+        remoteTotal = remoteGroups.Sum(group => group.Count);
+        RebuildRemoteGroupSlots();
+        foreach (GridGroupSummary group in remoteGroups.Where(group => remoteGroupOpen.Contains(group.Key)).ToList())
         {
-            total += group.Count;
+            await FetchRemoteGroupRowsAsync(group);
+            if (version != remoteVersion)
+            {
+                return;   // a newer refresh superseded this one
+            }
         }
 
-        remoteTotal = total;
         RebuildRemoteGroupSlots();
         await InvokeAsync(StateHasChanged);
     }
@@ -185,6 +188,7 @@ public partial class DataGridPrimitive<TRow>
         }
 
         remoteGroupSlots = rebuilt;
+        ClampActiveCell();
     }
 
     /// <summary>Expands or collapses a server group, lazily fetching its rows on first expand.</summary>
@@ -230,17 +234,21 @@ public partial class DataGridPrimitive<TRow>
                 $"Group '{group.Key}' has {group.Count} rows; loaded the first {RemoteGroupRowCap}.");
         }
 
-        // Pin the request to this group by adding its key as a filter on the grouped column.
+        // Pin the request to this group by adding its key as an exact-match filter on the grouped column.
         List<GridColumnFilter> filters = new(BuildRemoteFilters())
         {
-            new GridColumnFilter(GroupByColumn, Columns[GroupByColumn].Header, group.Key),
+            new GridColumnFilter(GroupByColumn, Columns[GroupByColumn].Header, group.Key) { Exact = true },
         };
         GridDataRequest request = new(0, Math.Max(1, take), BuildRemoteSort(), filters);
+        int version = remoteVersion;
 
         try
         {
             GridDataPage<TRow> page = await DataSource.GetRowsAsync(request, CancellationToken.None);
-            remoteGroupRowCache[group.Key] = page.Rows;
+            if (version == remoteVersion)   // else a sort or filter since then wants other rows, and refetches
+            {
+                remoteGroupRowCache[group.Key] = page.Rows;
+            }
         }
         catch (Exception ex)
         {

@@ -35,7 +35,10 @@ public sealed class DxNumeric<TValue> : ComponentBase
     /// <summary>Standard/custom numeric format string for display (e.g. "F2", "C").</summary>
     [Parameter] public string? Format { get; set; }
 
-    /// <summary>Culture for display and parsing (defaults to the current UI culture).</summary>
+    /// <summary>
+    /// Culture for display and parsing (defaults to the current culture). A typed group separator counts only where the
+    /// culture writes one, so a German "12.5" is refused rather than read as 125.
+    /// </summary>
     [Parameter] public CultureInfo? Culture { get; set; }
 
     [Parameter] public bool Disabled { get; set; }
@@ -150,7 +153,8 @@ public sealed class DxNumeric<TValue> : ComponentBase
             return CommitAsync(null);
         }
 
-        return TValue.TryParse(text, NumberStyles.Any, Fmt, out TValue parsed)
+        // Any, so the formatted text shown ("1.234,50 €") edits back; NumberGroups refuses what Any reads wrongly.
+        return NumberGroups.Fit(text, Fmt.NumberFormat) && TValue.TryParse(text, NumberStyles.Any, Fmt, out TValue parsed)
             ? CommitAsync(Clamp(parsed))
             : CommitAsync(Value);   // reject: re-render restores the last valid value
     }

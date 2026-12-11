@@ -220,12 +220,20 @@ internal sealed class ConditionalFormatter(IServiceProvider services)
         builder.CloseRegion();
     }
 
-    /// <summary>Black or white, whichever contrasts more with <paramref name="background"/> (#rrggbb).</summary>
-    internal static string TextOn(string background)
+    /// <summary>
+    /// Black or white, whichever contrasts more with <paramref name="background"/>; null when that is
+    /// not a #rrggbb or #rgb colour.
+    /// </summary>
+    internal static string? TextOn(string background)
     {
+        if (TryParse(background) is not { } colour)
+        {
+            return null;
+        }
+
         // WCAG 2 contrast is (L1 + 0.05) / (L2 + 0.05). Against black that is (L + 0.05) / 0.05, against
         // white 1.05 / (L + 0.05); the larger of the two is never below 4.58, where they cross.
-        double l = Luminance(Parse(background));
+        double l = Luminance(colour);
         return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? "#000000" : "#ffffff";
     }
 
@@ -258,16 +266,16 @@ internal sealed class ConditionalFormatter(IServiceProvider services)
     private static string Hex((int R, int G, int B) c) => $"#{c.R:x2}{c.G:x2}{c.B:x2}";
 
     // Colours are parsed and re-emitted, never echoed, so nothing but a hex colour reaches the style attribute.
-    private static (int R, int G, int B) Parse(string color)
+    private static (int R, int G, int B) Parse(string color) =>
+        TryParse(color) ?? throw new ArgumentException($"\"{color}\" is not a #rrggbb or #rgb colour.", nameof(color));
+
+    private static (int R, int G, int B)? TryParse(string color)
     {
         string hex = color.Length == 4 && color[0] == '#'
             ? string.Concat(color[1], color[1], color[2], color[2], color[3], color[3])
             : color.Length == 7 && color[0] == '#' ? color[1..] : string.Empty;
-        if (!int.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int rgb) || hex.Length != 6)
-        {
-            throw new ArgumentException($"\"{color}\" is not a #rrggbb or #rgb colour.", nameof(color));
-        }
-
-        return ((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff);
+        return int.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int rgb) && hex.Length == 6
+            ? ((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff)
+            : null;
     }
 }

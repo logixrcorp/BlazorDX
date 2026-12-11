@@ -31,7 +31,8 @@ namespace BlazorDX.Documents;
 ///   bulleted is a best-effort guess (see below).</description></item>
 ///   <item><description>Tables <c>&lt;w:tbl&gt;</c>/<c>&lt;w:tr&gt;</c>/<c>&lt;w:tc&gt;</c>;
 ///   the first row is treated as the header row, a cell's <c>&lt;w:gridSpan&gt;</c> spans its
-///   columns, and its shading is kept.</description></item>
+///   columns (64 at most), and its shading is kept. A document holding more than a million table
+///   cells is rejected with <see cref="InvalidDataException"/>.</description></item>
 ///   <item><description>Images: a paragraph holding a <c>&lt;w:drawing&gt;</c> becomes an image
 ///   block with the picture's bytes, size and alt text (<c>docPr</c>'s <c>descr</c>).</description></item>
 ///   <item><description>Hyperlinks: the runs inside <c>&lt;w:hyperlink r:id&gt;</c> carry the
@@ -67,6 +68,14 @@ public static partial class DocxReader
     // Aggregate cap across all decompressed image media parts. Each part is bounded individually,
     // but a document with many media parts still sums up; this bounds the total cleanly.
     private const long MaxTotalImageBytes = 128L * 1024 * 1024;
+
+    // A Word table has at most 63 columns; WordHtml.FromHtml clamps colspan to 64, and so does this.
+    private const int MaxGridSpan = 64;
+
+    // Cap on table cells across the whole document, the covered cells of a span included. A span
+    // costs a few bytes of XML however many cells it covers, and a part is up to 64 MiB, so without
+    // it a few-KB file still expanded to gigabytes of cells.
+    private const int MaxTableCells = 1_000_000;
 
     private static readonly XmlReaderSettings ReaderSettings = new()
     {
@@ -146,6 +155,7 @@ public static partial class DocxReader
         bool listOrdered = false;
         List<IReadOnlyList<WordRun>>? listItems = null;
         List<int>? listLevels = null;
+        int tableCells = 0;
 
         void FlushList()
         {
@@ -206,7 +216,7 @@ public static partial class DocxReader
             else if (reader.LocalName == "tbl")
             {
                 FlushList();
-                blocks.Add(ReadTable(reader, linkRels));
+                blocks.Add(ReadTable(reader, linkRels, ref tableCells));
             }
         }
 
@@ -628,7 +638,7 @@ public static partial class DocxReader
                 case "rFonts":
                     string? ascii = reader.GetAttribute("ascii", WordprocessingMl)
                         ?? reader.GetAttribute("hAnsi", WordprocessingMl);
-                    if (!string.IsNullOrWhiteSpace(ascii))
+                    if (!string.IsNullOrWhiteSpace(ascii) && IsFontName(ascii))
                     {
                         fontFamily = ascii;
                     }
@@ -655,6 +665,11 @@ public static partial class DocxReader
         return new RunFormat(bold, italic, underline, strike, color, highlight,
             fontFamily, fontSizePoints, vertAlign);
     }
+
+    // A font name lands in a style attribute as CSS (WordHtml.ToHtml, DxWordViewer), so a name with any character
+    // a font name does not use is dropped: 'x;background-image:url(...)' would add a declaration (DI-08).
+    private static bool IsFontName(string name) =>
+        name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' or ',' or '.' or '\'' or '"');
 
     // An OOXML RRGGBB value -> "#rrggbb"; "auto"/"none"/empty -> null.
     private static string? HexColor(string? val)
@@ -738,8 +753,9 @@ public static partial class DocxReader
     }
 
     // Reads one <w:tbl> into a WordTable of rows of cells. The reader is on the <w:tbl>
-    // start element; on return it sits on the matching </w:tbl>.
-    private static WordTable ReadTable(XmlReader reader, IReadOnlyDictionary<string, string> linkRels)
+    // start element; on return it sits on the matching </w:tbl>. tableCells counts the whole
+    // document's cells, against MaxTableCells.
+    private static WordTable ReadTable(XmlReader reader, IReadOnlyDictionary<string, string> linkRels, ref int tableCells)
     {
         if (reader.IsEmptyElement)
         {
@@ -762,7 +778,7 @@ public static partial class DocxReader
                 && reader.LocalName == "tr"
                 && reader.NamespaceURI == WordprocessingMl)
             {
-                rows.Add(ReadTableRow(reader, linkRels));
+                rows.Add(ReadTableRow(reader, linkRels, ref tableCells));
             }
         }
 
@@ -770,7 +786,7 @@ public static partial class DocxReader
     }
 
     // Reads one <w:tr> into a row of cells.
-    private static WordTableRow ReadTableRow(XmlReader reader, IReadOnlyDictionary<string, string> linkRels)
+    private static WordTableRow ReadTableRow(XmlReader reader, IReadOnlyDictionary<string, string> linkRels, ref int tableCells)
     {
         if (reader.IsEmptyElement)
         {
@@ -794,6 +810,13 @@ public static partial class DocxReader
                 && reader.NamespaceURI == WordprocessingMl)
             {
                 WordTableCell cell = ReadTableCell(reader, linkRels);
+                tableCells += cell.ColSpan;
+                if (tableCells > MaxTableCells)
+                {
+                    throw new InvalidDataException(
+                        $"docx tables exceed the {MaxTableCells}-cell limit and were rejected.");
+                }
+
                 cells.Add(cell);
 
                 // A gridSpan-N cell maps to one anchor + N-1 covered cells, keeping rows rectangular.
@@ -863,7 +886,7 @@ public static partial class DocxReader
     }
 
     // Reads a cell's <w:tcPr>, returning its shading fill (#RRGGBB or null) and grid span
-    // (>=1). Positioned on the tcPr start element; consumes through its end.
+    // (1 to MaxGridSpan). Positioned on the tcPr start element; consumes through its end.
     private static (string? Shading, int ColSpan) ReadCellProperties(XmlReader reader)
     {
         if (reader.IsEmptyElement)
@@ -894,7 +917,7 @@ public static partial class DocxReader
                 && int.TryParse(reader.GetAttribute("val", WordprocessingMl),
                     NumberStyles.Integer, CultureInfo.InvariantCulture, out int span) && span > 1)
             {
-                colSpan = span;
+                colSpan = Math.Min(span, MaxGridSpan);
             }
         }
 

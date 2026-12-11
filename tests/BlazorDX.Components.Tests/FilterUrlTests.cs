@@ -223,6 +223,65 @@ public sealed class FilterUrlTests : AsyncBunitContext
         Assert.Equal("http://localhost/report?filter=Region%3AWest", Nav.Uri);
     }
 
+    // Blazor Server: the browser confirms each write a round trip later.
+    private sealed class SlowNavigation : NavigationManager
+    {
+        private readonly Queue<string> sent = new();
+
+        public SlowNavigation() => Initialize("http://localhost/", "http://localhost/report");
+
+        protected override void NavigateToCore(string uri, NavigationOptions options) => sent.Enqueue(uri);
+
+        public void Confirm()
+        {
+            while (sent.TryDequeue(out string? uri))
+            {
+                Uri = ToAbsoluteUri(uri).AbsoluteUri;
+                NotifyLocationChanged(isInterceptedLink: false);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_write_confirmed_late_does_not_undo_a_newer_change()
+    {
+        SlowNavigation slow = new();
+        Services.AddSingleton<NavigationManager>(slow);
+        IRenderedComponent<DxFilterScope> cut = Url();
+        List<string> seen = [];
+        state.Set("Year", ["2025"]);
+        state.Set("Quarter", ["Q2"]);
+        state.Changed += () => seen.Add(state.ToQuery());
+
+        await cut.InvokeAsync(slow.Confirm);
+        Assert.Empty(seen);   // the filters never flickered: DxDrillDown would climb, and lose track of what it wrote
+        Assert.Equal("Quarter:Q2;Year:2025", state.ToQuery());
+
+        // Ticked and unticked before the first write is back: the URL must end without it too.
+        await cut.InvokeAsync(() =>
+        {
+            state.Toggle("Region", "East");
+            state.Toggle("Region", "East");
+            slow.Confirm();
+        });
+        Assert.Equal("Quarter:Q2;Year:2025", state.ToQuery());
+        Assert.Equal("http://localhost/report?filter=Quarter%3AQ2%3BYear%3A2025", slow.Uri);
+
+        await cut.InvokeAsync(() => slow.NavigateTo("/report?filter=Region%3AWest"));   // a link still reads
+        await cut.InvokeAsync(slow.Confirm);
+        Assert.Equal("Region:West", state.ToQuery());
+
+        // A write made under another spelling of the path is off the list too, so Back to its filters reads them.
+        await cut.InvokeAsync(() => slow.NavigateTo("/Report?filter=Region%3AWest"));
+        await cut.InvokeAsync(slow.Confirm);
+        await cut.InvokeAsync(() => state.Set("Region", ["North"]));
+        await cut.InvokeAsync(() => state.Set("Region", ["South"]));
+        await cut.InvokeAsync(slow.Confirm);
+        await cut.InvokeAsync(() => slow.NavigateTo("/report?filter=Region%3ANorth"));
+        await cut.InvokeAsync(slow.Confirm);
+        Assert.Equal("Region:North", state.ToQuery());
+    }
+
     // A prerender never runs OnAfterRender: a NavigateTo there is a 302 from the server, so the
     // undeclared field waits for the interactive render's rewrite.
     [Fact]

@@ -2,17 +2,17 @@ namespace BlazorDX.Primitives.Charts;
 
 /// <summary>
 /// Headless roving-index selection/focus state for a discrete-mark chart (one bar, slice, radar
-/// series, candle, or scatter dot per index). Geometry-agnostic by design: it only knows a point
+/// vertex, candle, or scatter dot per index). Geometry-agnostic by design: it only knows a point
 /// count, not layout — the same state machine serves a categorical bar chart, an angular pie
 /// chart, and a polar radar chart alike, mirroring the WAI-ARIA roving-tabindex pattern already
-/// used for the DataGrid, Scheduler, and Calendar active-cell models. Continuous/downsampled
-/// charts (line, area) and the decorative sparkline are deliberately out of scope — thousands of
-/// LTTB-selected points aren't discrete, keyboard-tabbable marks the way a bar or slice is; those
-/// chart types are better served by a future zoom/pan interaction, not per-point selection.
+/// used for the DataGrid, Scheduler, and Calendar active-cell models. The line and area charts
+/// use it for the point the arrow keys make active and the point whose tooltip shows; per-point
+/// selection stays out of scope there, as their thousands of downsampled points are not discrete
+/// marks the way a bar or slice is. The decorative sparkline does not use it.
 /// </summary>
 public sealed class ChartSelectionPrimitive
 {
-    /// <summary>The keyboard-focused point's index, or -1 when nothing has been focused yet.</summary>
+    /// <summary>The active point's index, or -1 when none is: before the first navigation key, and after <see cref="ClearActive"/> (Escape).</summary>
     public int ActiveIndex { get; private set; } = -1;
 
     /// <summary>The pointer-hovered point's index, or -1 when nothing is hovered.</summary>
@@ -67,22 +67,48 @@ public sealed class ChartSelectionPrimitive
         }
     }
 
-    /// <summary>Shows the tooltip for a point that took focus itself (a chart whose marks are each a tab stop).</summary>
-    public void ShowTip(int index)
-    {
-        TipIndex = index;
-        TipByPointer = false;
-    }
-
     /// <summary>Closes the tooltip (Escape, blur, the pointer gone).</summary>
     public void CloseTip() => TipIndex = -1;
 
-    /// <summary>Makes <paramref name="index"/> the active (focused) point directly, e.g. on click.</summary>
-    public void SetActive(int index, int count)
+    /// <summary>
+    /// Leaves the points, as Escape leaves a Power BI visual's data points: no point is active, so Enter and Space
+    /// select nothing until the next navigation key or Ctrl+H makes the first point active again.
+    /// </summary>
+    public void ClearActive() => ActiveIndex = -1;
+
+    /// <summary>
+    /// Ctrl+H, as in Power BI: hides the active point's tooltip when it shows, else shows it, making the first point
+    /// active when none is (as the first arrow key does). Returns false, changing nothing, with no points.
+    /// </summary>
+    public bool ToggleTip(int count)
+    {
+        if (count <= 0)
+        {
+            return false;
+        }
+
+        ActiveIndex = HasActive ? Math.Min(ActiveIndex, count - 1) : 0;
+        TipIndex = TipIndex == ActiveIndex ? -1 : ActiveIndex;
+        TipByPointer = false;
+        return true;
+    }
+
+    /// <summary>
+    /// Makes <paramref name="index"/> the active (focused) point directly, e.g. on click. An open tooltip moves to it,
+    /// unless the pointer rests on another: a click through a tooltip selects the point behind it.
+    /// </summary>
+    public void SetActive(int index, int count) => SetActive(index, count, byPointer: true);
+
+    /// <summary>
+    /// As <see cref="SetActive(int, int)"/>. With <paramref name="byPointer"/> false (Enter or Space on the active
+    /// point) an open tooltip stays where it is, as the pointer may rest on it.
+    /// </summary>
+    public void SetActive(int index, int count, bool byPointer)
     {
         if (index >= 0 && index < count)
         {
             ActiveIndex = index;
+            TipIndex = byPointer && TipIndex >= 0 && (HoveredIndex < 0 || HoveredIndex == index) ? index : TipIndex;
         }
     }
 

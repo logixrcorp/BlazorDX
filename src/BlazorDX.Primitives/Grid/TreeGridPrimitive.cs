@@ -274,10 +274,10 @@ public class TreeGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
     }
 
     // Registers the JS keydown guard that suppresses native arrow/page scrolling (so row
-    // navigation stays in control) without blocking text inputs. Browser-only.
+    // navigation stays in control) without blocking text inputs. Off-browser the Null bridge logs the skip.
     private async Task EnsureArrowSuppressionAsync()
     {
-        if (suppressKeysRegistered || !OperatingSystem.IsBrowser())
+        if (suppressKeysRegistered)
         {
             return;
         }
@@ -291,9 +291,10 @@ public class TreeGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
         foreach (TRow node in nodes)
         {
             IReadOnlyList<TRow> children = ChildrenSelector(node);
-            if (children.Count > 0)
+
+            // Add is false for a node already met, so cyclic data stops here.
+            if (children.Count > 0 && expanded.Add(node))
             {
-                expanded.Add(node);
                 ExpandAll(children);
             }
         }
@@ -304,21 +305,31 @@ public class TreeGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
     private void Flatten()
     {
         List<TreeGridRow<TRow>> rows = new();
-        AppendLevel(Items, 0, rows);
+        AppendLevel(Items, 0, rows, new HashSet<TRow>(ReferenceEqualityComparer.Instance));
         flattened = rows;
     }
 
-    private void AppendLevel(IReadOnlyList<TRow> nodes, int depth, List<TreeGridRow<TRow>> rows)
+    // path holds the open ancestors of nodes. A node already on it is its own ancestor (cyclic
+    // data): it is left out, or the walk would go round the cycle until the stack overflowed.
+    // ponytail: recursion as deep as the tree; an explicit stack if trees thousands deep matter.
+    private void AppendLevel(IReadOnlyList<TRow> nodes, int depth, List<TreeGridRow<TRow>> rows, HashSet<TRow> path)
     {
         foreach (TRow node in nodes)
         {
+            if (path.Contains(node))
+            {
+                continue;
+            }
+
             IReadOnlyList<TRow> children = ChildrenSelector(node);
             bool hasChildren = children.Count > 0;
             bool isOpen = hasChildren && expanded.Contains(node);
             rows.Add(new TreeGridRow<TRow>(node, depth, hasChildren, isOpen));
             if (isOpen)
             {
-                AppendLevel(children, depth + 1, rows);
+                path.Add(node);
+                AppendLevel(children, depth + 1, rows, path);
+                path.Remove(node);
             }
         }
     }
@@ -332,7 +343,7 @@ public class TreeGridPrimitive<TRow> : ComponentBase, IAsyncDisposable
 
         await EnsureArrowSuppressionAsync();
 
-        if (scrollSubscribed || !OperatingSystem.IsBrowser())
+        if (scrollSubscribed)
         {
             return;
         }

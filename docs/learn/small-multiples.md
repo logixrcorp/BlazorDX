@@ -25,10 +25,10 @@ all of them to a chart template, and lays the charts out in a grid.
 - **The template** runs once per facet (`:93`) with a `SmallMultipleContext`: the facet, its points
   and the shared `Min` and `Max`.
 - **The charts take the scale.** `DxBarChart` and `DxLineChart` gained optional `Min` and `Max`
-  that stand in for the data's own extremes ([`DxBarChart.cs:205`](../../src/BlazorDX.Components/DxBarChart.cs),
-  [`DxLineChart.cs:347`](../../src/BlazorDX.Components/DxLineChart.cs)). A bar chart's scale still
+  that stand in for the data's own extremes ([`DxBarChart.cs:220`](../../src/BlazorDX.Components/DxBarChart.cs),
+  [`DxLineChart.cs:363`](../../src/BlazorDX.Components/DxLineChart.cs)). A bar chart's scale still
   holds zero, so a positive `Min` does not move it; a negative one puts every multiple's zero line
-  at the same height. Unset, both draw exactly as before (`ChartSingleSeriesPinTests`).
+  at the same height. Unset, both draw as they do without them (`ChartSingleSeriesPinTests`).
 - **The grid** (`dx-small-multiples.css`) is `repeat(auto-fill, min(100%, var(--dx-small-multiple-size)))`:
   as many columns as fit, each the size you set (240px by default; make it the charts' `Width` so
   each draws at its own size), one column on a phone.
@@ -40,7 +40,7 @@ all of them to a chart template, and lays the charts out in a grid.
   `order`, so what is read, what Tab reaches next and what is seen next are the same chart. Under
   `dir="rtl"` the grid's rows run right to left, as the text does.
 - **Each multiple is named (WCAG 1.3.1, 2.4.6).** It is a `role="group"` labelled by its heading
-  (`:84`), so a screen reader says "North, group" on entering it, and heading navigation jumps
+  (`DxSmallMultiples.cs:84`), so a screen reader says "North, group" on entering it, and heading navigation jumps
   between facets. `HeadingLevel` (`:77`) keeps the page's outline.
 - **The shared scale is said in words (WCAG 1.4.1).** A note above the grid says every chart shares
   one scale; nothing depends on colour, and each bar keeps its value label.

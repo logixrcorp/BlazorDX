@@ -15,7 +15,9 @@ namespace BlazorDX.SourceGen;
 /// <c>DxForm</c> renders, and that <c>FormTool</c> projects into an AI tool. Generated,
 /// so the form layer stays trim- and Native-AOT-safe, except that a model implementing
 /// <c>IValidatableObject</c> gets a <c>new ValidationContext(model)</c>, a constructor .NET
-/// marks <c>[RequiresUnreferencedCode]</c>.
+/// marks <c>[RequiresUnreferencedCode]</c>, and that a validation attribute the generator does not
+/// read is built as written, so one .NET marks so (<c>[Compare]</c>, a <c>[Range]</c> over a
+/// <c>Type</c>) stays so.
 /// </summary>
 [Generator]
 public sealed class FormModelGenerator : IIncrementalGenerator
@@ -199,7 +201,7 @@ public sealed class FormModelGenerator : IIncrementalGenerator
             "Bool" =>
                 $"                if (global::System.Boolean.TryParse(value, out var {v})) model.{f.PropertyName} = {v};\n",
             "Integer" or "Number" =>
-                $"                if ({f.UnderlyingFqn}.TryParse(value, global::System.Globalization.NumberStyles.Any, " +
+                $"                if ({f.UnderlyingFqn}.TryParse(value, global::System.Globalization.NumberStyles.Float, " +
                 $"global::System.Globalization.CultureInfo.InvariantCulture, out var {v})) model.{f.PropertyName} = {v};\n",
             "Date" =>
                 $"                if ({f.UnderlyingFqn}.TryParse(value, global::System.Globalization.CultureInfo.InvariantCulture, " +
@@ -277,38 +279,82 @@ public sealed class FormModelGenerator : IIncrementalGenerator
 
         s.AppendLine("        return errors;");
         s.AppendLine("    }");
+
+        if (model.Fields.Any(f => f.IsString && !string.IsNullOrEmpty(f.Pattern)))
+        {
+            // The whole value must match, as RegularExpressionAttribute requires: the first match, from index 0,
+            // to the end. A pattern still running at RegularExpressionAttribute's default timeout fails the field.
+            s.AppendLine();
+            s.AppendLine("    private static bool __FullMatch(string value, string pattern)");
+            s.AppendLine("    {");
+            s.AppendLine("        try");
+            s.AppendLine("        {");
+            s.AppendLine("            var match = global::System.Text.RegularExpressions.Regex.Match(value, pattern, " +
+                "global::System.Text.RegularExpressions.RegexOptions.None, global::System.TimeSpan.FromSeconds(2));");
+            s.AppendLine("            return match.Success && match.Index == 0 && match.Length == value.Length;");
+            s.AppendLine("        }");
+            s.AppendLine("        catch (global::System.Text.RegularExpressions.RegexMatchTimeoutException)");
+            s.AppendLine("        {");
+            s.AppendLine("            return false;");
+            s.AppendLine("        }");
+            s.AppendLine("    }");
+        }
+
+        if (model.Fields.Any(f => !f.OtherRules.IsDefaultOrEmpty))
+        {
+            // A validation attribute the generator does not read runs through DataAnnotations itself, as Validator
+            // runs it. Passing the display name keeps ValidationContext from looking it up by reflection.
+            s.AppendLine();
+            s.AppendLine("    private static string? __Rule(global::System.ComponentModel.DataAnnotations.ValidationAttribute rule, " +
+                "object model, object? value, string member, string label)");
+            s.AppendLine("    {");
+            s.AppendLine("        var result = rule.GetValidationResult(value, " +
+                "new global::System.ComponentModel.DataAnnotations.ValidationContext(model, label, null, null) { MemberName = member });");
+            s.AppendLine("        return result is null ? null : result.ErrorMessage ?? string.Empty;");
+            s.AppendLine("    }");
+        }
     }
 
+    // One chain per field: the first check that fails ends it, so a value already over its maximum length
+    // never reaches the pattern (the email pattern backtracks quadratically on a long run of dots). The
+    // attributes the generator does not read come last, as DataAnnotations runs [Required] first.
     private static void EmitFieldChecks(StringBuilder s, FormFieldDef f)
     {
         string prop = $"model.{f.PropertyName}";
-        string err(string msg) => $"            errors.Add(new {Ns}.FormValidationError({Literal(f.PropertyName)}, {Literal(msg)}));";
-
-        if (f.Required)
+        string keyword = "if";
+        void check(string condition, string? message, string fallback)
         {
-            if (f.IsString)
-            {
-                s.AppendLine($"        if (string.IsNullOrWhiteSpace({prop}))");
-                s.AppendLine(err($"{f.Label} is required."));
-            }
-            else if (f.IsNullableValue)
-            {
-                s.AppendLine($"        if (!{prop}.HasValue)");
-                s.AppendLine(err($"{f.Label} is required."));
-            }
+            s.AppendLine($"        {keyword} ({condition})");
+            s.AppendLine($"            errors.Add(new {Ns}.FormValidationError({Literal(f.PropertyName)}, {Literal(message ?? fallback)}));");
+            keyword = "else if";
         }
 
-        if (f.MaxLength is { } maxLen && f.IsString)
+        if (f.Required && f.IsString)
         {
-            s.AppendLine($"        if ({prop} != null && {prop}.Length > {maxLen})");
-            s.AppendLine(err($"{f.Label} must be {maxLen} characters or fewer."));
+            check($"string.IsNullOrWhiteSpace({prop})", f.RequiredMessage, $"{f.Label} is required.");
+        }
+        else if (f.Required && f.IsNullableValue)
+        {
+            check($"!{prop}.HasValue", f.RequiredMessage, $"{f.Label} is required.");
         }
 
-        if (!string.IsNullOrEmpty(f.Pattern) && f.IsString)
+        if (f.IsString)
         {
-            s.AppendLine(
-                $"        if (!string.IsNullOrEmpty({prop}) && !global::System.Text.RegularExpressions.Regex.IsMatch({prop}, {Literal(f.Pattern)}))");
-            s.AppendLine(err($"{f.Label} is not in the expected format."));
+            if (f.MaxLength is { } maxLen)
+            {
+                check($"{prop} != null && {prop}.Length > {maxLen}", f.MaxLengthMessage, $"{f.Label} must be {maxLen} characters or fewer.");
+            }
+
+            if (f.MinLength is { } minLen)
+            {
+                check($"{prop} != null && {prop}.Length < {minLen}", f.MinLengthMessage, $"{f.Label} must be at least {minLen} characters.");
+            }
+
+            if (!string.IsNullOrEmpty(f.Pattern))
+            {
+                check($"!string.IsNullOrEmpty({prop}) && !__FullMatch({prop}, {Literal(f.Pattern)})", f.PatternMessage,
+                    $"{f.Label} is not in the expected format.");
+            }
         }
 
         if (f.Kind is "Integer" or "Number")
@@ -317,15 +363,21 @@ public sealed class FormModelGenerator : IIncrementalGenerator
             string guard = f.IsNullableValue ? $"{prop}.HasValue && " : string.Empty;
             if (f.Min is { } min)
             {
-                s.AppendLine($"        if ({guard}{access} < {Num(min)})");
-                s.AppendLine(err($"{f.Label} must be at least {Trim(min)}."));
+                check($"{guard}{access} < {Num(min)}", f.RangeMessage, $"{f.Label} must be at least {Trim(min)}.");
             }
 
             if (f.Max is { } max)
             {
-                s.AppendLine($"        if ({guard}{access} > {Num(max)})");
-                s.AppendLine(err($"{f.Label} must be at most {Trim(max)}."));
+                check($"{guard}{access} > {Num(max)}", f.RangeMessage, $"{f.Label} must be at most {Trim(max)}.");
             }
+        }
+
+        for (int i = 0; !f.OtherRules.IsDefault && i < f.OtherRules.Length; i++)
+        {
+            string error = $"__{f.PropertyName}Error{i}";
+            s.AppendLine($"        {keyword} (__Rule({f.OtherRules[i]}, model, {prop}, {Literal(f.PropertyName)}, {Literal(f.Label)}) is {{ }} {error})");
+            s.AppendLine($"            errors.Add(new {Ns}.FormValidationError({Literal(f.PropertyName)}, {error}));");
+            keyword = "else if";
         }
     }
 
@@ -345,7 +397,7 @@ public sealed class FormModelGenerator : IIncrementalGenerator
         if (f.Required)
         {
             s.AppendLine(
-                $"            errors.Add(new {Ns}.FormValidationError({Literal(f.PropertyName)}, {Literal($"{f.Label} is required.")}));");
+                $"            errors.Add(new {Ns}.FormValidationError({Literal(f.PropertyName)}, {Literal(f.RequiredMessage ?? $"{f.Label} is required.")}));");
         }
 
         s.AppendLine("        }");
@@ -369,7 +421,7 @@ public sealed class FormModelGenerator : IIncrementalGenerator
         {
             s.AppendLine($"        if ({prop}.Count == 0)");
             s.AppendLine(
-                $"            errors.Add(new {Ns}.FormValidationError({Literal(f.PropertyName)}, {Literal($"{f.Label} must have at least one item.")}));");
+                $"            errors.Add(new {Ns}.FormValidationError({Literal(f.PropertyName)}, {Literal(f.RequiredMessage ?? $"{f.Label} must have at least one item.")}));");
         }
 
         if (f.NestedTypeFqn is not null)
@@ -592,7 +644,7 @@ public sealed class FormModelGenerator : IIncrementalGenerator
     {
         "Bool" => "                    if (global::System.Boolean.TryParse(__s, out var __v)) __list.Add(__v);\n",
         "Integer" or "Number" =>
-            $"                    if ({f.UnderlyingFqn}.TryParse(__s, global::System.Globalization.NumberStyles.Any, " +
+            $"                    if ({f.UnderlyingFqn}.TryParse(__s, global::System.Globalization.NumberStyles.Float, " +
             "global::System.Globalization.CultureInfo.InvariantCulture, out var __v)) __list.Add(__v);\n",
         "Date" =>
             $"                    if ({f.UnderlyingFqn}.TryParse(__s, global::System.Globalization.CultureInfo.InvariantCulture, " +

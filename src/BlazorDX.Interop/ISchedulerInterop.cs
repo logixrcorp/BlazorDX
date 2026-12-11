@@ -41,8 +41,9 @@ public interface ISchedulerInterop : IAsyncDisposable
     ValueTask EnsureLoadedAsync();
 
     /// <summary>
-    /// Wires (or re-wires) pointer drag on the time-grid body with the given geometry. Idempotent:
-    /// re-registering the same id replaces the prior wiring, so it is safe to call every render.
+    /// Wires pointer drag on the time-grid body with the given geometry. Idempotent: registering the
+    /// same element again updates its geometry and callback in place and keeps a drag in progress,
+    /// so it is safe to call every render.
     /// <paramref name="onDrag"/> fires once per completed gesture with the snapped result.
     /// </summary>
     /// <param name="gridId">Element id of the time-grid body.</param>

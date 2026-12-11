@@ -226,10 +226,7 @@ public sealed partial class DxSpreadsheetViewer
             editRaw[activeRow][activeColumn] = string.Empty;
             IsDirty = true;
             editWorkbook?.SetCell(activeRow, activeColumn, string.Empty); // incremental
-            if (WorkbookChanged.HasDelegate)
-            {
-                await WorkbookChanged.InvokeAsync(BuildEditedWorkbook());
-            }
+            await RaiseWorkbookChangedAsync();
         }
 
         focusActiveCell = true;
@@ -246,10 +243,7 @@ public sealed partial class DxSpreadsheetViewer
         IsDirty = true;
         RebuildWorkbook(); // dimensions changed — rebuild the dependency graph
         focusActiveCell = true;
-        if (WorkbookChanged.HasDelegate)
-        {
-            await WorkbookChanged.InvokeAsync(BuildEditedWorkbook());
-        }
+        await RaiseWorkbookChangedAsync();
 
         StateHasChanged();
     }

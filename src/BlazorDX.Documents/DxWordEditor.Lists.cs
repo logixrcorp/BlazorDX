@@ -18,7 +18,8 @@ public sealed partial class DxWordEditor
 {
     private abstract record Line(int Container);
 
-    private sealed record ParaLine(IReadOnlyList<WordRun> Runs, WordAlignment Align, int Container) : Line(Container);
+    // Carries the whole paragraph, so a list toggle elsewhere keeps its alignment, spacing and indent.
+    private sealed record ParaLine(WordParagraph Paragraph, int Container) : Line(Container);
 
     private sealed record ItemLine(IReadOnlyList<WordRun> Runs, bool Ordered, int Level, int Container) : Line(Container);
 
@@ -44,15 +45,15 @@ public sealed partial class DxWordEditor
 
     private static Line ToggleListLine(Line target, bool ordered) => target switch
     {
-        ParaLine p => new ItemLine(p.Runs, ordered, 0, p.Container),
-        ItemLine i when i.Ordered == ordered => new ParaLine(i.Runs, WordAlignment.Start, i.Container),
+        ParaLine p => new ItemLine(p.Paragraph.Runs, ordered, 0, p.Container),
+        ItemLine i when i.Ordered == ordered => new ParaLine(new WordParagraph(i.Runs), i.Container),
         ItemLine i => new ItemLine(i.Runs, ordered, i.Level, i.Container), // switch list kind, keep level
         _ => target,
     };
 
     // Expands blocks into one line per run-container, tracking the running container index so
     // a line can be matched to the owned selection. A WordList expands to one line per item; a
-    // table is one OtherLine but still advances the index by its cell count.
+    // table is one OtherLine but still advances the index by its rendered cells.
     private static List<Line> Flatten(WordDocument document)
     {
         var lines = new List<Line>(document.Blocks.Count);
@@ -62,7 +63,7 @@ public sealed partial class DxWordEditor
             switch (block)
             {
                 case WordParagraph p:
-                    lines.Add(new ParaLine(p.Runs, p.Alignment, ++container));
+                    lines.Add(new ParaLine(p, ++container));
                     break;
 
                 case WordList list:
@@ -78,11 +79,7 @@ public sealed partial class DxWordEditor
                     break;
 
                 case WordTable t:
-                    foreach (WordTableRow row in t.Rows)
-                    {
-                        container += row.Cells.Count;
-                    }
-
+                    container += ContainerCount(t);
                     lines.Add(new OtherLine(t, container));
                     break;
 
@@ -119,7 +116,7 @@ public sealed partial class DxWordEditor
             }
             else if (lines[i] is ParaLine p)
             {
-                blocks.Add(new WordParagraph(p.Runs, p.Align));
+                blocks.Add(p.Paragraph);
                 i++;
             }
             else

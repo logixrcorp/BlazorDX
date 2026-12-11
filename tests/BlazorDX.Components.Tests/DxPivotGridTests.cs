@@ -479,4 +479,37 @@ public sealed class DxPivotGridTests : AsyncBunitContext
         Assert.Equal(2, Heads(pivot).Length);
         Assert.Equal("All columns expanded", pivot.Find(".dx-pivot-tools [role=status]").TextContent);
     }
+
+    // GR-05: keys that differ only in case are one row or column, as they are one group in DxDataGrid,
+    // so the rows and columns add up to the totals.
+    [Fact]
+    public void Keys_that_differ_only_in_case_are_one_row_and_one_column()
+    {
+        IRenderedComponent<DxPivotGrid<SaleRow>> pivot = Render<DxPivotGrid<SaleRow>>(parameters => parameters
+            .Add(p => p.Items, [
+                new() { City = "east", Tier = "Gold", Amount = 5 },
+                new() { City = "East", Tier = "gold", Amount = 10 },
+                new() { City = "West", Tier = "Gold", Amount = 1 }])
+            .Add(p => p.Accessor, new SaleRowGridAccessor())
+            .Add(p => p.RowField, 0)
+            .Add(p => p.ColumnField, 1)
+            .Add(p => p.ValueField, 2));
+
+        Assert.Equal(["Gold", "Total"], pivot.FindAll("th.dx-pivot-colhead").Select(th => th.TextContent));
+        Assert.Equal(["east 15 15", "West 1 1"], pivot.FindAll("tbody tr").Select(row =>
+            $"{row.QuerySelector("th")!.TextContent} {string.Join(" ", row.QuerySelectorAll("td").Select(td => td.TextContent))}"));
+        Assert.Equal("16", pivot.Find(".dx-pivot-grand").TextContent);
+
+        IRenderedComponent<DxPivotGrid<GeoSaleRow>> nested = Render<DxPivotGrid<GeoSaleRow>>(parameters => parameters
+            .Add(p => p.Items, [
+                new() { Region = "Europe", Country = "Germany", City = "Berlin", Tier = "Gold", Amount = 10 },
+                new() { Region = "europe", Country = "France", City = "Paris", Tier = "Gold", Amount = 5 }])
+            .Add(p => p.Accessor, new GeoSaleRowGridAccessor())
+            .Add(p => p.RowFields, [0, 1, 2])
+            .Add(p => p.ColumnField, 3)
+            .Add(p => p.ValueField, 4));
+
+        Assert.Equal(["Europe", "France", "Paris", "Germany", "Berlin"], Labels(nested));
+        Assert.Equal(["15", "15"], Row(nested, "Europe").QuerySelectorAll("td").Select(td => td.TextContent));
+    }
 }

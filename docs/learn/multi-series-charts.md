@@ -37,7 +37,8 @@ restores a series and raises `OnLegendToggled`, as `DxStackedBarChart`'s does. O
   so 0 is always a tick: a bar grows up or down from zero and a line dips below it. With
   `SecondaryAxis` and a negative value on either axis, both axes take the larger step count above
   zero and the larger below it, so they share one zero line and every gridline (the shorter axis
-  reaches past its data to match). With no negative value each axis keeps its own steps.
+  reaches past its data to match). With no negative value each axis keeps its own steps. Ticks read
+  as the marks' labels do, grouped in the current culture ("6,000").
 - **Negative values.** A negative value draws a zero line over the bars, in `DxComboChart` and in
   `DxBarChart`, whose bars (single, clustered or `Horizontal`) grow from it either way. With no
   negative value there is no zero line, and single-series bars render as before.

@@ -39,6 +39,9 @@
   <data name="BoxPlotPointLabel" xml:space="preserve">
     <value>{0} : médiane {1}, Q1 {2}, Q3 {3}, étendue {4}–{5}</value>
   </data>
+  <data name="BoxPlotStatistics" xml:space="preserve">
+    <value>médiane {0}, Q1 {1}, Q3 {2}, étendue {3}–{4}</value>
+  </data>
   <data name="BulletChartLabel" xml:space="preserve">
     <value>Graphique à puces avec {0} indicateurs</value>
   </data>
@@ -164,5 +167,35 @@
   </data>
   <data name="HighlightedMarks" xml:space="preserve">
     <value>Mis en évidence : {0}</value>
+  </data>
+  <data name="ChartFieldValue" xml:space="preserve">
+    <value>{0} : {1}</value>
+  </data>
+  <data name="CandlestickPointLabel" xml:space="preserve">
+    <value>{0} : ouverture {1}, plus haut {2}, plus bas {3}, clôture {4}</value>
+  </data>
+  <data name="CandlestickOpen" xml:space="preserve">
+    <value>ouverture {0}</value>
+  </data>
+  <data name="CandlestickHigh" xml:space="preserve">
+    <value>plus haut {0}</value>
+  </data>
+  <data name="CandlestickLow" xml:space="preserve">
+    <value>plus bas {0}</value>
+  </data>
+  <data name="CandlestickClose" xml:space="preserve">
+    <value>clôture {0}</value>
+  </data>
+  <data name="WaterfallTotal" xml:space="preserve">
+    <value>total {0}</value>
+  </data>
+  <data name="WaterfallRunningTotal" xml:space="preserve">
+    <value>{0} (total cumulé {1})</value>
+  </data>
+  <data name="BubblePointLabel" xml:space="preserve">
+    <value>{0} : taille {1}</value>
+  </data>
+  <data name="BulletPointLabel" xml:space="preserve">
+    <value>{0} : {1} sur {2}, objectif {3}</value>
   </data>
 </root>

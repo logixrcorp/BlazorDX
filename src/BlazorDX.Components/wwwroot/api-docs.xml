@@ -118,7 +118,7 @@
         <member name="T:BlazorDX.Components.ChartPointEventArgs">
             <summary>
             The point a click, keyboard selection, or hover interaction occurred on, for the discrete-mark
-            charts (bar, pie, funnel, scatter, stacked bar, radar, candlestick). Continuous/downsampled
+            charts (bar, stacked bar, pie, funnel, waterfall, scatter, bubble, candlestick, heatmap, radar). Continuous/downsampled
             charts (line, area) and the decorative sparkline don't raise this — see
             <see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>.
             </summary>
@@ -128,7 +128,7 @@
         <member name="M:BlazorDX.Components.ChartPointEventArgs.#ctor(System.Int32,BlazorDX.Components.ChartPoint)">
             <summary>
             The point a click, keyboard selection, or hover interaction occurred on, for the discrete-mark
-            charts (bar, pie, funnel, scatter, stacked bar, radar, candlestick). Continuous/downsampled
+            charts (bar, stacked bar, pie, funnel, waterfall, scatter, bubble, candlestick, heatmap, radar). Continuous/downsampled
             charts (line, area) and the decorative sparkline don't raise this — see
             <see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>.
             </summary>
@@ -140,6 +140,40 @@
         </member>
         <member name="P:BlazorDX.Components.ChartPointEventArgs.Point">
             <summary>The point itself.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect">
+            <summary>
+            Whether Ctrl was held (Ctrl+Enter, Ctrl+Space or Ctrl+click; Cmd+click on a Mac): Power BI's multi-select, which
+            adds the point to the selection or takes it out, where a plain selection replaces the selection. Always false on
+            a hover. <see cref="M:BlazorDX.Components.FilterState.Toggle(System.String,BlazorDX.Components.ChartPointEventArgs)"/> reads it.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.Components.ChartItemEventArgs`1">
+            <summary>
+            One of your own records a chart selected (a Sankey, chord or network node, a parallel coordinates row, a word), with
+            Power BI's multi-select: the <c>OnSelected</c> of <see cref="T:BlazorDX.Components.DxSankeyChart"/>, <see cref="T:BlazorDX.Components.DxChordDiagram"/>,
+            <see cref="T:BlazorDX.Components.DxNetworkGraph"/>, <see cref="T:BlazorDX.Components.DxParallelCoordinates"/> and <see cref="T:BlazorDX.Components.DxWordCloud"/>. The chart raises it
+            after the callback that passes the record alone, which stays as it was.
+            </summary>
+            <param name="Item">The record, as you listed it.</param>
+        </member>
+        <member name="M:BlazorDX.Components.ChartItemEventArgs`1.#ctor(`0)">
+            <summary>
+            One of your own records a chart selected (a Sankey, chord or network node, a parallel coordinates row, a word), with
+            Power BI's multi-select: the <c>OnSelected</c> of <see cref="T:BlazorDX.Components.DxSankeyChart"/>, <see cref="T:BlazorDX.Components.DxChordDiagram"/>,
+            <see cref="T:BlazorDX.Components.DxNetworkGraph"/>, <see cref="T:BlazorDX.Components.DxParallelCoordinates"/> and <see cref="T:BlazorDX.Components.DxWordCloud"/>. The chart raises it
+            after the callback that passes the record alone, which stays as it was.
+            </summary>
+            <param name="Item">The record, as you listed it.</param>
+        </member>
+        <member name="P:BlazorDX.Components.ChartItemEventArgs`1.Item">
+            <summary>The record, as you listed it.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartItemEventArgs`1.MultiSelect">
+            <summary>
+            Whether Ctrl was held (Ctrl+Enter, Ctrl+Space or Ctrl+click; Cmd+click on a Mac): add the record to the selection
+            or take it out, where a plain selection replaces the selection.
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.ChartLegendToggledEventArgs">
             <summary>
@@ -247,7 +281,11 @@
             as-is); <see cref="F:BlazorDX.Components.ChartField.X"/>/<see cref="F:BlazorDX.Components.ChartField.Y"/>/<see cref="F:BlazorDX.Components.ChartField.Y2"/>/<see cref="F:BlazorDX.Components.ChartField.Y3"/>/<see cref="F:BlazorDX.Components.ChartField.Y4"/>
             require a numeric-convertible property — a non-numeric property tagged with one of these is
             silently not mapped (the field keeps its <see cref="T:BlazorDX.Components.ChartPoint"/> default), the same
-            non-numeric-columns-degrade-gracefully policy <c>[GridColumn]</c> already uses.
+            non-numeric-columns-degrade-gracefully policy <c>[GridColumn]</c> already uses. It also keys
+            each chart's and map's <c>FieldNames</c>, whose summary says which of a mark's values each member
+            names there: <see cref="F:BlazorDX.Components.ChartField.Y"/> is also a bullet row's value, <see cref="F:BlazorDX.Components.ChartField.Y2"/> a bubble's size and a
+            bullet row's target, <see cref="F:BlazorDX.Components.ChartField.Y3"/> a bullet row's maximum, and <see cref="F:BlazorDX.Components.ChartField.Category"/> a map
+            region's, a node's or a word's name.
             </summary>
         </member>
         <member name="F:BlazorDX.Components.ChartField.Category">
@@ -260,13 +298,13 @@
             <summary>→ <see cref="P:BlazorDX.Components.ChartPoint.Y"/>.</summary>
         </member>
         <member name="F:BlazorDX.Components.ChartField.Y2">
-            <summary>→ <see cref="P:BlazorDX.Components.ChartPoint.Y2"/> (candlestick High).</summary>
+            <summary>→ <see cref="P:BlazorDX.Components.ChartPoint.Y2"/> (a candle's high, a bubble's size, a bullet row's target).</summary>
         </member>
         <member name="F:BlazorDX.Components.ChartField.Y3">
-            <summary>→ <see cref="P:BlazorDX.Components.ChartPoint.Y3"/> (candlestick Low).</summary>
+            <summary>→ <see cref="P:BlazorDX.Components.ChartPoint.Y3"/> (a candle's low, a bullet row's maximum).</summary>
         </member>
         <member name="F:BlazorDX.Components.ChartField.Y4">
-            <summary>→ <see cref="P:BlazorDX.Components.ChartPoint.Y4"/> (candlestick Close).</summary>
+            <summary>→ <see cref="P:BlazorDX.Components.ChartPoint.Y4"/> (a candle's close).</summary>
         </member>
         <member name="F:BlazorDX.Components.ChartField.Series">
             <summary>→ <see cref="P:BlazorDX.Components.ChartPoint.Series"/>.</summary>
@@ -370,6 +408,13 @@
         </member>
         <member name="P:BlazorDX.Components.BulletPointEventArgs.Point">
             <summary>The row itself.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.BulletPointEventArgs.MultiSelect">
+            <summary>
+            Whether Ctrl was held (Ctrl+Enter, Ctrl+Space or Ctrl+click; Cmd+click on a Mac): Power BI's multi-select, which
+            adds the row to the selection or takes it out, where a plain selection replaces the selection. Always false on
+            a hover.
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.BoxPlotGroup">
             <summary>
@@ -530,13 +575,21 @@
             <summary>
             A <c>ul</c> of toggle buttons. <paramref name="dash"/> per entry: <c>null</c> draws a square
             swatch (a bar series), a pattern draws a short line in it (a line series). In a tooltip
-            (<paramref name="inTooltip"/>) the buttons take the pointer but are no tab stop (<see cref="M:BlazorDX.Components.ChartSeries.LegendButton(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Boolean)"/>).
+            (<paramref name="inTooltip"/>) the buttons are no tab stop (<see cref="M:BlazorDX.Components.ChartSeries.LegendButton(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Boolean)"/>) and take no press (dx-chart.css).
             </summary>
         </member>
         <member name="M:BlazorDX.Components.ChartSeries.LegendButton(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Boolean)">
             <summary>
             A legend button inside another chart's tooltip: <c>tabindex="-1"</c>, since the panel never takes
             focus (WCAG 2.4.3); Tab from the chart would land in it, and the chart's blur then removes it.
+            dx-chart.css lets it take no press either, which would move focus into the panel the same way.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Select``1(Microsoft.AspNetCore.Components.EventCallback{``0},Microsoft.AspNetCore.Components.EventCallback{BlazorDX.Components.ChartItemEventArgs{``0}},System.Func{System.Int32,``0})">
+            <summary>
+            A chart's selection of the app's own record, <paramref name="item"/> of a mark: the callback that passes the record
+            alone, then <c>OnSelected</c>, which also says whether Ctrl was held. Null where neither is wired, so the marks are
+            no buttons.
             </summary>
         </member>
         <member name="M:BlazorDX.Components.ChartSeries.ToggleAsync(System.Collections.Generic.HashSet{System.String},System.String,Microsoft.AspNetCore.Components.EventCallback{BlazorDX.Components.ChartLegendToggledEventArgs})">
@@ -585,11 +638,34 @@
             "3.450,5"), as <c>Percent</c> and the map's values are; never <c>F</c>, the invariant coordinate format.
             </summary>
         </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Num(System.Double,System.String,System.Globalization.CultureInfo)">
+            <summary>
+            A value in a chart's <c>ValueFormat</c> and <c>Culture</c>: a null or blank <paramref name="format"/> is
+            <c>#,0.##</c>, a null <paramref name="culture"/> the current culture.
+            </summary>
+        </member>
         <member name="M:BlazorDX.Components.ChartSeries.Name(System.Double)">
             <summary>A number standing in for a category's name (an unlabelled line or area point's X): the culture's decimal separator, no grouping, so a year reads "2020".</summary>
         </member>
         <member name="M:BlazorDX.Components.ChartSeries.Pair(System.Double,System.Double)">
             <summary>An (x, y) pair, split by the culture's list separator: "(4.5, 820)", "(4,5; 820)".</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Pair(System.Double,System.Double,System.String,System.Globalization.CultureInfo)">
+            <summary>An (x, y) pair with y in <paramref name="yFormat"/> (see <see cref="M:BlazorDX.Components.ChartSeries.Num(System.Double,System.String,System.Globalization.CultureInfo)"/>), x in <c>#,0.##</c>, both in <paramref name="culture"/>.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Label(BlazorDX.DxStrings{BlazorDX.Components.DxChartResources},System.Collections.Generic.IReadOnlyDictionary{BlazorDX.Components.ChartField,System.String},System.ReadOnlySpan{System.ValueTuple{BlazorDX.Components.ChartField,System.String}})">
+            <summary>
+            A mark's label, which its name, title and default tooltip show: the values of the fields it uses, its measure
+            last, a null value being a field it does not use (no series). Without <paramref name="names"/> it reads
+            "S1, East: 10" as before; with a chart's <c>FieldNames</c> each value follows its field's name, as in Power BI's
+            default tooltip ("Product: S1, Region: East, Sales: 10"), a field the map leaves out shows its value alone, and an
+            empty value is left out, as a null one is (a point with no category reads "Sales: 10", not "Region: , Sales: 10").
+            A mark with one field and no measure (a network node: its name) reads as that value alone. A name and its value
+            are joined as the reader's language writes it (<see cref="M:BlazorDX.Components.ChartSeries.Named(BlazorDX.DxStrings{BlazorDX.Components.DxChartResources},System.String,System.String)"/>: French spaces the colon).
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartSeries.Named(BlazorDX.DxStrings{BlazorDX.Components.DxChartResources},System.String,System.String)">
+            <summary>A field's name and its value, "Sales: 10", or "Ventes : 10" in French.</summary>
         </member>
         <member name="T:BlazorDX.Components.ChartSelectionStatus">
             <summary>
@@ -611,7 +687,8 @@
             the panel for the mark the pointer is on, or a key made active or focused
             (<see cref="P:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.TipIndex"/>), showing the chart's <c>TooltipTemplate</c> over the
             mark's <typeparamref name="T"/> (a <see cref="T:BlazorDX.Components.ChartPoint"/>, or the chart's own mark type), else the
-            mark's own label.
+            mark's own label. Every chart follows Power BI's model (docs/adr/0022-chart-keyboard-tooltips.md): it calls
+            <see cref="M:BlazorDX.Components.ChartTip`1.Target(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Func{Microsoft.AspNetCore.Components.RendererInfo},BlazorDX.Components.ChartTooltip,System.Boolean,System.Int32,System.Func{System.Int32,System.String},System.Func{System.Int32,System.Boolean,System.Threading.Tasks.Task},System.Func{System.Int32,System.Threading.Tasks.Task},System.Func{Microsoft.AspNetCore.Components.Web.KeyboardEventArgs,System.Threading.Tasks.Task})"/> on its focus target, <see cref="M:BlazorDX.Components.ChartTip`1.Point(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.String,`0,System.String,System.Boolean)"/> on each mark and <see cref="M:BlazorDX.Components.ChartTip`1.Render(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.String,Microsoft.AspNetCore.Components.RenderFragment{`0})"/> last.
             </summary>
         </member>
         <member name="M:BlazorDX.Components.ChartTip`1.#ctor(BlazorDX.Primitives.Charts.ChartSelectionPrimitive,System.String)">
@@ -620,28 +697,63 @@
             the panel for the mark the pointer is on, or a key made active or focused
             (<see cref="P:BlazorDX.Primitives.Charts.ChartSelectionPrimitive.TipIndex"/>), showing the chart's <c>TooltipTemplate</c> over the
             mark's <typeparamref name="T"/> (a <see cref="T:BlazorDX.Components.ChartPoint"/>, or the chart's own mark type), else the
-            mark's own label.
+            mark's own label. Every chart follows Power BI's model (docs/adr/0022-chart-keyboard-tooltips.md): it calls
+            <see cref="M:BlazorDX.Components.ChartTip`1.Target(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Func{Microsoft.AspNetCore.Components.RendererInfo},BlazorDX.Components.ChartTooltip,System.Boolean,System.Int32,System.Func{System.Int32,System.String},System.Func{System.Int32,System.Boolean,System.Threading.Tasks.Task},System.Func{System.Int32,System.Threading.Tasks.Task},System.Func{Microsoft.AspNetCore.Components.Web.KeyboardEventArgs,System.Threading.Tasks.Task})"/> on its focus target, <see cref="M:BlazorDX.Components.ChartTip`1.Point(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.String,`0,System.String,System.Boolean)"/> on each mark and <see cref="M:BlazorDX.Components.ChartTip`1.Render(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.String,Microsoft.AspNetCore.Components.RenderFragment{`0})"/> last.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartTip`1.Selects">
+            <summary>Whether selecting a mark does something, so its marks are buttons that take <c>aria-pressed</c>.</summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Target(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Func{Microsoft.AspNetCore.Components.RendererInfo},BlazorDX.Components.ChartTooltip,System.Boolean,System.Int32,System.Func{System.Int32,System.String},System.Func{System.Int32,System.Boolean,System.Threading.Tasks.Task},System.Func{System.Int32,System.Threading.Tasks.Task},System.Func{Microsoft.AspNetCore.Components.Web.KeyboardEventArgs,System.Threading.Tasks.Task})">
+            <summary>
+            The chart's focus target, before its marks: one tab stop per chart, as in Power BI, whatever the chart has
+            wired. A <c>role="application"</c> whose arrow keys, Home and End move the active mark (<see cref="M:BlazorDX.Components.ChartTip`1.Active(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Int32,System.Func{System.Int32,System.String})"/>),
+            Ctrl+H shows or hides its tooltip, Escape leaves the marks (it closes the tooltip and no mark stays active, so
+            Enter and Space are the page's again; focus stays on the chart), and Enter or Space select it where
+            <paramref name="select"/> is given, Ctrl+Enter and Ctrl+Space multi-select (<see cref="M:BlazorDX.Components.ChartTip`1.KeyDownAsync(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)"/>). While the page is not interactive
+            (<paramref name="rendererInfo"/>, the component's <c>() =&gt; RendererInfo</c>: static rendering, or before
+            hydration), where no key would do anything, and inside another chart's tooltip (<paramref name="inTooltip"/>),
+            which never takes focus, it is a <c>role="img"</c> and nothing more, and its marks keep only their titles.
+            <paramref name="show"/> is the chart's <c>ShowTooltips</c>. <paramref name="select"/> raises the chart's
+            selection callback for a mark, and whether Ctrl (or Cmd on a click) was held, Power BI's multi-select; null when the
+            chart has none. <paramref name="hover"/> its hover callback (-1 when the
+            pointer leaves a mark). <paramref name="onKey"/> stands in for <see cref="M:BlazorDX.Components.ChartTip`1.KeyDownAsync(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)"/> on a chart with keys
+            of its own (a zoom's).
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Interactive(System.Func{Microsoft.AspNetCore.Components.RendererInfo})">
+            <summary>
+            Whether the page is interactive. A renderer that sets no <c>RendererInfo</c> counts as interactive: an app's own
+            bUnit test that never calls <c>SetRendererInfo</c> (bUnit throws its <c>MissingRendererInfoException</c>), or a
+            renderer that leaves the base class's null (<c>RenderHandle</c> throws <see cref="T:System.InvalidOperationException"/>).
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.KeyDownAsync(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)">
+            <summary>
+            The keys on a chart's <see cref="M:BlazorDX.Components.ChartTip`1.Target(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Func{Microsoft.AspNetCore.Components.RendererInfo},BlazorDX.Components.ChartTooltip,System.Boolean,System.Int32,System.Func{System.Int32,System.String},System.Func{System.Int32,System.Boolean,System.Threading.Tasks.Task},System.Func{System.Int32,System.Threading.Tasks.Task},System.Func{Microsoft.AspNetCore.Components.Web.KeyboardEventArgs,System.Threading.Tasks.Task})"/>: Ctrl+H (<see cref="M:BlazorDX.Components.ChartTip`1.Toggle(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)"/>), Escape and the arrow keys
+            (<see cref="M:BlazorDX.Components.ChartTip`1.Key(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)"/>), and Enter or Space, which select the active mark where the chart selects. Ctrl+Enter and
+            Ctrl+Space select it as Power BI's multi-select: the chart's callback hears that Ctrl was held.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Toggle(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)">
+            <summary>
+            Ctrl+H, Power BI's key: shows the active mark's tooltip, or hides it, making the first mark active when none
+            is. Returns whether it did; never with tooltips off.
             </summary>
         </member>
         <member name="M:BlazorDX.Components.ChartTip`1.Mark(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Int32,`0,System.String,System.Boolean)">
             <summary>
-            At an interactive mark: remembers its point and label when the tooltip is for it, and points the
-            mark at a template's panel (a default tooltip says what the mark's name says, so it is not read twice).
-            Returns whether the mark keeps its SVG <c>title</c>: not while a rich tooltip stands in for it,
-            or the browser's own tooltip would show the same thing again.
+            At a mark that can show a tooltip (<see cref="M:BlazorDX.Components.ChartTip`1.Point(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.String,`0,System.String,System.Boolean)"/> calls it on a chart that is a tab stop): remembers its
+            point and label when the tooltip is for it, and points the mark at a template's panel (a default tooltip says
+            what the mark's name says, so it is not read twice). Returns whether the mark keeps its SVG <c>title</c>: not
+            while a rich tooltip stands in for it, or the browser's own tooltip would show the same thing again, and never
+            with tooltips off.
             </summary>
         </member>
         <member name="M:BlazorDX.Components.ChartTip`1.Focus(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object)">
             <summary>
             On the chart's focus target, once a mark is active: focus shows the active mark's tooltip, blur
             closes one a key opened. Absent before that, so a chart nobody has used renders as it did.
-            </summary>
-        </member>
-        <member name="M:BlazorDX.Components.ChartTip`1.Keys(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.Func{System.Int32,System.String})">
-            <summary>
-            On the focus target of a chart whose only interaction is its tooltip (line, area, combo, box
-            plot, histogram): a tab stop whose arrow keys move the active mark (<see cref="M:BlazorDX.Components.ChartTip`1.Point(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.String,`0,System.String,System.Boolean)"/>), Escape
-            closing the tooltip. <paramref name="count"/> and <paramref name="markId"/> as <see cref="M:BlazorDX.Components.ChartTip`1.Active(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Int32,System.Func{System.Int32,System.String})"/> takes them.
             </summary>
         </member>
         <member name="M:BlazorDX.Components.ChartTip`1.Active(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Int32,System.Func{System.Int32,System.String})">
@@ -651,30 +763,40 @@
             leaves it naming a mark that is gone (WCAG 4.1.2), and focus shows the tooltip of the one it moved to.
             </summary>
         </member>
+        <member name="M:BlazorDX.Components.ChartTip`1.Reveal(BlazorDX.Primitives.Charts.ChartZoomPrimitive,System.Func{System.Int32,System.Double})">
+            <summary>
+            On a zoomed chart, after a key made a mark active: pans <paramref name="axis"/> so the active mark is in view where
+            the zoom had left it outside, as <c>MapFrame</c> does for a map, so its ring and tooltip show beside it. A pan also
+            opens the active mark's tooltip, so Ctrl+H on a mark a pan left outside brings it back with its tooltip showing.
+            <paramref name="at"/> gives a mark's place in the axis's units as the viewBox reads them. Returns whether it panned.
+            </summary>
+        </member>
         <member name="M:BlazorDX.Components.ChartTip`1.Key(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)">
-            <summary>A key on such a chart: Escape, or an arrow / Home / End over the marks drawn last.</summary>
+            <summary>Escape, or an arrow / Home / End over the marks drawn last: what a chart's own key handler (a zoom's) gives the tip first.</summary>
         </member>
         <member name="M:BlazorDX.Components.ChartTip`1.Point(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.String,`0,System.String,System.Boolean)">
             <summary>
-            A mark of such a chart: its id, its name (a <c>role="img"</c>: it does nothing but describe), the
-            pointer's hover, and <see cref="M:BlazorDX.Components.ChartTip`1.Mark(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Int32,`0,System.String,System.Boolean)"/>. Marks are numbered in drawing order from 0.
-            </summary>
-        </member>
-        <member name="M:BlazorDX.Components.ChartTip`1.Own(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.Boolean)">
-            <summary>
-            The pointer's hover on a mark, and with <paramref name="focusable"/> (a chart whose marks are each
-            a tab stop: treemap, sunburst, Sankey, chord, network, parallel coordinates, word cloud) its focus,
-            which shows its tooltip, and blur, which closes one a key opened.
+            A mark: its id, its name, the pointer's hover, and what <see cref="M:BlazorDX.Components.ChartTip`1.Mark(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Int32,`0,System.String,System.Boolean)"/> adds. A <c>role="button"</c> that a click
+            selects where the chart selects (Ctrl+click or Cmd+click multi-selects; the chart adds <c>aria-pressed</c> when
+            <see cref="P:BlazorDX.Components.ChartTip`1.Selects"/>), else a
+            <c>role="img"</c>, which only describes. Marks are numbered in drawing order from 0. Where <see cref="M:BlazorDX.Components.ChartTip`1.Target(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Func{Microsoft.AspNetCore.Components.RendererInfo},BlazorDX.Components.ChartTooltip,System.Boolean,System.Int32,System.Func{System.Int32,System.String},System.Func{System.Int32,System.Boolean,System.Threading.Tasks.Task},System.Func{System.Int32,System.Threading.Tasks.Task},System.Func{Microsoft.AspNetCore.Components.Web.KeyboardEventArgs,System.Threading.Tasks.Task})"/>
+            drew an image (in another chart's tooltip, or on a page that is not interactive) a mark takes none of this.
+            Returns whether the mark keeps its SVG <c>title</c>.
             </summary>
         </member>
         <member name="M:BlazorDX.Components.ChartTip`1.State(System.Int32)">
-            <summary>The active and hovered classes a mark of a chart with <see cref="M:BlazorDX.Components.ChartTip`1.Keys(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.Func{System.Int32,System.String})"/> takes.</summary>
+            <summary>The active and hovered classes a mark takes.</summary>
         </member>
         <member name="M:BlazorDX.Components.ChartTip`1.Escape(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs)">
-            <summary>Escape on the chart closes its tooltip; returns whether the key was Escape.</summary>
+            <summary>
+            Escape on the chart closes its tooltip and leaves the marks, as Power BI's Esc leaves the visual: no mark stays
+            active. Returns whether the key was Escape.
+            </summary>
         </member>
         <member name="M:BlazorDX.Components.ChartTip`1.Render(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.String,Microsoft.AspNetCore.Components.RenderFragment{`0})">
-            <summary>The panel, after the chart's <c>svg</c>, anchored to <paramref name="anchorId"/>, while a mark has one.</summary>
+            <summary>
+            The panel, after the chart's <c>svg</c>, anchored to <paramref name="anchorId"/>, while a mark has one.
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.ChartTooltip">
             <summary>
@@ -922,7 +1044,10 @@
             <summary>Renders a formatted cell's content (icon, value, screen-reader text, data bar) as a region at <paramref name="sequence"/>.</summary>
         </member>
         <member name="M:BlazorDX.Components.ConditionalFormatter.TextOn(System.String)">
-            <summary>Black or white, whichever contrasts more with <paramref name="background"/> (#rrggbb).</summary>
+            <summary>
+            Black or white, whichever contrasts more with <paramref name="background"/>; null when that is
+            not a #rrggbb or #rgb colour.
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.DayLabel">
             <summary>The accessible name of a day cell whose visible text is the bare day number.</summary>
@@ -967,7 +1092,7 @@
             dashed top edge like <see cref="T:BlazorDX.Components.DxLineChart"/>'s lines. <see cref="P:BlazorDX.Components.DxAreaChart.Percent"/> stacks each X to
             100%. A legend hides or restores a series and raises <see cref="P:BlazorDX.Components.DxAreaChart.OnLegendToggled"/>. Each series is
             LTTB-downsampled on its own and every layer is drawn at the union of the X they keep. One series
-            (or none) renders exactly as before.
+            (or none) draws the plain area chart, with no stacking.
             </para>
             </remarks>
         </member>
@@ -991,8 +1116,38 @@
             <summary>Raised whenever the visible index range changes from a zoom/pan gesture or a reset.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxAreaChart.TooltipTemplate">
-            <summary>The tooltip's content for a drawn point (see <see cref="P:BlazorDX.Components.DxLineChart.TooltipTemplate"/>); stacked,
-            a layer's point at that X (a series with none there gets a zero point).</summary>
+            <summary>
+            The tooltip's content for a drawn point (see <see cref="P:BlazorDX.Components.DxLineChart.TooltipTemplate"/>): the pointer on it, the
+            arrow keys (Home, End) on the chart, or Ctrl+H open its tooltip; stacked, a layer's point at that X (a series with
+            none there gets a zero point). Unset, the tooltip shows the point's label, with the field names
+            <see cref="P:BlazorDX.Components.DxAreaChart.FieldNames"/> gives.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxAreaChart.ShowTooltips">
+            <summary>
+            Whether a point shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named points; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxAreaChart.FieldNames">
+            <summary>
+            The names of the fields a point shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Series"/>
+            with two series or more, <see cref="F:BlazorDX.Components.ChartField.Category"/> or, for a point without one, <see cref="F:BlazorDX.Components.ChartField.X"/>,
+            and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its value ("Month: 3, Sales: 820"), with <see cref="P:BlazorDX.Components.DxAreaChart.Percent"/> its share after it
+            ("Sales: 10 (25.0%)").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxAreaChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxAreaChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxAreaChart.Percent">
             <summary>Two or more series: stack each X's visible series to 100% (a 100% stacked area chart).</summary>
@@ -1058,18 +1213,19 @@
             a horizontal bar chart. Styling is token-driven (see dx-chart.css).
             </summary>
             <remarks>
-            Selection is a progressive enhancement: wiring <see cref="P:BlazorDX.Components.DxBarChart.OnPointSelected"/> and/or
-            <see cref="P:BlazorDX.Components.DxBarChart.OnPointHovered"/> turns the chart into a keyboard-navigable widget
-            (<c>role="application"</c>, roving <c>aria-activedescendant</c>, arrow/Home/End, Enter/Space to
-            select) — mirroring the DataGrid/Scheduler/Calendar active-cell pattern via
-            <see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>. With neither wired, the chart stays exactly the
-            pre-existing decorative <c>role="img"</c> with no behavior change.
+            The chart is one tab stop, as a Power BI visual is (<c>role="application"</c>, roving
+            <c>aria-activedescendant</c>): the arrow keys, Home and End move between the bars, each a named
+            image, and the active or hovered bar shows its tooltip (<see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>). Wiring
+            <see cref="P:BlazorDX.Components.DxBarChart.OnPointSelected"/> makes the bars buttons that a click, Enter or Space select —
+            the DataGrid/Scheduler/Calendar active-cell pattern via <see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>.
+            Until the page is interactive (static rendering, or before hydration), and inside another chart's tooltip, the chart is an image
+            whose bars keep their SVG titles.
             <para>
             Two or more distinct <see cref="P:BlazorDX.Components.ChartPoint.Series"/> names draw clustered bars: one band per
             <see cref="P:BlazorDX.Components.ChartPoint.Category"/> (first-seen order), the series side by side inside it in
             legend order, and a legend that hides or restores a series and raises
             <see cref="P:BlazorDX.Components.DxBarChart.OnLegendToggled"/>, as <see cref="T:BlazorDX.Components.DxStackedBarChart"/>'s does. One series (or none)
-            renders exactly as before.
+            draws a plain single-series bar chart, with no legend.
             </para>
             <para>
             A negative value grows its bar down (leftward when <see cref="P:BlazorDX.Components.DxBarChart.Horizontal"/>) from a zero line,
@@ -1092,7 +1248,10 @@
             <summary>Fill each bar with a top-to-bottom fade of its own color instead of a flat fill.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxBarChart.OnPointSelected">
-            <summary>Raised on click or Enter/Space when a bar is the active (keyboard-focused) point.</summary>
+            <summary>
+            Raised on click or Enter/Space when a bar is the active (keyboard-focused) point; Ctrl+click, Ctrl+Enter and
+            Ctrl+Space raise it with <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxBarChart.OnPointHovered">
             <summary>Raised when the pointer enters/leaves a bar (leaving reports index -1).</summary>
@@ -1112,8 +1271,9 @@
         <member name="P:BlazorDX.Components.DxBarChart.Selected">
             <summary>
             The selected marks, by the same keys as <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>: outlined, with
-            <c>aria-pressed="true"</c> on an interactive chart's marks (<c>"false"</c> on the rest), and a
-            polite status that names the selection when it changes. Null (the default) renders no
+            <c>aria-pressed="true"</c> (<c>"false"</c> on the rest) where the chart's selection callback is wired on an
+            interactive page, outside another chart's tooltip, which makes its marks buttons, and a polite status that names
+            the selection when it changes. Null (the default) renders no
             selection state; a chart that filters a <see cref="T:BlazorDX.Components.FilterState"/> field passes
             <see cref="M:BlazorDX.Components.FilterState.Values(System.String)"/> of it.
             </summary>
@@ -1122,11 +1282,37 @@
             <summary>
             The tooltip's content for a mark, over its point (whose <see cref="P:BlazorDX.Components.ChartPoint.Tag"/> can carry
             your own record): any markup or component, a small chart included (Power BI's report-page
-            tooltip). A tooltip opens when the pointer is on a mark or the arrow keys make one active, stays
-            while the pointer is on it, closes on Escape, and never takes focus. Unset, an interactive chart's
-            tooltip shows the mark's label. A template makes the chart interactive (focusable, the arrow keys
-            move between marks) even with no callback wired.
+            tooltip). A tooltip opens when the pointer is on a mark, the arrow keys make one active, or Ctrl+H
+            shows it; it stays while the pointer is on it, closes on Escape or Ctrl+H, and never takes focus.
+            Unset, the tooltip shows the mark's label, with the field names <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/> gives.
             </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBarChart.ShowTooltips">
+            <summary>
+            Whether a mark shows its tooltip: the <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/> or the mark's label, and its SVG
+            <c>title</c> until a rich tooltip stands in for it. False turns both off, as a Power BI visual's
+            Tooltips switch does. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named marks; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBarChart.FieldNames">
+            <summary>
+            The names of the fields a bar shows (Power BI's field names): <see cref="F:BlazorDX.Components.ChartField.Category"/>,
+            <see cref="F:BlazorDX.Components.ChartField.Series"/> with two series or more, and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its value. Set, a
+            bar's default tooltip, title and accessible name show each value after its field's name ("Region: East,
+            Sales: 10"), and a field the map leaves out shows its value alone. Null (the default) shows the values ("East: 10").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBarChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBarChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxBarcode">
             <summary>
@@ -1166,8 +1352,47 @@
         <member name="P:BlazorDX.Components.DxBoxPlot.TooltipTemplate">
             <summary>
             The tooltip's content for a group's box, over its <see cref="T:BlazorDX.Components.BoxPlotGroup"/> (see
-            <see cref="P:BlazorDX.Components.DxHistogram.TooltipTemplate"/>; <see cref="M:BlazorDX.Primitives.Charts.BoxPlotStatistics.Compute(System.Collections.Generic.IReadOnlyList{System.Double})"/> gives its
-            quartiles). Unset, the tooltip shows the box's label (median, quartiles and range).
+            <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>; <see cref="M:BlazorDX.Primitives.Charts.BoxPlotStatistics.Compute(System.Collections.Generic.IReadOnlyList{System.Double})"/> gives its
+            quartiles): the pointer on a box, the arrow keys on the chart, or Ctrl+H open its tooltip. Unset, the
+            tooltip shows the box's label (median, quartiles and range), with the field names <see cref="P:BlazorDX.Components.DxBoxPlot.FieldNames"/> gives.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBoxPlot.ShowTooltips">
+            <summary>
+            Whether a box shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named boxes; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBoxPlot.FieldNames">
+            <summary>
+            The names of the fields a box shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>,
+            its group's <see cref="P:BlazorDX.Components.BoxPlotGroup.Label"/>, and <see cref="F:BlazorDX.Components.ChartField.Y"/>, the values its median, quartiles
+            and range sum up ("Region: East, Sales: median 3, Q1 2, Q3 4, range 1–5").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBoxPlot.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBoxPlot.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBoxPlot.Highlight">
+            <summary>
+            The boxes to highlight, by their group's <see cref="P:BlazorDX.Components.BoxPlotGroup.Label"/>: the other boxes fade with their violin,
+            whiskers, median and outliers, these draw a thicker outline, and a polite status names them (see
+            <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBoxPlot.Selected">
+            <summary>
+            The selected boxes, by the same labels: a thicker outline, and named by a polite status (see
+            <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>; a box is an image inside the plot's one tab stop, so the status says it, not <c>aria-pressed</c>).
             </summary>
         </member>
         <member name="T:BlazorDX.Components.BreadcrumbItem">
@@ -1215,12 +1440,22 @@
             <see cref="P:BlazorDX.Components.ChartPoint.Y2"/> draws at <see cref="P:BlazorDX.Components.DxBubbleChart.MinRadius"/>. Pure SVG; styling via dx-chart.css.
             </summary>
             <remarks>
-            Selection is a progressive enhancement — see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks. Rectangular
+            The chart is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+            the bubbles, and the active or hovered bubble shows its tooltip. Wiring
+            <see cref="P:BlazorDX.Components.DxBubbleChart.OnPointSelected"/> makes the bubbles buttons that a click, Enter or Space select;
+            otherwise each is a named image. Until the page is interactive (static rendering, or before
+            hydration), and inside another chart's tooltip, the chart is an image whose bubbles keep their SVG titles. Rectangular
             (both-axes) zoom/pan is a separate progressive enhancement — see <see cref="T:BlazorDX.Components.DxScatterChart"/>'s
-            remarks for the full design (this chart follows the identical pattern). Bubble radius is always
+            remarks for the full design and its keys (this chart follows the identical pattern). Bubble radius is always
             computed from the full, unfiltered <see cref="P:BlazorDX.Components.DxBubbleChart.Points"/> list and is never affected by zoom —
             only a bubble's center position, and which bubbles fall inside the cropped view, change.
             </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxBubbleChart.OnPointSelected">
+            <summary>
+            Raised on click or Enter/Space when a bubble is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+            <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxBubbleChart.Highlight">
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
@@ -1229,7 +1464,37 @@
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
         </member>
         <member name="P:BlazorDX.Components.DxBubbleChart.TooltipTemplate">
-            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+            <summary>
+            The tooltip's content for a bubble, over its point (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>). It opens on
+            hover, when the arrow keys make the bubble active, and on Ctrl+H; unset, the tooltip shows the bubble's
+            category where it has one, its X and Y, and its size.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBubbleChart.ShowTooltips">
+            <summary>
+            Whether a bubble shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named bubbles; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBubbleChart.FieldNames">
+            <summary>
+            The names of the fields a bubble shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>
+            where it has one, <see cref="F:BlazorDX.Components.ChartField.X"/> and <see cref="F:BlazorDX.Components.ChartField.Y"/>, then <see cref="F:BlazorDX.Components.ChartField.Y2"/>, its
+            size ("Store: Omaha, Price: 4.5, Sales: 820, Units: 30"). Null (the default) shows the same values without names
+            ("Omaha (4.5, 820): size 30", or "(4.5, 820): size 30" for a bubble without a category).
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBubbleChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the Y values the chart's labels and default tooltips show (X and size keep <c>#,0.##</c>), as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBubbleChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxBubbleChart.Zoomable">
             <summary>Opts into wheel-zoom, brush-drag-zoom, shift-drag-pan, and keyboard zoom/pan.
@@ -1246,9 +1511,18 @@
             dx-chart.css.
             </summary>
             <remarks>
-            Selection is a progressive enhancement (see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks) — the
-            interactive mark is a whole row.
+            The chart is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+            the rows, and the active or hovered row shows its tooltip. Wiring <see cref="P:BlazorDX.Components.DxBulletChart.OnPointSelected"/>
+            makes the rows buttons that a click, Enter or Space select; otherwise each is a named image.
+            Until the page is interactive (static rendering, or before hydration), and inside another chart's tooltip, the chart is an image whose
+            rows keep their SVG titles.
             </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxBulletChart.OnPointSelected">
+            <summary>
+            Raised on click or Enter/Space when a row is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+            <see cref="P:BlazorDX.Components.BulletPointEventArgs.MultiSelect"/>.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxBulletChart.Highlight">
             <summary>The rows to highlight, by a row's string <see cref="P:BlazorDX.Components.BulletPoint.Tag"/>, else its <see cref="P:BlazorDX.Components.BulletPoint.Label"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
@@ -1257,7 +1531,39 @@
             <summary>The selected rows, by the same keys as <see cref="P:BlazorDX.Components.DxBulletChart.Highlight"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
         </member>
         <member name="P:BlazorDX.Components.DxBulletChart.TooltipTemplate">
-            <summary>The tooltip's content for a row, over its <see cref="T:BlazorDX.Components.BulletPoint"/> (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>).</summary>
+            <summary>
+            The tooltip's content for a row, over its <see cref="T:BlazorDX.Components.BulletPoint"/> (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>).
+            It opens on hover, when the arrow keys make the row active, and on Ctrl+H; unset, the tooltip shows the row's
+            label, value, maximum and target.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBulletChart.ShowTooltips">
+            <summary>
+            Whether a row shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named rows; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBulletChart.FieldNames">
+            <summary>
+            The names of the fields a row shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>). A row is not a
+            <see cref="T:BlazorDX.Components.ChartPoint"/>, so each field takes the nearest: <see cref="F:BlazorDX.Components.ChartField.Category"/> its
+            <see cref="P:BlazorDX.Components.BulletPoint.Label"/>, <see cref="F:BlazorDX.Components.ChartField.Y2"/> its <see cref="P:BlazorDX.Components.BulletPoint.Target"/>,
+            <see cref="F:BlazorDX.Components.ChartField.Y3"/> its <see cref="P:BlazorDX.Components.BulletPoint.Max"/> and <see cref="F:BlazorDX.Components.ChartField.Y"/> its
+            <see cref="P:BlazorDX.Components.BulletPoint.Value"/>, last ("KPI: Revenue, Target: 90, Max: 100, Actual: 80"). Null (the default)
+            keeps the label as it reads without names ("Revenue: 80 of 100, target 90").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBulletChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxBulletChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxButton">
             <summary>
@@ -1329,8 +1635,13 @@
             <see cref="P:BlazorDX.Components.ChartPoint.Y3"/>/<see cref="P:BlazorDX.Components.ChartPoint.Y4"/> are Open/High/Low/Close. Pure SVG;
             styling via dx-chart.css.
             </summary>
-            <remarks>Selection is a progressive enhancement — see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks; the
-            interactive mark is the whole wick+body group for a candle.</remarks>
+            <remarks>
+            The chart is one tab stop, as a Power BI visual is (see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks): the arrow keys,
+            Home and End move between the candles, each a named image (the whole wick and body group), and the active or
+            hovered candle shows its tooltip (<see cref="P:BlazorDX.Components.DxCandlestickChart.ShowTooltips"/>). Wiring <see cref="P:BlazorDX.Components.DxCandlestickChart.OnPointSelected"/> makes the
+            candles buttons that a click, Enter or Space select. Until the page is interactive (static rendering, or before
+            hydration), and inside another chart's tooltip, the chart is an image whose candles keep their SVG titles.
+            </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxCandlestickChart.Points">
             <summary>The candles, left to right.</summary>
@@ -1341,6 +1652,12 @@
         <member name="P:BlazorDX.Components.DxCandlestickChart.DownColor">
             <summary>Colour for candles that closed below their open.</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxCandlestickChart.OnPointSelected">
+            <summary>
+            Raised on click or Enter/Space when a candle is the active (keyboard-focused) point; Ctrl+click, Ctrl+Enter and
+            Ctrl+Space raise it with <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>.
+            </summary>
+        </member>
         <member name="P:BlazorDX.Components.DxCandlestickChart.Highlight">
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
         </member>
@@ -1348,7 +1665,37 @@
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
         </member>
         <member name="P:BlazorDX.Components.DxCandlestickChart.TooltipTemplate">
-            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+            <summary>
+            The tooltip's content for a candle, over its point (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>). It opens on
+            hover, when the arrow keys make the candle active, and on Ctrl+H; unset, the tooltip shows the candle's label
+            (its category, open, high, low and close).
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxCandlestickChart.ShowTooltips">
+            <summary>
+            Whether a candle shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named candles; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxCandlestickChart.FieldNames">
+            <summary>
+            The names of the fields a candle shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>,
+            then <see cref="F:BlazorDX.Components.ChartField.Y"/>, <see cref="F:BlazorDX.Components.ChartField.Y2"/>, <see cref="F:BlazorDX.Components.ChartField.Y3"/> and
+            <see cref="F:BlazorDX.Components.ChartField.Y4"/>, its open, high, low and close ("Day: Mon, Open: 10, High: 12, Low: 9, Close: 11"). A
+            price the map leaves out keeps its word ("high 12"). Null (the default) reads "Mon: open 10, high 12, low 9, close 11".
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxCandlestickChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxCandlestickChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxCard">
             <summary>
@@ -1478,7 +1825,28 @@
             total involvement), links as ribbons connecting a proportional slice of each endpoint's arc.
             Pure SVG; styling via dx-chart.css.
             </summary>
-            <remarks>Node selection is opt-in, natural tab order — see <see cref="T:BlazorDX.Components.DxTreemap"/>'s remarks. Ribbons are hover-only (title tooltip).</remarks>
+            <remarks>
+            The diagram is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+            the nodes' arcs in the order <see cref="P:BlazorDX.Components.DxChordDiagram.Nodes"/> lists them (<see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>),
+            and the active or hovered arc shows its tooltip. Wiring <see cref="P:BlazorDX.Components.DxChordDiagram.OnNodeSelected"/> or <see cref="P:BlazorDX.Components.DxChordDiagram.OnSelected"/> makes the arcs
+            buttons that a click, Enter or Space select (with Ctrl, a multi-select); otherwise each is a named image. A ribbon is not a mark:
+            its SVG title shows its flow, and the arc of the node it leaves lists it after the arc's value ("A: 10 (→ B: 10)"),
+            so the arrow keys reach every flow. Until the page is interactive (static rendering, or before
+            hydration), and inside another chart's tooltip, the diagram is an image whose arcs keep their SVG titles.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxChordDiagram.OnNodeSelected">
+            <summary>
+            Raised on click or Enter/Space when a node's arc is the active one, with the node as you listed it. It does not say
+            whether Ctrl was held: <see cref="P:BlazorDX.Components.DxChordDiagram.OnSelected"/> does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChordDiagram.OnSelected">
+            <summary>
+            Raised after <see cref="P:BlazorDX.Components.DxChordDiagram.OnNodeSelected"/>, with the node in <see cref="P:BlazorDX.Components.ChartItemEventArgs`1.Item"/>, and
+            <see cref="P:BlazorDX.Components.ChartItemEventArgs`1.MultiSelect"/> set for Ctrl+click, Ctrl+Enter and Ctrl+Space (Cmd+click on a Mac),
+            Power BI's multi-select. Wiring either makes the arcs buttons.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxChordDiagram.Highlight">
             <summary>The nodes to highlight, by <see cref="P:BlazorDX.Components.ChordNode.Label"/>; a ribbon fades when it reaches neither end (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
@@ -1487,7 +1855,36 @@
             <summary>The selected nodes, by <see cref="P:BlazorDX.Components.ChordNode.Label"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
         </member>
         <member name="P:BlazorDX.Components.DxChordDiagram.TooltipTemplate">
-            <summary>The tooltip's content for a node's arc, over its <see cref="T:BlazorDX.Components.ChordNode"/> (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
+            <summary>
+            The tooltip's content for a node's arc, over its <see cref="T:BlazorDX.Components.ChordNode"/> (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>).
+            It opens on hover, when the arrow keys make the arc active, and on Ctrl+H; unset, the tooltip shows
+            the node's label and value, then the ribbons that leave it.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChordDiagram.ShowTooltips">
+            <summary>
+            Whether an arc shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off, and the ribbons' titles too. On an interactive page, outside another chart's tooltip, the
+            diagram stays a tab stop whose arrow keys move between its named arcs; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChordDiagram.FieldNames">
+            <summary>
+            The names of the fields an arc shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>,
+            its node's label, and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its value, the sum of the flows to and from the node, which the
+            arc's length shows ("Team: Sales, Calls: 40"). A ribbon keeps its own wording, in its title and in its arc's list ("→ Support: 12").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChordDiagram.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxChordDiagram.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxColorPicker">
             <summary>
@@ -1550,8 +1947,11 @@
             <remarks>
             The value axes and category labels are HTML laid out with logical CSS around a marks-only SVG,
             so under <c>dir="rtl"</c> the whole chart mirrors: categories run right to left, the primary
-            axis sits on the right and the second axis on the left. The plot is one <c>role="application"</c>
-            with a summary label, a tab stop whose arrow keys walk its marks (<see cref="P:BlazorDX.Components.DxComboChart.TooltipTemplate"/>). The legend hides or restores a series and raises
+            axis sits on the right and the second axis on the left. The plot is one tab stop, as a Power BI
+            visual is (<c>role="application"</c>, roving <c>aria-activedescendant</c>): the arrow keys, Home and
+            End move between its marks, each a named image, and the active or hovered mark shows its tooltip
+            (<see cref="P:BlazorDX.Components.DxComboChart.ShowTooltips"/>). Until the page is interactive (static rendering, or before hydration), and inside another chart's tooltip,
+            the plot is an image whose marks keep their SVG titles. The legend hides or restores a series and raises
             <see cref="P:BlazorDX.Components.DxComboChart.OnLegendToggled"/>, as <see cref="T:BlazorDX.Components.DxStackedBarChart"/>'s does; a series on the second
             axis says so in its legend entry, and each line has its own dash pattern.
             </remarks>
@@ -1568,14 +1968,46 @@
         <member name="P:BlazorDX.Components.DxComboChart.Highlight">
             <summary>
             The bars and line markers to highlight, by the keys <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/> takes.
-            The combo chart is a single image with no selection, so it takes no <c>Selected</c>.
+            The combo chart has no selection callback, so it takes no <c>Selected</c>.
             </summary>
         </member>
         <member name="P:BlazorDX.Components.DxComboChart.TooltipTemplate">
             <summary>
             The tooltip's content for a bar or line marker, over its point (see
-            <see cref="P:BlazorDX.Components.DxHistogram.TooltipTemplate"/>): the plot is a tab stop whose arrow keys walk the
-            bars, then each line's markers. Unset, the tooltip shows the mark's label.
+            <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>): the pointer on a mark, the arrow keys on the plot, which walk the
+            bars, then each line's markers, or Ctrl+H open its tooltip. Unset, the tooltip shows the mark's label, with
+            the field names <see cref="P:BlazorDX.Components.DxComboChart.FieldNames"/> gives.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxComboChart.ShowTooltips">
+            <summary>
+            Whether a bar or line marker shows its tooltip, and its SVG <c>title</c> until then (see
+            <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>). False turns both off. On an interactive page, outside another chart's
+            tooltip, the plot stays a tab stop whose arrow keys move between its named marks; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxComboChart.FieldNames">
+            <summary>
+            The names of the fields a bar or line marker shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>):
+            <see cref="F:BlazorDX.Components.ChartField.Series"/>, <see cref="F:BlazorDX.Components.ChartField.Category"/> and <see cref="F:BlazorDX.Components.ChartField.Y"/>
+            ("Product: Revenue, Month: Jan, Sales: 120").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxComboChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the first value axis's ticks and of the values the chart's labels and default
+            tooltips show, as <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%",
+            "C0" a whole currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>, and the ticks keep as
+            many decimals as their step needs. A format .NET cannot read throws, as ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxComboChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxComboChart.SecondaryValueFormat">
+            <summary>
+            With <see cref="P:BlazorDX.Components.DxComboChart.SecondaryAxis"/>, the format of the line series' values and of the second axis's ticks; unset,
+            <see cref="P:BlazorDX.Components.DxComboChart.ValueFormat"/>. Without a second axis the lines read against the first and take <see cref="P:BlazorDX.Components.DxComboChart.ValueFormat"/>.
             </summary>
         </member>
         <member name="M:BlazorDX.Components.DxComboChart.Scale(System.Double,System.Double)">
@@ -1766,6 +2198,8 @@
             <c>data:image/*</c> and <c>data:application/pdf</c>); rejects everything else —
             notably <c>javascript:</c>, <c>vbscript:</c>, <c>file:</c>, and HTML data URLs —
             to prevent script injection through the source value.
+            The source is read as a browser's URL parser reads it (tabs and newlines removed,
+            control characters trimmed from the ends), so <c>java&lt;TAB&gt;script:</c> is refused too.
             </summary>
         </member>
         <member name="T:BlazorDX.Components.DxDrawer">
@@ -1830,9 +2264,10 @@
             inside the drilled path into one point per value of the current level, the child chart's
             selection drills into a value, and a <see cref="T:BlazorDX.Components.DxBreadcrumbs"/> trail climbs back. Each level
             change is announced in a polite live region. Inside a <see cref="T:BlazorDX.Components.DxFilterScope"/> it writes the
-            path there (one field per drilled level, named after it), so the other visuals filter to it;
-            it owns those fields, and clears a level the scope no longer holds (a removed chip) and every
-            level below. Styling: dx-drilldown.css with dx-structure.css's breadcrumbs.
+            path there (one field per drilled level, named after it), so the other visuals filter to it.
+            Climbing clears only what drilling wrote: a filter a slicer, a chart, a bookmark or the URL set
+            on a level's field stays. A level the scope no longer holds (a removed chip) climbs it.
+            Styling: dx-drilldown.css with dx-structure.css's breadcrumbs.
             </summary>
             <typeparam name="TRow">The row type.</typeparam>
         </member>
@@ -2301,7 +2736,7 @@
             <summary>Allow selecting more than one file.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxFileUpload.MaxFiles">
-            <summary>Maximum number of files accepted from a selection.</summary>
+            <summary>Maximum number of files accepted from a selection; the files after the first this many are skipped.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxFileUpload.MaxSize">
             <summary>Maximum size per file in bytes; larger files are skipped.</summary>
@@ -2571,10 +3006,22 @@
             stage's value (reusing the shared <see cref="T:BlazorDX.Components.ChartPoint"/> model). Pure SVG; styling
             via dx-chart.css.
             </summary>
-            <remarks>Selection is a progressive enhancement — see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks.</remarks>
+            <remarks>
+            The chart is one tab stop, as a Power BI visual is (see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks): the arrow keys,
+            Home and End move between the stages, each a named image, and the active or hovered stage shows its tooltip
+            (<see cref="P:BlazorDX.Components.DxFunnelChart.ShowTooltips"/>). Wiring <see cref="P:BlazorDX.Components.DxFunnelChart.OnPointSelected"/> makes the stages buttons that a click, Enter
+            or Space select. Until the page is interactive (static rendering, or before hydration), and inside another chart's
+            tooltip, the chart is an image whose stages keep their SVG titles.
+            </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxFunnelChart.Points">
             <summary>The funnel stages, top to bottom (<see cref="P:BlazorDX.Components.ChartPoint.Category"/> + <see cref="P:BlazorDX.Components.ChartPoint.Y"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFunnelChart.OnPointSelected">
+            <summary>
+            Raised on click or Enter/Space when a stage is the active (keyboard-focused) point; Ctrl+click, Ctrl+Enter and
+            Ctrl+Space raise it with <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxFunnelChart.Highlight">
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
@@ -2583,7 +3030,36 @@
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
         </member>
         <member name="P:BlazorDX.Components.DxFunnelChart.TooltipTemplate">
-            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+            <summary>
+            The tooltip's content for a stage, over its point (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>). It opens on
+            hover, when the arrow keys make the stage active, and on Ctrl+H; unset, the tooltip shows the stage's label
+            (its category and value).
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFunnelChart.ShowTooltips">
+            <summary>
+            Whether a stage shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named stages; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFunnelChart.FieldNames">
+            <summary>
+            The names of the fields a stage's tooltip, title and accessible name show (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>):
+            <see cref="F:BlazorDX.Components.ChartField.Category"/> and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its value ("Step: Visits, Users: 1,200"). The
+            text on the stage shows the values alone.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFunnelChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxFunnelChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxGantt">
             <summary>
@@ -2712,7 +3188,7 @@
             <summary>Used by <see cref="F:BlazorDX.Components.GraphKind.StackedBar"/>: stacked (default) or grouped.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxGraph.ShowValues">
-            <summary>Used by <see cref="F:BlazorDX.Components.GraphKind.Heatmap"/>.</summary>
+            <summary>Used by <see cref="F:BlazorDX.Components.GraphKind.Heatmap"/>, <see cref="F:BlazorDX.Components.GraphKind.StackedBar"/> and <see cref="F:BlazorDX.Components.GraphKind.Waterfall"/>.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxGraph.Variant">
             <summary>Used by <see cref="F:BlazorDX.Components.GraphKind.Sparkline"/>: "line" (default) or "bar".</summary>
@@ -2735,6 +3211,30 @@
         <member name="P:BlazorDX.Components.DxGraph.Selected">
             <summary>The selected marks, passed as <see cref="P:BlazorDX.Components.DxGraph.Highlight"/> is: see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>.</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxGraph.ShowTooltips">
+            <summary>
+            Whether a mark shows its tooltip, passed to every kind but the sparkline and the gauges, which show none: see
+            <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxGraph.FieldNames">
+            <summary>The names of the fields a mark shows, passed as <see cref="P:BlazorDX.Components.DxGraph.ShowTooltips"/> is: see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxGraph.ValueFormat">
+            <summary>Every chart kind's <c>ValueFormat</c> (see <see cref="P:BlazorDX.Components.DxBarChart.ValueFormat"/>); the gauges take <see cref="P:BlazorDX.Components.DxGraph.Format"/>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxGraph.Culture">
+            <summary>Every chart kind's <c>Culture</c>: the culture its values are written in; unset, the current culture.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxGraph.TooltipTemplate">
+            <summary>
+            The tooltip's content for a mark, passed to the kinds that read <see cref="P:BlazorDX.Components.DxGraph.Points"/> or <see cref="P:BlazorDX.Components.DxGraph.RawValues"/>
+            (not the sparkline): see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxGraph.TreeTooltipTemplate">
+            <summary>Used by <see cref="F:BlazorDX.Components.GraphKind.Treemap"/> and <see cref="F:BlazorDX.Components.GraphKind.Sunburst"/>: the tooltip's content for a node (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
+        </member>
         <member name="P:BlazorDX.Components.DxGraph.Zoomable">
             <summary>Used by <see cref="F:BlazorDX.Components.GraphKind.Line"/> and <see cref="F:BlazorDX.Components.GraphKind.Area"/>: opts into wheel/drag/keyboard zoom-pan.</summary>
         </member>
@@ -2753,11 +3253,22 @@
             min→max across every cell), not a hand-rolled color scale — theme-safe, and colour is never the
             only signal (the value is always in the cell's tooltip/label). Pure SVG; styling via dx-chart.css.
             </summary>
-            <remarks>Selection is a progressive enhancement — see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks; the
-            interactive mark is one grid cell, in <c>Points</c> order.</remarks>
+            <remarks>
+            The heatmap is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+            the cells in <c>Points</c> order, and the active or hovered cell shows its tooltip. Wiring
+            <see cref="P:BlazorDX.Components.DxHeatmap.OnPointSelected"/> makes the cells buttons that a click, Enter or Space select;
+            otherwise each is a named image. Until the page is interactive (static rendering, or before
+            hydration), and inside another chart's tooltip, the heatmap is an image whose cells keep their SVG titles.
+            </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxHeatmap.ShowValues">
             <summary>Show each cell's value as text (in addition to the tooltip).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxHeatmap.OnPointSelected">
+            <summary>
+            Raised on click or Enter/Space when a cell is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+            <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxHeatmap.Highlight">
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
@@ -2766,7 +3277,36 @@
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
         </member>
         <member name="P:BlazorDX.Components.DxHeatmap.TooltipTemplate">
-            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+            <summary>
+            The tooltip's content for a cell, over its point (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>). It opens on
+            hover, when the arrow keys make the cell active, and on Ctrl+H; unset, the tooltip shows the cell's row,
+            column and value.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxHeatmap.ShowTooltips">
+            <summary>
+            Whether a cell shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the heatmap stays a tab stop
+            whose arrow keys move between its named cells; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxHeatmap.FieldNames">
+            <summary>
+            The names of the fields a cell shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Series"/>,
+            its row, <see cref="F:BlazorDX.Components.ChartField.Category"/>, its column, and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its value
+            ("Team: A, Day: Mon, Tickets: 3"). Null (the default) shows the values as before ("A / Mon: 3").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxHeatmap.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxHeatmap.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxHistogram">
             <summary>
@@ -2775,14 +3315,47 @@
             browser, managed C# on the server), so large datasets bin off the UI thread.
             Styling is token-driven (see dx-chart.css).
             </summary>
+            <remarks>
+            Unlike the other charts with separate marks, it takes no <c>Highlight</c> or <c>Selected</c>
+            (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>): those name marks by a value in the caller's rows, as
+            <see cref="M:BlazorDX.Components.FilterState.Highlight``1(System.Collections.Generic.IReadOnlyCollection{``0},System.Collections.Generic.IReadOnlyDictionary{System.String,System.Func{``0,System.String}},System.String)"/> does, and no row holds a bin's name. A bin is a range the
+            chart works out from the lowest and highest of <see cref="P:BlazorDX.Components.DxHistogram.Values"/> and <see cref="P:BlazorDX.Components.DxHistogram.Bins"/>, written
+            in the reader's culture, so a caller would have to repeat the binning to name one, and the ranges
+            change whenever a filter changes the lowest or highest value.
+            </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxHistogram.TooltipTemplate">
             <summary>
             The tooltip's content for a bin, over a <see cref="T:BlazorDX.Components.ChartPoint"/> whose <see cref="P:BlazorDX.Components.ChartPoint.X"/>
             is the bin's start, <see cref="P:BlazorDX.Components.ChartPoint.Y"/> its count and <see cref="P:BlazorDX.Components.ChartPoint.Category"/> its
-            range (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>). The histogram is a tab stop whose
-            arrow keys move between bins; unset, the tooltip shows the bin's range and count.
+            range (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>): the pointer on a bin, the arrow keys on the chart, or
+            Ctrl+H open its tooltip. Unset, the tooltip shows the bin's range and count, with the field names
+            <see cref="P:BlazorDX.Components.DxHistogram.FieldNames"/> gives.
             </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxHistogram.ShowTooltips">
+            <summary>
+            Whether a bin shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named bins; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxHistogram.FieldNames">
+            <summary>
+            The names of the fields a bin shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>,
+            its range, and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its count ("Price: 10–20, Orders: 4").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxHistogram.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the bins span, in their labels, caption and tooltips (counts stay whole), as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxHistogram.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.Hotkey">
             <summary>A global keyboard shortcut and the action it runs.</summary>
@@ -3003,13 +3576,13 @@
             <c>preserveAspectRatio="none"</c> and <c>vector-effect="non-scaling-stroke"</c>, which is
             exactly what a viewBox crop needs), never re-downsamples past the initial LTTB pass, and only
             zooms the X axis — Y always covers the full dataset's range. With <see cref="P:BlazorDX.Components.DxLineChart.Zoomable"/> false
-            (the default), rendering is byte-for-byte identical to before this feature existed.
+            (the default), it takes no wheel, drag or zoom key, and its viewBox is the whole plot.
             <para>
             Two or more distinct <see cref="P:BlazorDX.Components.ChartPoint.Series"/> names draw one polyline per series, each
             LTTB-downsampled on its own to <see cref="P:BlazorDX.Components.DxLineChart.Threshold"/>, over a shared X domain and a Y range
             fitted to the visible series. Each line has its own colour and dash pattern, and a legend
             hides or restores a series and raises <see cref="P:BlazorDX.Components.DxLineChart.OnLegendToggled"/>, as
-            <see cref="T:BlazorDX.Components.DxStackedBarChart"/>'s does. One series (or none) renders exactly as before.
+            <see cref="T:BlazorDX.Components.DxStackedBarChart"/>'s does. One series (or none) draws a plain single-series line chart, with no legend.
             </para>
             </remarks>
         </member>
@@ -3042,10 +3615,35 @@
             <summary>
             The tooltip's content for a drawn point, over its <see cref="T:BlazorDX.Components.ChartPoint"/> (see
             <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>): each point the downsample keeps gets a round target,
-            and the pointer on it or the arrow keys (Home, End) on the chart open its tooltip. With
+            and the pointer on it, the arrow keys (Home, End) on the chart, or Ctrl+H open its tooltip. With
             <see cref="P:BlazorDX.Components.DxLineChart.Zoomable"/>, Shift+arrows pan and Shift+Home resets. Unset, the tooltip shows the
             point's label (its series, category or X, and Y).
             </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxLineChart.ShowTooltips">
+            <summary>
+            Whether a point shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named points; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxLineChart.FieldNames">
+            <summary>
+            The names of the fields a point shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Series"/>
+            where the point has one, <see cref="F:BlazorDX.Components.ChartField.Category"/> or, for a point without one, <see cref="F:BlazorDX.Components.ChartField.X"/>,
+            and <see cref="F:BlazorDX.Components.ChartField.Y"/> ("Month: 3, Sales: 820").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxLineChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxLineChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="M:BlazorDX.Components.DxLineChart.ProjectX(System.Double)">
             <summary>Projects a data-space X onto the padded plotting area, [Padding, Width - Padding]
@@ -3119,11 +3717,14 @@
             BlazorDX ships no boundary data: docs/learn/maps.md shows how the /maps demo loads Natural Earth's.
             </para>
             <para>
-            One tab stop: arrow keys / Home / End move through the regions, then the points, in list order,
-            and a letter moves to the next one whose name starts with it (pressed again, it cycles); Enter,
-            Space or a click raises <see cref="P:BlazorDX.Components.DxMap.OnSelected"/>. The focused shape's name and value are shown and
-            announced politely; a data table under the map lists every value. The SVG is not mirrored under
-            <c>dir="rtl"</c>: east stays to the right. Styles: dx-map.css.
+            One tab stop, as a Power BI visual is: arrow keys / Home / End move through the regions, then the
+            points, in list order, and a letter moves to the next one whose name starts with it (pressed again,
+            it cycles). The active or hovered shape shows its tooltip (<see cref="P:BlazorDX.Components.DxMap.ShowTooltips"/>), Ctrl+H shows
+            or hides it, and Escape leaves the shapes. Wiring <see cref="P:BlazorDX.Components.DxMap.OnSelected"/> makes the shapes buttons
+            that a click, Enter or Space select; otherwise each is a named image. The focused shape's name and
+            value are shown and announced politely; a data table under the map lists every value. Until the page
+            is interactive (static rendering, or before hydration), and inside another chart's tooltip, the map is an image whose shapes keep their SVG
+            titles. The SVG is not mirrored under <c>dir="rtl"</c>: east stays to the right. Styles: dx-map.css.
             </para>
             <para>
             <see cref="P:BlazorDX.Components.DxMap.Zoomable"/> adds zoom and pan, through the charts' <see cref="T:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive"/>:
@@ -3140,9 +3741,9 @@
         <member name="P:BlazorDX.Components.DxMap.Features">
             <summary>
             Already-parsed features; takes precedence over <see cref="P:BlazorDX.Components.DxMap.GeoJson"/>. The map projects them
-            again only when a feature, a point's place, the projection or the size changes, so give a changed
-            shape a new <see cref="T:BlazorDX.Primitives.Geo.GeoFeature"/> rather than editing its rings in place. Projecting again
-            shows the whole map: a zoomed view's coordinates would show another place.
+            again only when a feature, a point's place, the projection, the size or the room its bubbles need
+            changes, so give a changed shape a new <see cref="T:BlazorDX.Primitives.Geo.GeoFeature"/> rather than editing its rings in
+            place. Projecting again shows the whole map: a zoomed view's coordinates would show another place.
             </summary>
         </member>
         <member name="P:BlazorDX.Components.DxMap.Values">
@@ -3160,11 +3761,15 @@
         <member name="P:BlazorDX.Components.DxMap.Zoomable">
             <summary>
             Opts into zoom and pan: wheel, buttons, keys and drag. Off by default, as the charts'
-            <c>Zoomable</c>, so a map never takes the page's wheel scroll unless asked.
+            <c>Zoomable</c>, so a map never takes the page's wheel scroll unless asked. A map in another chart's tooltip
+            does not zoom.
             </summary>
         </member>
         <member name="P:BlazorDX.Components.DxMap.OnSelected">
-            <summary>Raised on a click, or Enter/Space on the focused region or point.</summary>
+            <summary>
+            Raised on a click, or Enter/Space on the focused region or point; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+            <see cref="P:BlazorDX.Components.MapSelectionEventArgs.MultiSelect"/>.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxMap.Highlight">
             <summary>
@@ -3174,10 +3779,41 @@
         </member>
         <member name="P:BlazorDX.Components.DxMap.Selected">
             <summary>
-            The selected regions and points, by the same ids: outlined, and named by a polite status
-            (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>; a region is an image inside the map's one tab stop, so
-            the status says it, not <c>aria-pressed</c>).
+            The selected regions and points, by the same ids: outlined, named by a polite status, and with
+            <c>aria-pressed</c> where <see cref="P:BlazorDX.Components.DxMap.OnSelected"/> makes them buttons (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).
             </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.TooltipTemplate">
+            <summary>
+            The tooltip's content for a region or point, over its <see cref="T:BlazorDX.Components.MapSelectionEventArgs"/> (see
+            <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>). It opens on hover, when a key makes the shape active, and on
+            Ctrl+H; unset, the tooltip shows the shape's name and value.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.ShowTooltips">
+            <summary>
+            Whether a region or point shows its tooltip, and its SVG <c>title</c> until then (see
+            <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>). False turns both off. On an interactive page, outside another chart's
+            tooltip, the map stays a tab stop whose keys move between its named shapes; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.FieldNames">
+            <summary>
+            The names of the fields a region or point shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>):
+            <see cref="F:BlazorDX.Components.ChartField.Category"/>, its name, and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its value ("State: Iowa, Sales: 3").
+            Null (the default) shows "Iowa: 3", in the page's language.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the map's tiles or regions, legend and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxMap.Culture">
+            <summary>The culture the map's values are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxMarkdown">
             <summary>
@@ -3272,7 +3908,26 @@
             where connected nodes cluster together and unconnected ones drift apart. Pure SVG, pure C# — no
             Rust/wasm kernel (see the layout's own remarks for why); styling via dx-chart.css.
             </summary>
-            <remarks>Selection is opt-in, natural tab order — see <see cref="T:BlazorDX.Components.DxTreemap"/>'s remarks.</remarks>
+            <remarks>
+            The graph is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+            the nodes in the order <see cref="P:BlazorDX.Components.DxNetworkGraph.Nodes"/> lists them (<see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>),
+            and the active or hovered node shows its tooltip. Wiring <see cref="P:BlazorDX.Components.DxNetworkGraph.OnNodeSelected"/> or <see cref="P:BlazorDX.Components.DxNetworkGraph.OnSelected"/> makes the nodes
+            buttons that a click, Enter or Space select (with Ctrl, a multi-select); otherwise each is a named image. Until the page is
+            interactive (static rendering, or before hydration), and inside another chart's tooltip, the graph is an image whose nodes keep their SVG titles.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxNetworkGraph.OnNodeSelected">
+            <summary>
+            Raised on click or Enter/Space when a node is the active one, with the node as you listed it. It does not say
+            whether Ctrl was held: <see cref="P:BlazorDX.Components.DxNetworkGraph.OnSelected"/> does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxNetworkGraph.OnSelected">
+            <summary>
+            Raised after <see cref="P:BlazorDX.Components.DxNetworkGraph.OnNodeSelected"/>, with the node in <see cref="P:BlazorDX.Components.ChartItemEventArgs`1.Item"/>, and
+            <see cref="P:BlazorDX.Components.ChartItemEventArgs`1.MultiSelect"/> set for Ctrl+click, Ctrl+Enter and Ctrl+Space (Cmd+click on a Mac),
+            Power BI's multi-select. Wiring either makes the nodes buttons.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxNetworkGraph.Highlight">
             <summary>The nodes to highlight, by <see cref="P:BlazorDX.Components.GraphNode.Id"/>; an edge fades when it reaches neither end (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
@@ -3281,7 +3936,24 @@
             <summary>The selected nodes, by <see cref="P:BlazorDX.Components.GraphNode.Id"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
         </member>
         <member name="P:BlazorDX.Components.DxNetworkGraph.TooltipTemplate">
-            <summary>The tooltip's content for a node, over its <see cref="T:BlazorDX.Components.GraphNode"/> (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
+            <summary>
+            The tooltip's content for a node, over its <see cref="T:BlazorDX.Components.GraphNode"/> (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>).
+            It opens on hover, when the arrow keys make the node active, and on Ctrl+H; unset, the tooltip shows
+            the node's label.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxNetworkGraph.ShowTooltips">
+            <summary>
+            Whether a node shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the graph stays a tab stop
+            whose arrow keys move between its named nodes; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxNetworkGraph.FieldNames">
+            <summary>
+            The name of the field a node shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>,
+            its label ("Service: Billing").
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.DxNumeric`1">
             <summary>
@@ -3300,7 +3972,10 @@
             <summary>Standard/custom numeric format string for display (e.g. "F2", "C").</summary>
         </member>
         <member name="P:BlazorDX.Components.DxNumeric`1.Culture">
-            <summary>Culture for display and parsing (defaults to the current UI culture).</summary>
+            <summary>
+            Culture for display and parsing (defaults to the current culture). A typed group separator counts only where the
+            culture writes one, so a German "12.5" is refused rather than read as 125.
+            </summary>
         </member>
         <member name="T:BlazorDX.Components.DxPager">
             <summary>
@@ -3322,9 +3997,30 @@
             spotting clusters and correlations across many dimensions at once — something no single 2-D
             chart in the family shows. Pure SVG; styling via dx-chart.css.
             </summary>
+            <remarks>
+            The chart is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between the
+            rows' lines in list order, and the active or hovered line shows its tooltip. Wiring
+            <see cref="P:BlazorDX.Components.DxParallelCoordinates.OnRowSelected"/> or <see cref="P:BlazorDX.Components.DxParallelCoordinates.OnSelected"/> makes the lines buttons that a click, Enter or Space select
+            (with Ctrl, a multi-select); otherwise each
+            is a named image. Until the page is interactive (static rendering, or before hydration), and inside another chart's tooltip, the chart is an
+            image whose lines keep their SVG titles.
+            </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxParallelCoordinates.Axes">
             <summary>Dimension names, left to right; each <see cref="P:BlazorDX.Components.ParallelCoordinateRow.Values"/> must have one value per axis.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxParallelCoordinates.OnRowSelected">
+            <summary>
+            Raised on click or Enter/Space when a row's line is the active one, with the row as you listed it. It does not say
+            whether Ctrl was held: <see cref="P:BlazorDX.Components.DxParallelCoordinates.OnSelected"/> does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxParallelCoordinates.OnSelected">
+            <summary>
+            Raised after <see cref="P:BlazorDX.Components.DxParallelCoordinates.OnRowSelected"/>, with the row in <see cref="P:BlazorDX.Components.ChartItemEventArgs`1.Item"/>, and
+            <see cref="P:BlazorDX.Components.ChartItemEventArgs`1.MultiSelect"/> set for Ctrl+click, Ctrl+Enter and Ctrl+Space (Cmd+click on a Mac),
+            Power BI's multi-select. Wiring either makes the lines buttons.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxParallelCoordinates.Highlight">
             <summary>The rows to highlight, by <see cref="P:BlazorDX.Components.ParallelCoordinateRow.Label"/>: the rest fade, these draw thicker (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
@@ -3333,7 +4029,35 @@
             <summary>The selected rows, by <see cref="P:BlazorDX.Components.ParallelCoordinateRow.Label"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
         </member>
         <member name="P:BlazorDX.Components.DxParallelCoordinates.TooltipTemplate">
-            <summary>The tooltip's content for a row's line, over its <see cref="T:BlazorDX.Components.ParallelCoordinateRow"/> (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
+            <summary>
+            The tooltip's content for a row's line, over its <see cref="T:BlazorDX.Components.ParallelCoordinateRow"/> (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>).
+            It opens on hover, when the arrow keys make the line active, and on Ctrl+H; unset, the tooltip shows the row's
+            label and its value on each axis ("Sedan, Price: 20,000, MPG: 30").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxParallelCoordinates.ShowTooltips">
+            <summary>
+            Whether a row's line shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop whose
+            arrow keys move between its named lines; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxParallelCoordinates.FieldNames">
+            <summary>
+            The name of the field a row's line shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>,
+            the row's label ("Model: Sedan, Price: 20,000, MPG: 30"). Each value is named by its axis whether this is set or not.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxParallelCoordinates.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxParallelCoordinates.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxPassword">
             <summary>
@@ -3352,11 +4076,21 @@
             Set <see cref="P:BlazorDX.Components.DxPieChart.Donut"/> for a donut. Styling is token-driven (see dx-chart.css).
             </summary>
             <remarks>
-            Selection is a progressive enhancement (see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks for the exact
-            model). The legend is always click/keyboard-operable — clicking an entry hides that slice
+            The chart is one tab stop, as a Power BI visual is (see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks): the
+            arrow keys, Home and End move between the slices, each a named image, and the active or hovered
+            slice shows its tooltip (<see cref="P:BlazorDX.Components.DxPieChart.ShowTooltips"/>). Wiring <see cref="P:BlazorDX.Components.DxPieChart.OnPointSelected"/> makes
+            the slices buttons that a click, Enter or Space select. The legend is always click/keyboard-operable,
+            its buttons tab stops after the chart's — clicking an entry hides that slice
             (redistributing the circle over what remains) and raises <see cref="P:BlazorDX.Components.DxPieChart.OnLegendToggled"/>; this
-            does not require wiring <see cref="P:BlazorDX.Components.DxPieChart.OnPointSelected"/>.
+            does not require wiring <see cref="P:BlazorDX.Components.DxPieChart.OnPointSelected"/>. Until the page is interactive (static rendering, or
+            before hydration), and inside another chart's tooltip, the chart is an image whose slices keep their SVG titles.
             </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxPieChart.OnPointSelected">
+            <summary>
+            Raised on click or Enter/Space when a slice is the active (keyboard-focused) point; Ctrl+click, Ctrl+Enter and
+            Ctrl+Space raise it with <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxPieChart.OnLegendToggled">
             <summary>Raised when a legend entry's visibility is toggled (the chart already hides the slice itself).</summary>
@@ -3368,7 +4102,35 @@
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
         </member>
         <member name="P:BlazorDX.Components.DxPieChart.TooltipTemplate">
-            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+            <summary>
+            The tooltip's content for a slice, over its point (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>). It opens on
+            hover, when the arrow keys make the slice active, and on Ctrl+H; unset, the tooltip shows the slice's label
+            (its category and share).
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxPieChart.ShowTooltips">
+            <summary>
+            Whether a slice shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named slices; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxPieChart.FieldNames">
+            <summary>
+            The names of the fields a slice shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>
+            and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its value with its share of the whole after it ("Region: East, Sales: 10 (25%)").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxPieChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxPieChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxPivotGrid`1">
             <summary>
@@ -3473,11 +4235,14 @@
             named series. Drawn as SVG; styling via dx-chart.css.
             </summary>
             <remarks>
-            Selection is a progressive enhancement (see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks). A small vertex
-            dot is drawn at each (series, axis) intersection as the interactive mark once
-            <see cref="P:BlazorDX.Components.DxRadarChart.OnPointSelected"/> and/or <see cref="P:BlazorDX.Components.DxRadarChart.OnPointHovered"/> are wired. The legend is
-            always click/keyboard-operable — clicking a series name hides its polygon and vertices and
-            raises <see cref="P:BlazorDX.Components.DxRadarChart.OnLegendToggled"/>.
+            A small vertex dot is drawn at each (series, axis) intersection as the chart's mark. The chart is
+            one tab stop, as a Power BI visual is: the arrow keys, Home and End move between the vertices,
+            series by series, and the active or hovered vertex shows its tooltip. Wiring
+            <see cref="P:BlazorDX.Components.DxRadarChart.OnPointSelected"/> makes the vertices buttons that a click, Enter or Space select;
+            otherwise each is a named image. Until the page is interactive (static rendering, or before
+            hydration), and inside another chart's tooltip, the chart is an image whose vertices keep their SVG titles. The legend's buttons are
+            tab stops of their own, after the chart's — clicking a series name hides its polygon and vertices
+            and raises <see cref="P:BlazorDX.Components.DxRadarChart.OnLegendToggled"/>.
             </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxRadarChart.Axes">
@@ -3492,6 +4257,12 @@
         <member name="P:BlazorDX.Components.DxRadarChart.Rings">
             <summary>Number of concentric grid rings.</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxRadarChart.OnPointSelected">
+            <summary>
+            Raised on click or Enter/Space when a vertex is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+            <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>.
+            </summary>
+        </member>
         <member name="P:BlazorDX.Components.DxRadarChart.Highlight">
             <summary>
             The series to highlight, by name: every other series' outline and vertices fade, and these
@@ -3503,7 +4274,36 @@
             <summary>The selected vertices, by axis or series name (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
         </member>
         <member name="P:BlazorDX.Components.DxRadarChart.TooltipTemplate">
-            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+            <summary>
+            The tooltip's content for a vertex, over its point (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>). It opens on
+            hover, when the arrow keys make the vertex active, and on Ctrl+H; unset, the tooltip shows the vertex's series,
+            axis and value.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxRadarChart.ShowTooltips">
+            <summary>
+            Whether a vertex shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named vertices; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxRadarChart.FieldNames">
+            <summary>
+            The names of the fields a vertex shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Series"/>,
+            <see cref="F:BlazorDX.Components.ChartField.Category"/>, its axis, and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its value ("Team: A, Skill: Speed, Score: 7").
+            Null (the default) shows the values ("A, Speed: 7").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxRadarChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxRadarChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxRadialGauge">
             <summary>
@@ -3609,6 +4409,10 @@
             <c>@bind-Value</c>. Styling is token-driven (see dx-richtext.css).
             </summary>
         </member>
+        <member name="P:BlazorDX.Components.DxRichTextEditor.Value">
+            <summary>The HTML in the editor. A Value the parent changes after mount (a load, a record switch, a reset)
+            replaces what is on screen; typing reports through <see cref="P:BlazorDX.Components.DxRichTextEditor.ValueChanged"/>.</summary>
+        </member>
         <member name="P:BlazorDX.Components.DxRichTextEditor.Sanitizer">
             <summary>The sanitizer applied to edited HTML. Defaults to an inert (encode-all) policy.</summary>
         </member>
@@ -3706,11 +4510,27 @@
             dx-chart.css.
             </summary>
             <remarks>
-            Nodes are independently focusable (natural tab order) when <see cref="P:BlazorDX.Components.DxSankeyChart.OnNodeSelected"/> is
-            wired — see <see cref="T:BlazorDX.Components.DxTreemap"/>'s remarks for why this differs from the roving-index
-            pattern the flat charts use. Links are not separately selectable, only hoverable via a title
-            tooltip — a ribbon has no single natural keyboard target the way a node rect does.
+            The diagram is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+            the nodes in the order <see cref="P:BlazorDX.Components.DxSankeyChart.Nodes"/> lists them (<see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>),
+            and the active or hovered node shows its tooltip. Wiring <see cref="P:BlazorDX.Components.DxSankeyChart.OnNodeSelected"/> or <see cref="P:BlazorDX.Components.DxSankeyChart.OnSelected"/> makes the nodes
+            buttons that a click, Enter or Space select (with Ctrl, a multi-select); otherwise each is a named image. A flow is not a mark:
+            its SVG title shows its value, and the node it leaves lists it after its own value ("A: 15 (→ B: 10, → C: 5)"),
+            so the arrow keys reach every flow. Until the page is interactive (static rendering, or before
+            hydration), and inside another chart's tooltip, the diagram is an image whose nodes keep their SVG titles.
             </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxSankeyChart.OnNodeSelected">
+            <summary>
+            Raised on click or Enter/Space when a node is the active one, with the node as you listed it. It does not say
+            whether Ctrl was held: <see cref="P:BlazorDX.Components.DxSankeyChart.OnSelected"/> does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSankeyChart.OnSelected">
+            <summary>
+            Raised after <see cref="P:BlazorDX.Components.DxSankeyChart.OnNodeSelected"/>, with the node in <see cref="P:BlazorDX.Components.ChartItemEventArgs`1.Item"/>, and
+            <see cref="P:BlazorDX.Components.ChartItemEventArgs`1.MultiSelect"/> set for Ctrl+click, Ctrl+Enter and Ctrl+Space (Cmd+click on a Mac),
+            Power BI's multi-select. Wiring either makes the nodes buttons.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxSankeyChart.Highlight">
             <summary>The nodes to highlight, by <see cref="P:BlazorDX.Components.SankeyNode.Id"/>; a flow fades when it reaches neither end (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
@@ -3719,7 +4539,36 @@
             <summary>The selected nodes, by <see cref="P:BlazorDX.Components.SankeyNode.Id"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
         </member>
         <member name="P:BlazorDX.Components.DxSankeyChart.TooltipTemplate">
-            <summary>The tooltip's content for a node, over its <see cref="T:BlazorDX.Components.SankeyNode"/> (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
+            <summary>
+            The tooltip's content for a node, over its <see cref="T:BlazorDX.Components.SankeyNode"/> (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>).
+            It opens on hover, when the arrow keys make the node active, and on Ctrl+H; unset, the tooltip shows
+            the node's label and value, then the flows that leave it.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSankeyChart.ShowTooltips">
+            <summary>
+            Whether a node shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off, and the flows' titles too. On an interactive page, outside another chart's tooltip, the
+            diagram stays a tab stop whose arrow keys move between its named nodes; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSankeyChart.FieldNames">
+            <summary>
+            The names of the fields a node shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>,
+            its label, and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its value, the larger of its inflow and outflow, which its height shows
+            ("Stage: Visits, Users: 5,000"). A flow keeps its own wording, in its title and in its node's list ("→ Trial: 400").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSankeyChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSankeyChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxScatterChart">
             <summary>
@@ -3728,7 +4577,11 @@
             <see cref="P:BlazorDX.Components.ChartPoint.Y"/>). Pure SVG. Styling is token-driven (see dx-chart.css).
             </summary>
             <remarks>
-            Selection is a progressive enhancement — see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks.
+            The chart is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+            the dots, and the active or hovered dot shows its tooltip. Wiring <see cref="P:BlazorDX.Components.DxScatterChart.OnPointSelected"/>
+            makes the dots buttons that a click, Enter or Space select; otherwise each is a named image.
+            Until the page is interactive (static rendering, or before hydration), and inside another chart's tooltip, the chart is an image whose
+            dots keep their SVG titles.
             Rectangular (both-axes) zoom/pan is a separate progressive enhancement, opt in via
             <see cref="P:BlazorDX.Components.DxScatterChart.Zoomable"/> — wheel to zoom (uniform on both axes, center-anchored),
             drag to brush-zoom into a region, Shift+drag to pan, keyboard alternative. See
@@ -3736,11 +4589,16 @@
             <see cref="T:BlazorDX.Components.DxLineChart"/>/<see cref="T:BlazorDX.Components.DxAreaChart"/> (X-only, since Y always covers
             the full dataset for those), a scatter plot's X and Y are both genuinely
             continuous, so this crops the SVG <c>viewBox</c> on both axes via
-            <see cref="T:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive"/>. When <see cref="P:BlazorDX.Components.DxScatterChart.Zoomable"/> and point
-            selection are both wired, plain arrow keys/Home/End keep navigating points as
-            before — zoom/pan then requires a modifier (Shift+Arrow pans, Ctrl+Arrow/+/-/Home
-            zooms/resets).
+            <see cref="T:BlazorDX.Primitives.Charts.ChartRectZoomPrimitive"/>. The plain arrow keys, Home and End stay the dots';
+            zoom/pan takes a modifier or a key of its own (Shift+Arrow pans, Ctrl+ArrowUp/ArrowDown,
+            + and - zoom, Ctrl+Home and 0 reset).
             </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxScatterChart.OnPointSelected">
+            <summary>
+            Raised on click or Enter/Space when a dot is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+            <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxScatterChart.Highlight">
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
@@ -3749,7 +4607,37 @@
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
         </member>
         <member name="P:BlazorDX.Components.DxScatterChart.TooltipTemplate">
-            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+            <summary>
+            The tooltip's content for a dot, over its point (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>). It opens on
+            hover, when the arrow keys make the dot active, and on Ctrl+H; unset, the tooltip shows the dot's category where
+            it has one, and its X and Y.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxScatterChart.ShowTooltips">
+            <summary>
+            Whether a dot shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named dots; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxScatterChart.FieldNames">
+            <summary>
+            The names of the fields a dot shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>
+            where it has one, then <see cref="F:BlazorDX.Components.ChartField.X"/> and <see cref="F:BlazorDX.Components.ChartField.Y"/> ("Product: Widget, Price: 4.5,
+            Units: 820"). Null (the default) shows the same values without names ("Widget (4.5, 820)", or "(4.5, 820)" for a
+            dot without a category).
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxScatterChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the Y values the chart's labels and default tooltips show (X keeps <c>#,0.##</c>), as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxScatterChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="P:BlazorDX.Components.DxScatterChart.Zoomable">
             <summary>Opts into wheel-zoom, brush-drag-zoom, shift-drag-pan, and keyboard zoom/pan.
@@ -3786,8 +4674,8 @@
             RRULE-style recurring events are expanded in C# (see <see cref="T:BlazorDX.Primitives.Scheduling.SchedulerPrimitive"/>), and the
             time grid supports pointer drag-to-move / drag-to-create via a thin TypeScript bridge
             (<see cref="T:BlazorDX.Interop.ISchedulerInterop"/>) with edge auto-scroll — all date math and state stay in C#.
-            The overlap layout is computed in pure C# (the once-planned Rust overlap-lane kernel is not
-            wired up and the date math does not need it).
+            Events that overlap in time sit side by side in lanes, laid out in pure C# (the once-planned Rust
+            overlap-lane kernel is not wired up and the date math does not need it).
             </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxScheduler.HourHeight">
@@ -4086,9 +4974,14 @@
             Styling is token-driven (see dx-chart.css).
             </summary>
             <remarks>
-            Selection is a progressive enhancement (see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks). The legend is
-            always click/keyboard-operable — clicking a series name hides its bars across every category
-            and raises <see cref="P:BlazorDX.Components.DxStackedBarChart.OnLegendToggled"/>. <see cref="P:BlazorDX.Components.DxStackedBarChart.Percent"/> draws a 100% stacked bar chart.
+            The chart is one tab stop, as a Power BI visual is (see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks): the
+            arrow keys, Home and End move between the bars, each a named image, and the active or hovered bar
+            shows its tooltip (<see cref="P:BlazorDX.Components.DxStackedBarChart.ShowTooltips"/>). Wiring <see cref="P:BlazorDX.Components.DxStackedBarChart.OnPointSelected"/> makes the bars
+            buttons that a click, Enter or Space select. The legend is always click/keyboard-operable, its
+            buttons tab stops after the chart's — clicking a series name hides its bars across every category
+            and raises <see cref="P:BlazorDX.Components.DxStackedBarChart.OnLegendToggled"/>. <see cref="P:BlazorDX.Components.DxStackedBarChart.Percent"/> draws a 100% stacked bar chart. Until the page
+            is interactive (static rendering, or before hydration), and inside another chart's tooltip, the chart is an image
+            whose bars keep their SVG titles.
             </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxStackedBarChart.Points">
@@ -4104,6 +4997,18 @@
             plot's start, both formatted in the current culture. Hiding a series spreads the rest over 100%.
             </summary>
         </member>
+        <member name="P:BlazorDX.Components.DxStackedBarChart.ShowValues">
+            <summary>
+            Print each column's total above it, over the series the legend shows; with <see cref="P:BlazorDX.Components.DxStackedBarChart.Stacked"/> off,
+            each bar's own value. In the current culture. <see cref="P:BlazorDX.Components.DxStackedBarChart.Percent"/> prints none. Off by default.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxStackedBarChart.OnPointSelected">
+            <summary>
+            Raised on click or Enter/Space when a bar is the active (keyboard-focused) point; Ctrl+click, Ctrl+Enter and
+            Ctrl+Space raise it with <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>.
+            </summary>
+        </member>
         <member name="P:BlazorDX.Components.DxStackedBarChart.Highlight">
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
         </member>
@@ -4111,7 +5016,36 @@
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
         </member>
         <member name="P:BlazorDX.Components.DxStackedBarChart.TooltipTemplate">
-            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+            <summary>
+            The tooltip's content for a bar, over its point (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>). It opens on
+            hover, when the arrow keys make the bar active, and on Ctrl+H; unset, the tooltip shows the bar's label (its
+            series, category and value, or share with <see cref="P:BlazorDX.Components.DxStackedBarChart.Percent"/>).
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxStackedBarChart.ShowTooltips">
+            <summary>
+            Whether a bar shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named bars; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxStackedBarChart.FieldNames">
+            <summary>
+            The names of the fields a bar shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Series"/>,
+            <see cref="F:BlazorDX.Components.ChartField.Category"/> and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its value ("Product: Online, Region: East, Sales: 10"),
+            with <see cref="P:BlazorDX.Components.DxStackedBarChart.Percent"/> its share after it ("Sales: 10 (25.0%)").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxStackedBarChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxStackedBarChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.StepItem">
             <summary>One step in a stepper: a title and the content shown when it is active.</summary>
@@ -4137,7 +5071,20 @@
             <see cref="T:BlazorDX.Primitives.Charts.SunburstLayout"/>). Reads the same <see cref="T:BlazorDX.Components.ChartTreeNode"/> shape as
             <see cref="T:BlazorDX.Components.DxTreemap"/>. Pure SVG; styling via dx-chart.css.
             </summary>
-            <remarks>Selection is opt-in, natural tab order — see <see cref="T:BlazorDX.Components.DxTreemap"/>'s remarks.</remarks>
+            <remarks>
+            The sunburst is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+            the segments in drawing order (each segment, then the segments inside it;
+            <see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>), and the active or hovered segment shows its
+            tooltip. Wiring <see cref="P:BlazorDX.Components.DxSunburst.OnNodeSelected"/> makes the segments buttons that a click, Enter or Space
+            select; otherwise each is a named image. Until the page is interactive (static rendering, or before
+            hydration), and inside another chart's tooltip, the sunburst is an image whose segments keep their SVG titles.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxSunburst.OnNodeSelected">
+            <summary>
+            Raised on click or Enter/Space when a segment is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+            <see cref="P:BlazorDX.Components.ChartTreeNodeEventArgs.MultiSelect"/>.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxSunburst.Highlight">
             <summary>The segments to highlight, by the label of the node or any node above it (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
@@ -4146,7 +5093,35 @@
             <summary>The selected segments, by the same labels as <see cref="P:BlazorDX.Components.DxSunburst.Highlight"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
         </member>
         <member name="P:BlazorDX.Components.DxSunburst.TooltipTemplate">
-            <summary>The tooltip's content for a segment, over its node and path (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
+            <summary>
+            The tooltip's content for a segment, over its node and path (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>).
+            It opens on hover, when the arrow keys make the segment active, and on Ctrl+H; unset, the tooltip shows
+            the segment's path and value.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSunburst.ShowTooltips">
+            <summary>
+            Whether a segment shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off, and the hub's title too. On an interactive page, outside another chart's tooltip, the
+            sunburst stays a tab stop whose arrow keys move between its named segments; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSunburst.FieldNames">
+            <summary>
+            The names of the fields a segment shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>,
+            its path, and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its value ("Region: East / Boston, Sales: 3").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSunburst.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxSunburst.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxSwitch">
             <summary>
@@ -4222,8 +5197,9 @@
             the same size, so small states read as clearly as large ones.
             </summary>
             <remarks>
-            Each tile shows its postal code and value as text. The keyboard model, status line, legend and
-            data table are <see cref="T:BlazorDX.Components.DxMap"/>'s, except that an arrow key moves to the nearest tile on that
+            Each tile shows its postal code and value as text, and its name holds both ("Texas TX: 3").
+            The keyboard model, tooltip, status line, legend and data table are <see cref="T:BlazorDX.Components.DxMap"/>'s,
+            except that an arrow key moves to the nearest tile on that
             side of the grid (Down from Vermont is Rhode Island). The grid is not mirrored under
             <c>dir="rtl"</c>, so neither are the arrows: Left is always west. Home and End go to the first
             and last tile, row by row, and a letter to the next state by name. State names are localized.
@@ -4237,7 +5213,10 @@
             <summary>The map's accessible name, e.g. "Subscriptions by state".</summary>
         </member>
         <member name="P:BlazorDX.Components.DxTileMap.OnSelected">
-            <summary>Raised on a click, or Enter/Space on the focused tile; <see cref="P:BlazorDX.Components.MapSelectionEventArgs.Id"/> is the postal code.</summary>
+            <summary>
+            Raised on a click, or Enter/Space on the focused tile; <see cref="P:BlazorDX.Components.MapSelectionEventArgs.Id"/> is the postal code.
+            Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with <see cref="P:BlazorDX.Components.MapSelectionEventArgs.MultiSelect"/>.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxTileMap.Highlight">
             <summary>
@@ -4247,10 +5226,33 @@
         </member>
         <member name="P:BlazorDX.Components.DxTileMap.Selected">
             <summary>
-            The selected regions and points, by the same ids: outlined, and named by a polite status
-            (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>; a region is an image inside the map's one tab stop, so
-            the status says it, not <c>aria-pressed</c>).
+            The selected states, by the same ids: outlined, named by a polite status, and with <c>aria-pressed</c> where
+            <see cref="P:BlazorDX.Components.DxTileMap.OnSelected"/> makes the tiles buttons (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).
             </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTileMap.TooltipTemplate">
+            <summary>The tooltip's content for a tile, over its <see cref="T:BlazorDX.Components.MapSelectionEventArgs"/> (see <see cref="P:BlazorDX.Components.DxMap.TooltipTemplate"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTileMap.ShowTooltips">
+            <summary>Whether a tile shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxMap.ShowTooltips"/>).</summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTileMap.FieldNames">
+            <summary>
+            The names of the fields a tile shows (see <see cref="P:BlazorDX.Components.DxMap.FieldNames"/>): its state's name, and its value. Its
+            name starts with the text it shows, so a tile that is a button is named by that text (WCAG 2.5.3): "TX 3, State:
+            Texas, Sales: 3".
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTileMap.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the map's tiles or regions, legend and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTileMap.Culture">
+            <summary>The culture the map's values are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.TimelineItem">
             <summary>One event on a <see cref="T:BlazorDX.Components.DxTimeline"/>.</summary>
@@ -4380,11 +5382,19 @@
             per top-level branch. Pure SVG; styling via dx-chart.css.
             </summary>
             <remarks>
-            Selection is opt-in like the rest of the chart family, but — unlike the flat charts' roving
-            <see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/> — each cell is independently focusable
-            (natural tab order), since a nested hierarchy doesn't reduce to one linear index the way a bar
-            or slice list does.
+            The treemap is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between
+            the cells in drawing order (<see cref="T:BlazorDX.Primitives.Charts.ChartSelectionPrimitive"/>), and the
+            active or hovered cell shows its tooltip. Wiring <see cref="P:BlazorDX.Components.DxTreemap.OnNodeSelected"/> makes the cells
+            buttons that a click, Enter or Space select; otherwise each is a named image. Until the page is
+            interactive (static rendering, or before hydration), and inside another chart's tooltip, the treemap is an image whose cells keep their
+            SVG titles.
             </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxTreemap.OnNodeSelected">
+            <summary>
+            Raised on click or Enter/Space when a cell is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+            <see cref="P:BlazorDX.Components.ChartTreeNodeEventArgs.MultiSelect"/>.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxTreemap.Highlight">
             <summary>The cells to highlight, by the label of the node or any node above it (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
@@ -4395,9 +5405,33 @@
         <member name="P:BlazorDX.Components.DxTreemap.TooltipTemplate">
             <summary>
             The tooltip's content for a cell, over its node and path (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>).
-            It opens on hover and when the cell takes focus; unset, an interactive treemap's tooltip shows the
-            cell's path and value. A template makes the cells tab stops even with no callback wired.
+            It opens on hover, when the arrow keys make the cell active, and on Ctrl+H; unset, the tooltip shows
+            the cell's path and value.
             </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTreemap.ShowTooltips">
+            <summary>
+            Whether a cell shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the treemap stays a tab stop
+            whose arrow keys move between its named cells; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTreemap.FieldNames">
+            <summary>
+            The names of the fields a cell shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>,
+            its path, and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its value ("Region: East / Boston, Sales: 3").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTreemap.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxTreemap.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.ChartTreeNodeEventArgs">
             <summary>
@@ -4420,6 +5454,9 @@
         </member>
         <member name="P:BlazorDX.Components.ChartTreeNodeEventArgs.Path">
             <summary>Breadcrumb of labels from the root's direct child down to (and including) this node.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.ChartTreeNodeEventArgs.MultiSelect">
+            <summary>Whether Ctrl was held: Power BI's multi-select (see <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>).</summary>
         </member>
         <member name="T:BlazorDX.Components.TreeNode">
             <summary>A node in a <see cref="T:BlazorDX.Components.DxTreeView"/>. A class so expand/select track by reference.</summary>
@@ -4453,7 +5490,8 @@
             keeping the DOM small for arbitrarily large lists. This is the grid's
             virtualization windowing, generalized into a reusable component for any
             fixed-height list (option lists, logs, timelines). Reuses the shared scroll/DOM
-            bridge; off-browser it renders the initial window.
+            bridge; off-browser it renders the initial window, and on Interactive Server the bridge
+            logs that scrolling past it was skipped.
             </summary>
             <typeparam name="TItem">The item type.</typeparam>
         </member>
@@ -4510,7 +5548,13 @@
             from zero) that resets the running total to <see cref="P:BlazorDX.Components.ChartPoint.Y2"/>. Pure SVG; styling via
             dx-chart.css.
             </summary>
-            <remarks>Selection is a progressive enhancement — see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks.</remarks>
+            <remarks>
+            The chart is one tab stop, as a Power BI visual is (see <see cref="T:BlazorDX.Components.DxBarChart"/>'s remarks): the arrow keys,
+            Home and End move between the bars, each a named image, and the active or hovered bar shows its tooltip
+            (<see cref="P:BlazorDX.Components.DxWaterfallChart.ShowTooltips"/>). Wiring <see cref="P:BlazorDX.Components.DxWaterfallChart.OnPointSelected"/> makes the bars buttons that a click, Enter or
+            Space select. Until the page is interactive (static rendering, or before hydration), and inside another chart's
+            tooltip, the chart is an image whose bars keep their SVG titles.
+            </remarks>
         </member>
         <member name="P:BlazorDX.Components.DxWaterfallChart.UpColor">
             <summary>Color for a positive delta bar.</summary>
@@ -4521,6 +5565,18 @@
         <member name="P:BlazorDX.Components.DxWaterfallChart.TotalColor">
             <summary>Color for an absolute "total" bar (a point with <see cref="P:BlazorDX.Components.ChartPoint.Y2"/> set).</summary>
         </member>
+        <member name="P:BlazorDX.Components.DxWaterfallChart.ShowValues">
+            <summary>
+            Print each bar's change above it with its sign ("+85", "-32"), and a total bar's total, in the
+            current culture. The bars shorten a little to make room. Off by default.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWaterfallChart.OnPointSelected">
+            <summary>
+            Raised on click or Enter/Space when a bar is the active (keyboard-focused) point; Ctrl+click, Ctrl+Enter and
+            Ctrl+Space raise it with <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>.
+            </summary>
+        </member>
         <member name="P:BlazorDX.Components.DxWaterfallChart.Highlight">
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Highlight"/>
         </member>
@@ -4528,7 +5584,35 @@
             <inheritdoc cref="P:BlazorDX.Components.DxBarChart.Selected"/>
         </member>
         <member name="P:BlazorDX.Components.DxWaterfallChart.TooltipTemplate">
-            <inheritdoc cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>
+            <summary>
+            The tooltip's content for a bar, over its point (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>). It opens on
+            hover, when the arrow keys make the bar active, and on Ctrl+H; unset, the tooltip shows the bar's label (its
+            category, change and running total, or a total bar's total).
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWaterfallChart.ShowTooltips">
+            <summary>
+            Whether a bar shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+            whose arrow keys move between its named bars; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWaterfallChart.FieldNames">
+            <summary>
+            The names of the fields a bar shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>
+            and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its change or a total bar's total ("Month: May, Profit: +85 (running total 310)").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWaterfallChart.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWaterfallChart.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.DxWordCloud">
             <summary>
@@ -4538,6 +5622,27 @@
             truncation error, it just doesn't appear (a caller with a `Words.Count` vs. rendered-count
             mismatch can detect this). Pure SVG; styling via dx-chart.css.
             </summary>
+            <remarks>
+            The cloud is one tab stop, as a Power BI visual is: the arrow keys, Home and End move between the
+            placed words, largest first, and the active or hovered word shows its tooltip. Wiring
+            <see cref="P:BlazorDX.Components.DxWordCloud.OnWordSelected"/> or <see cref="P:BlazorDX.Components.DxWordCloud.OnSelected"/> makes the words buttons that a click, Enter or Space select
+            (with Ctrl, a multi-select); otherwise each
+            is a named image. Until the page is interactive (static rendering, or before hydration), and inside another chart's tooltip, the cloud is an
+            image whose words keep their SVG titles.
+            </remarks>
+        </member>
+        <member name="P:BlazorDX.Components.DxWordCloud.OnWordSelected">
+            <summary>
+            Raised on click or Enter/Space when a word is the active one, with the word as you listed it. It does not say
+            whether Ctrl was held: <see cref="P:BlazorDX.Components.DxWordCloud.OnSelected"/> does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWordCloud.OnSelected">
+            <summary>
+            Raised after <see cref="P:BlazorDX.Components.DxWordCloud.OnWordSelected"/>, with the word in <see cref="P:BlazorDX.Components.ChartItemEventArgs`1.Item"/>, and
+            <see cref="P:BlazorDX.Components.ChartItemEventArgs`1.MultiSelect"/> set for Ctrl+click, Ctrl+Enter and Ctrl+Space (Cmd+click on a Mac),
+            Power BI's multi-select. Wiring either makes the words buttons.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.DxWordCloud.Highlight">
             <summary>The words to highlight, by <see cref="P:BlazorDX.Components.WordCloudEntry.Text"/>: the rest fade, these are underlined (see <see cref="P:BlazorDX.Components.DxBarChart.Highlight"/>).</summary>
@@ -4546,7 +5651,35 @@
             <summary>The selected words, by <see cref="P:BlazorDX.Components.WordCloudEntry.Text"/> (see <see cref="P:BlazorDX.Components.DxBarChart.Selected"/>).</summary>
         </member>
         <member name="P:BlazorDX.Components.DxWordCloud.TooltipTemplate">
-            <summary>The tooltip's content for a word, over its <see cref="T:BlazorDX.Components.WordCloudEntry"/> (see <see cref="P:BlazorDX.Components.DxTreemap.TooltipTemplate"/>).</summary>
+            <summary>
+            The tooltip's content for a word, over its <see cref="T:BlazorDX.Components.WordCloudEntry"/> (see <see cref="P:BlazorDX.Components.DxBarChart.TooltipTemplate"/>).
+            It opens on hover, when the arrow keys make the word active, and on Ctrl+H; unset, the tooltip shows the word
+            and its weight.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWordCloud.ShowTooltips">
+            <summary>
+            Whether a word shows its tooltip, and its SVG <c>title</c> until then (see <see cref="P:BlazorDX.Components.DxBarChart.ShowTooltips"/>).
+            False turns both off. On an interactive page, outside another chart's tooltip, the cloud stays a tab stop whose
+            arrow keys move between its named words; elsewhere it is an image.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWordCloud.FieldNames">
+            <summary>
+            The names of the fields a word shows (see <see cref="P:BlazorDX.Components.DxBarChart.FieldNames"/>): <see cref="F:BlazorDX.Components.ChartField.Category"/>,
+            the word, and <see cref="F:BlazorDX.Components.ChartField.Y"/>, its weight ("Topic: data, Mentions: 100").
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWordCloud.ValueFormat">
+            <summary>
+            The .NET numeric format of the values the chart's data labels and default tooltips show, as
+            <see cref="M:System.Double.ToString(System.String,System.IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+            currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+            ToString does.
+            </summary>
+        </member>
+        <member name="P:BlazorDX.Components.DxWordCloud.Culture">
+            <summary>The culture the chart's values and shares are written in; unset, <see cref="P:System.Globalization.CultureInfo.CurrentCulture"/>.</summary>
         </member>
         <member name="T:BlazorDX.Components.FilterState">
             <summary>
@@ -4587,11 +5720,20 @@
         <member name="M:BlazorDX.Components.FilterState.Toggle(System.String,System.String)">
             <summary>Selects <paramref name="value"/> for <paramref name="field"/>, or deselects it when it was selected.</summary>
         </member>
+        <member name="M:BlazorDX.Components.FilterState.Toggle(System.String,System.String,System.Boolean)">
+            <summary>
+            Selects <paramref name="value"/> for <paramref name="field"/> as Power BI selects a data point:
+            with <paramref name="multiSelect"/> (Ctrl held) as <see cref="M:BlazorDX.Components.FilterState.Toggle(System.String,System.String)"/>, adding it or
+            taking it out; without, it becomes the field's only selected value, or the field is cleared when it
+            was that already. Pass a chart's or map's <c>MultiSelect</c>: <c>e =&gt; filters.Toggle("State", e.Id, e.MultiSelect)</c>.
+            </summary>
+        </member>
         <member name="M:BlazorDX.Components.FilterState.Toggle(System.String,BlazorDX.Components.ChartPointEventArgs)">
             <summary>
-            Toggles the value of a chart's selected point: its <see cref="P:BlazorDX.Components.ChartPoint.Tag"/> when that is
-            a string (so a chart can show a formatted label and filter by a raw key), else its
-            <see cref="P:BlazorDX.Components.ChartPoint.Category"/>. A point with neither changes nothing.
+            Selects the value of a chart's selected point as Power BI does
+            (<see cref="M:BlazorDX.Components.FilterState.Toggle(System.String,System.String,System.Boolean)"/> with its <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>): its
+            <see cref="P:BlazorDX.Components.ChartPoint.Tag"/> when that is a string (so a chart can show a formatted label and filter by a
+            raw key), else its <see cref="P:BlazorDX.Components.ChartPoint.Category"/>. A point with neither changes nothing.
             </summary>
         </member>
         <member name="M:BlazorDX.Components.FilterState.Set(System.String,System.Collections.Generic.IEnumerable{System.String})">
@@ -4729,13 +5871,19 @@
             </remarks>
         </member>
         <member name="T:BlazorDX.Components.MapSelectionEventArgs">
-            <summary>The region or point a <see cref="T:BlazorDX.Components.DxMap"/> or <see cref="T:BlazorDX.Components.DxTileMap"/> was selected on.</summary>
+            <summary>
+            The region or point a <see cref="T:BlazorDX.Components.DxMap"/> or <see cref="T:BlazorDX.Components.DxTileMap"/> was selected on, and the one their
+            <c>TooltipTemplate</c> shows, where <see cref="P:BlazorDX.Components.MapSelectionEventArgs.MultiSelect"/> is false.
+            </summary>
             <param name="Id">The feature's id: a <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Id"/>, a state's postal code, or a <see cref="P:BlazorDX.Components.MapPoint.Name"/>.</param>
             <param name="Name">Its display name.</param>
             <param name="Value">Its value, or null when it has none.</param>
         </member>
         <member name="M:BlazorDX.Components.MapSelectionEventArgs.#ctor(System.String,System.String,System.Nullable{System.Double})">
-            <summary>The region or point a <see cref="T:BlazorDX.Components.DxMap"/> or <see cref="T:BlazorDX.Components.DxTileMap"/> was selected on.</summary>
+            <summary>
+            The region or point a <see cref="T:BlazorDX.Components.DxMap"/> or <see cref="T:BlazorDX.Components.DxTileMap"/> was selected on, and the one their
+            <c>TooltipTemplate</c> shows, where <see cref="P:BlazorDX.Components.MapSelectionEventArgs.MultiSelect"/> is false.
+            </summary>
             <param name="Id">The feature's id: a <see cref="P:BlazorDX.Primitives.Geo.GeoFeature.Id"/>, a state's postal code, or a <see cref="P:BlazorDX.Components.MapPoint.Name"/>.</param>
             <param name="Name">Its display name.</param>
             <param name="Value">Its value, or null when it has none.</param>
@@ -4748,6 +5896,9 @@
         </member>
         <member name="P:BlazorDX.Components.MapSelectionEventArgs.Value">
             <summary>Its value, or null when it has none.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapSelectionEventArgs.MultiSelect">
+            <summary>Whether Ctrl was held: Power BI's multi-select (see <see cref="P:BlazorDX.Components.ChartPointEventArgs.MultiSelect"/>).</summary>
         </member>
         <member name="T:BlazorDX.Components.MapMark">
             <summary>
@@ -4764,8 +5915,9 @@
         <member name="T:BlazorDX.Components.MapFrame">
             <summary>
             What <see cref="T:BlazorDX.Components.DxMap"/> and <see cref="T:BlazorDX.Components.DxTileMap"/> share around their shapes: one tab stop
-            whose arrow keys move a virtual focus over the marks (<c>aria-activedescendant</c>, as the
-            charts do) and whose letters jump to the next mark by name, a visible polite status line giving
+            whose arrow keys move a virtual focus over the marks (<c>aria-activedescendant</c>, through the
+            charts' <see cref="T:BlazorDX.Components.ChartTip`1"/>, so a mark shows its tooltip and Ctrl+H and Escape work as on a
+            chart) and whose letters jump to the next mark by name, a visible polite status line giving
             the focused mark's name and value, a legend of the value classes, and a data table as the
             non-visual alternative. Colour is never the only signal: every value is also text (status,
             tooltip, table) and "no data" is a dashed border. A map that opts into zoom (<see cref="M:BlazorDX.Components.MapFrame.SetZoom(System.Boolean,System.Double,System.Double)"/>)
@@ -4781,8 +5933,9 @@
         <member name="M:BlazorDX.Components.MapFrame.#ctor(System.IServiceProvider,System.Func{System.Int32,System.String,System.Int32})">
             <summary>
             What <see cref="T:BlazorDX.Components.DxMap"/> and <see cref="T:BlazorDX.Components.DxTileMap"/> share around their shapes: one tab stop
-            whose arrow keys move a virtual focus over the marks (<c>aria-activedescendant</c>, as the
-            charts do) and whose letters jump to the next mark by name, a visible polite status line giving
+            whose arrow keys move a virtual focus over the marks (<c>aria-activedescendant</c>, through the
+            charts' <see cref="T:BlazorDX.Components.ChartTip`1"/>, so a mark shows its tooltip and Ctrl+H and Escape work as on a
+            chart) and whose letters jump to the next mark by name, a visible polite status line giving
             the focused mark's name and value, a legend of the value classes, and a data table as the
             non-visual alternative. Colour is never the only signal: every value is also text (status,
             tooltip, table) and "no data" is a dashed border. A map that opts into zoom (<see cref="M:BlazorDX.Components.MapFrame.SetZoom(System.Boolean,System.Double,System.Double)"/>)
@@ -4799,7 +5952,30 @@
             <summary>The host's <c>Highlight</c>, by mark id: the marks it leaves out fade, the ones it holds are outlined.</summary>
         </member>
         <member name="P:BlazorDX.Components.MapFrame.Selected">
-            <summary>The host's <c>Selected</c>, by mark id: outlined, and named by a polite status (a mark is a <c>role="img"</c>, which takes no <c>aria-pressed</c>).</summary>
+            <summary>The host's <c>Selected</c>, by mark id: outlined, named by a polite status, and <c>aria-pressed</c> where a mark is a button.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapFrame.FieldNames">
+            <summary>The host's <c>FieldNames</c>: null labels a mark "Texas: 3", in the page's language.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapFrame.ValueFormat">
+            <summary>The map's <c>ValueFormat</c> and <c>Culture</c>, for its values, tooltips and legend.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapFrame.ShowTooltips">
+            <summary>The host's <c>ShowTooltips</c>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapFrame.Template">
+            <summary>The host's <c>TooltipTemplate</c>.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapFrame.InTooltip">
+            <summary>The chart tooltip the map is drawn in, if any: the map is an image there, with no data table.</summary>
+        </member>
+        <member name="P:BlazorDX.Components.MapFrame.ShowsIds">
+            <summary>
+            Whether the shapes show their ids as text (the tile map's postal codes). A mark's label then holds the id too,
+            "Texas TX: 3", so a tile that is a button is named by the text it shows (WCAG 2.5.3, Label in Name). Not in
+            parentheses, which axe's label-content-name-mismatch reads past. With <see cref="P:BlazorDX.Components.MapFrame.FieldNames"/> the label starts
+            with that text, "TX 3, State: Texas, Sales: 3", as a field's name between the code and the value would split it.
+            </summary>
         </member>
         <member name="P:BlazorDX.Components.MapFrame.Scale">
             <summary>How many times the view is magnified: 1 when it shows the whole map.</summary>
@@ -4813,14 +5989,24 @@
         <member name="M:BlazorDX.Components.MapFrame.ClassOf(System.Int32,System.String)">
             <summary>The shape's classes: its own, its value class (regions only), its highlight or selection, and the focus ring.</summary>
         </member>
-        <member name="M:BlazorDX.Components.MapFrame.AddClick(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,Microsoft.AspNetCore.Components.ComponentBase,System.Int32,Microsoft.AspNetCore.Components.EventCallback{BlazorDX.Components.MapSelectionEventArgs})">
-            <summary>Wires a shape's click to select mark <paramref name="index"/>; the click that ends a drag-pan selects nothing.</summary>
+        <member name="M:BlazorDX.Components.MapFrame.AddMark(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,Microsoft.AspNetCore.Components.ComponentBase,System.Int32)">
+            <summary>
+            Mark <paramref name="index"/>'s id, role, name and hover, and where the map selects its click and <c>aria-pressed</c>
+            (<see cref="M:BlazorDX.Components.ChartTip`1.Point(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Int32,System.String,`0,System.String,System.Boolean)"/>; the click that ends a drag-pan selects nothing). Uses nine sequence numbers.
+            Returns whether the shape keeps its SVG <c>title</c>, which the map draws.
+            </summary>
         </member>
         <member name="M:BlazorDX.Components.MapFrame.AddRing(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Int32)">
             <summary>
             The focused shape drawn again on top, so its whole outline shows over its neighbours, when
             it is one of marks <paramref name="first"/> to <paramref name="end"/> (exclusive). A map calls
             this after drawing those marks and before any layer the redrawn shape must not cover.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.Components.MapFrame.Render(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,Microsoft.AspNetCore.Components.ComponentBase,System.Func{Microsoft.AspNetCore.Components.RendererInfo},System.String,System.Double,System.Double,System.String,Microsoft.AspNetCore.Components.EventCallback{BlazorDX.Components.MapSelectionEventArgs},Microsoft.AspNetCore.Components.RenderFragment)">
+            <summary>
+            The map. <paramref name="rendererInfo"/> is the host's <c>() =&gt; RendererInfo</c>: until the page is interactive,
+            and in another chart's tooltip, the map is an image (<see cref="M:BlazorDX.Components.ChartTip`1.Target(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder,System.Int32,System.Object,System.Func{Microsoft.AspNetCore.Components.RendererInfo},BlazorDX.Components.ChartTooltip,System.Boolean,System.Int32,System.Func{System.Int32,System.String},System.Func{System.Int32,System.Boolean,System.Threading.Tasks.Task},System.Func{System.Int32,System.Threading.Tasks.Task},System.Func{Microsoft.AspNetCore.Components.Web.KeyboardEventArgs,System.Threading.Tasks.Task})"/>).
             </summary>
         </member>
         <member name="T:BlazorDX.Components.MarkdownRenderer">
@@ -4987,6 +6173,49 @@
             Composite-formatting overload: <paramref name="english"/> is a composite format string
             (<c>"{0} of {1} columns"</c>) used both as the fallback and — deliberately — with the same
             argument order the resource entry must use, so a translator sees the same placeholders.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.DxUrl">
+            <summary>
+            Reads a URL as a browser's URL parser (WHATWG URL Standard) does, so a guard checks the URL the browser will
+            load, not the string it was given. Three hand-rolled checks used to read <c>java&lt;TAB&gt;script:</c>,
+            <c>&lt;U+0001&gt;javascript:</c> or <c>/\host</c> as harmless relative paths, which a browser does not.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.DxUrl.Normalize(System.String)">
+            <summary>
+            What the parser does before it reads anything: it removes ASCII tab, LF and CR wherever they are and
+            trims C0 control characters and spaces from both ends.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.DxUrl.Scheme(System.String)">
+            <summary>
+            The scheme of a <see cref="M:BlazorDX.DxUrl.Normalize(System.String)"/>d URL in lower case, or null when the URL is relative. As in the
+            parser, a scheme is an ASCII letter followed by ASCII letters, digits, <c>+</c>, <c>-</c> or <c>.</c>, up to
+            the first <c>:</c>; anything else before that colon makes the colon part of a relative path.
+            </summary>
+        </member>
+        <member name="M:BlazorDX.DxUrl.IsSchemeRelative(System.String)">
+            <summary>
+            True for a <see cref="M:BlazorDX.DxUrl.Normalize(System.String)"/>d relative URL that names another host: <c>//host</c>, and, since an http(s)
+            page reads a backslash as a slash, <c>/\host</c>, <c>\/host</c> and <c>\\host</c>.
+            </summary>
+        </member>
+        <member name="T:BlazorDX.NumberGroups">
+            <summary>Whether a typed number's group separators sit where its culture writes them.</summary>
+            <remarks>
+            .NET's parser takes a group separator anywhere before the decimal point, so a German "12.5" parses as 125 and an English
+            "1,5" as 15: the decimal point of another culture, read as a number ten or a thousand times too big. A separator counts
+            only in the first run of digits, between groups of the culture's sizes (3, or India's 3 then 2s).
+            </remarks>
+        </member>
+        <member name="M:BlazorDX.NumberGroups.Fit(System.String,System.String,System.Int32[])">
+            <summary>Whether every <paramref name="group"/> separator between two digits of <paramref name="text"/> fits <paramref name="sizes"/>.</summary>
+        </member>
+        <member name="M:BlazorDX.NumberGroups.Fit(System.String,System.Globalization.NumberFormatInfo)">
+            <summary>
+            Whether <paramref name="text"/> fits both a number's and a price's grouping in <paramref name="format"/>: .NET's
+            parser takes either (Austria groups 182 000 as a number and 182.000 as a price).
             </summary>
         </member>
     </members>

@@ -9,6 +9,366 @@ All notable changes to BlazorDX are documented here. The format is loosely based
 
 ## [Unreleased]
 
+### Added
+
+- **`ValueFormat` and `Culture` on every chart and map (DX-58).** A .NET numeric format writes the values
+  in a chart's data labels, titles, accessible names and default tooltips: `"P1"` shows 0.764 as "76.4%",
+  `"C0"` a whole currency amount, `"$#,0,,.0M"` 1,200,000 as "$1.2M". Unset, values keep `#,0.##`.
+  `Culture` writes them, and a pie's or 100% chart's shares, in a culture other than the current one.
+  `DxComboChart` uses the format for its value axis ticks too (unset, its ticks keep their own decimals),
+  and takes a `SecondaryValueFormat` for the lines and the second axis when `SecondaryAxis` is on.
+  `DxScatterChart` and `DxBubbleChart` format Y only (X and a bubble's size keep `#,0.##`). `DxHistogram`
+  formats the values its bins span; its counts stay whole. `DxMap` and `DxTileMap` format their tiles,
+  regions, legend and data table. `DxGraph` passes both parameters to the kind it draws (not the
+  sparkline or the gauges, which take `Format`). New: `ChartSeries.Num(double, string?, CultureInfo?)`
+  and `ChartSeries.Pair(double, double, string?, CultureInfo?)`.
+- **`ShowValues` on `DxWaterfallChart` and `DxStackedBarChart` (DX-44).** The waterfall prints each
+  change with its sign. The stacked chart prints each column's total, or each bar's value when
+  grouped. `DxGraph` passes its own `ShowValues` to both.
+- **A sales report in the demo (DX-45).** `/sales` is a Power BI-style report on 33,000 made-up rows:
+  slicers, KPI cards, charts, maps, a pivot grid and a data grid that filter each other.
+- **`Highlight` and `Selected` on `DxBoxPlot` (DX-19),** keyed by each group's `Label`, as on the other
+  charts. The boxes a highlight leaves out fade with their whiskers, median, outliers and violin. The
+  boxes the highlight or the selection holds draw a thicker outline, and a polite status names them.
+  A box is an image inside the plot's one tab stop, so the status says what is selected, with no
+  `aria-pressed`. `/dashboard` adds a box plot of order amounts by product. `DxHistogram` still takes
+  neither, and its docs now say why: no row holds a bin's name, which the chart works out from the values.
+
+### Changed
+
+- **Every chart and map takes the keyboard and shows tooltips as a Power BI visual does (DX-20).** ADR 0022
+  has the design. On an interactive page a chart is one tab stop (`role="application"`), whatever it has
+  wired, and its legend's buttons come after it (and a map's zoom buttons and data table, or a zoomed
+  chart's Reset zoom button). The arrow keys, Home and End move the active mark and
+  open its tooltip. Ctrl+H shows or hides the tooltip, making the first mark active when none is. Escape
+  closes it and leaves the marks; focus stays on the chart. Where a selection callback is wired, a click,
+  Enter or Space selects the active mark, and Ctrl+click, Ctrl+Enter or Ctrl+Space (Cmd+click on a Mac)
+  raises the same callback with `MultiSelect` set, so the app can add the mark to its selection or take
+  it out. This covers `DxBarChart`, `DxStackedBarChart`, `DxPieChart`, `DxLineChart`, `DxAreaChart`,
+  `DxComboChart`, `DxScatterChart`, `DxBubbleChart`, `DxFunnelChart`, `DxWaterfallChart`,
+  `DxCandlestickChart`, `DxHeatmap`, `DxRadarChart`, `DxBulletChart`, `DxBoxPlot`, `DxHistogram`,
+  `DxTreemap`, `DxSunburst`, `DxSankeyChart`, `DxChordDiagram`, `DxNetworkGraph`,
+  `DxParallelCoordinates`, `DxWordCloud`, `DxMap`, `DxTileMap` and `DxGraph`.
+  - New on each of them: `ShowTooltips` (default true; false shows no tooltip and no SVG title, as a
+    Power BI visual's Tooltips switch does, and the chart stays a tab stop over named marks) and
+    `FieldNames`, an `IReadOnlyDictionary<ChartField, string>`. Set, a mark's tooltip, title and
+    accessible name give each value after its field's name ("Region: East, Sales: 10"); null keeps
+    "East: 10", but named, a pie slice, a 100% stacked bar and a 100% stacked area add the value before
+    its share ("Sales: 10 (25%)"). `DxMap` and `DxTileMap` take a `TooltipTemplate` over `MapSelectionEventArgs`. `DxGraph`
+    passes `ShowTooltips`, `FieldNames`, `TooltipTemplate` and, to the treemap and sunburst,
+    `TreeTooltipTemplate` to the kind it draws (not the sparkline or the gauges).
+  - New members: `MultiSelect` on `ChartPointEventArgs`, `BulletPointEventArgs`, `ChartTreeNodeEventArgs`
+    and `MapSelectionEventArgs`, an `init` property, so their constructors and deconstruction stay as
+    they were; it is false on a hover. It does change their `ToString` and JSON, which now include
+    `MultiSelect`, and their equality: a Ctrl selection's arguments do not equal a plain one's. The
+    Sankey, chord, network, parallel coordinates and word cloud callbacks pass the app's own record as
+    before; each of those charts gains `OnSelected`, raised after it with `ChartItemEventArgs<T>`, a new
+    type that holds the record in `Item` and `MultiSelect`. `ChartSelectionPrimitive` gains `ClearActive`
+    and `ToggleTip`, and `ChartZoomPrimitive` gains `Reveal`. **Breaking:**
+    `ChartSelectionPrimitive.ShowTip` is removed; no chart calls it now.
+  - With `FieldNames` null, six marks' names changed: a `DxTileMap` tile adds its postal code to its
+    name, title and status line ("Texas TX: 3"), a `DxParallelCoordinates` line names each axis's value
+    ("Sedan, Price: 20,000, MPG: 30"), a `DxScatterChart` dot leads with its category ("Widget (4.5,
+    820)"), a `DxBubbleChart` dot gives its X and Y after its category ("Omaha (4.5, 820): size
+    30"), and a `DxSankeyChart` node and a `DxChordDiagram` arc, named by their label alone before
+    ("A"), give their value and their flows ("A: 15 (→ B: 10, → C: 5)"). A test that reads these
+    names, titles or the tile map's status needs the new text.
+  - Until the page is interactive (static rendering, or before hydration), and inside another chart's
+    tooltip, a chart is a `role="img"` with no tab stop, and its marks keep their SVG titles.
+  - A chart that had no tab stop has one now: a bar, stacked bar, pie, funnel, waterfall,
+    candlestick, heatmap, radar or bullet chart with no callback and no template, a scatter or
+    bubble chart with no zoom either, and a treemap, sunburst, Sankey, chord, network, parallel
+    coordinates or word cloud chart with no callback and no template. With a callback or template
+    those seven made each mark a tab stop; each is one tab stop now.
+  - A mark is a `role="button"` with `aria-pressed` only where a selection callback is wired. A chart
+    with only a hover callback or a `TooltipTemplate` drew button marks; they are named `role="img"`
+    marks now, and the pointer cursor shows only over a mark a click selects. No mark takes focus or
+    draws a focus ring of its own. A click selects only where a selection callback is wired: on a chart
+    with only a hover callback or a `TooltipTemplate`, or a map without `OnSelected`, a click no longer
+    makes the mark active (no ring, no `aria-activedescendant`, and on a map no status line); the hover
+    tooltip shows the mark instead. A bUnit test that clicks such a mark finds no `onclick` handler.
+  - A chart or map cancels only the keys it uses: the arrows, Home and End; Enter and Space, with or
+    without Ctrl, where a callback selects and a mark is active; Ctrl+H while tooltips are on. PageUp
+    and PageDown scroll the page from a chart, and so do Enter and Space where nothing selects, before
+    a mark is active and after Escape. A chart with a tab stop used to cancel all of these.
+  - Escape leaves the marks, so Enter and Space select nothing until an arrow key or Ctrl+H makes a mark
+    active again. It used to close the tooltip and keep the active mark.
+  - `FilterState.Toggle(field, ChartPointEventArgs)` selects as Power BI does: a plain selection selects
+    the mark alone, or clears it when it was the only one selected, and Ctrl adds it or takes it out.
+    Before, every selection added the mark or took it out, with or without Ctrl. The new `Toggle(field, value, multiSelect)` does the
+    same for a map's id or a tree node's label; `Toggle(field, value)` still adds or takes out one value,
+    as a slicer's list does.
+  - A mark's SVG `<title>` is left out while its own tooltip shows, so the browser does not show the
+    same text twice, and a chart with a `TooltipTemplate` draws no titles on an interactive page. The
+    line, area, stacked bar, funnel and plain scatter charts, a radar chart with nothing wired and a
+    candlestick chart with a selection or hover callback now draw titles where they had none.
+  - A zoomable scatter or bubble chart with no callback panned with the plain arrow keys and reset its
+    zoom with Home. They move the active dot now, as with a callback, and Home moves to the first dot;
+    Shift+arrows pan, Ctrl+Up and Ctrl+Down zoom, and Ctrl+Home or 0 resets the zoom. On a zoomed
+    line, area, scatter or bubble chart, a key that makes a mark outside the view active pans the view
+    to it, as a map does. A zoom or pan places an open tooltip again over its mark, over the part of
+    it that shows.
+  - A tooltip whose mark is out of sight, scrolled out of the viewport or out of a scrolling region, or
+    panned out of its chart, hides until the mark comes back. A key that makes a mark active scrolls it
+    into view, as the browser scrolled to a mark that took focus on main, and so does any other key the
+    chart takes, such as End on the last mark, and Tab or Shift+Tab back onto a chart with an active
+    mark. Ctrl+H on an active mark scrolled out of sight brings it
+    back with its tooltip showing, where it would otherwise close a tooltip nobody can see. The same
+    listener scrolls `DxScheduler`'s active slot into view in its time grid, which the arrow keys could
+    move out of sight before. A press on a tooltip, a legend in it included, moves no focus, so a
+    tooltip the keyboard opened stays open; a legend in a tooltip takes no press. A template's own
+    control in a tooltip keeps its click but takes no tab stop, so Tab from the chart goes past the
+    tooltip, where it went into it and dropped focus to the page when the tooltip closed.
+  - A map shows a tooltip on hover and from the keyboard. With `OnSelected` its regions and points are
+    buttons, with `aria-pressed` once `Selected` is passed; its status line still names the selection.
+  - A Sankey node and a chord arc give their value and list the flows that leave them after it,
+    "A: 15 (→ B: 10, → C: 5)", in their accessible name and default tooltip, so the arrow keys reach
+    every flow.
+  - Under `dir="rtl"`, where the combo chart's plot is mirrored and its first category is at the right,
+    ArrowLeft moves to the next mark and ArrowRight to the one before, so each arrow moves the way it
+    points. They moved the other way before.
+  - A chart inside another chart's tooltip shows no tooltip of its own; the line chart did.
+  - Out of scope, with the reasons in ADR 0022: the gauges and the KPI card, whose one value their
+    `role="meter"` or text already names; the sparkline, a small trend beside a figure that would add a
+    tab stop per KPI card; and the Gantt chart, a `role="table"` read cell by cell. The line, area,
+    combo, box plot and histogram charts still raise no selection, so Enter and Space select nothing
+    there. New strings in English, German and French: the box plot's statistics under `FieldNames`, a
+    field's name joined to its value (French spaces the colon), and the words a mark's name adds to its
+    values, which were English in every language: a candle's prices, a waterfall's total and running
+    total, a bubble's size and a bullet row's target. `/chart-tooltips` shows `FieldNames`,
+    `ShowTooltips="false"` and a Ctrl multi-select.
+- **The demo loads htmx 2.0.11 (PLAT-273).** `/htmx`, `/htmx/doc` and `/reports` loaded 2.0.3. The
+  script tag carries the new file's sha384. The Rust compute crate's benchmarks build with criterion
+  0.8.2, up from 0.5. No package ships either one.
+- **The README's warning no longer says BlazorDX is "largely untested" (DX-C1).** It says BlazorDX was
+  built with substantial AI assistance and is published for evaluation and testing only. Each NuGet
+  package carries this README. The README's Status section, docs/ROADMAP.md and the /faq page now say
+  the same, where they said "only limited testing", "only limited real-world testing" and "only
+  lightly tested".
+
+### Fixed
+
+- **`DxDocumentViewer` and `DxHtmxDocumentViewer` refuse a `javascript:` source split by a tab, a newline
+  or a control character (DX-49: CO-03, IN-04).** `IsSafeSource` read `java<TAB>script:` and
+  `<U+0001>javascript:` as relative paths, which the browser reads as `javascript:`, so they reached the
+  download and open links. It now reads the URL as the browser does, through one helper the other URL
+  checks share. The htmx viewer checks `Endpoint` with the same function.
+- **`DxReportViewer` refuses a `RenderBasePath` or `RenderEndpoint` that the browser reads as another host
+  or a scheme (DX-49: DI-16).** `\\host`, `/\host`, a leading control character and a tab inside the
+  scheme used to pass as relative URLs.
+- **Markdown no longer puts emphasis inside a link's URL or a snake_case word (DX-49: CO-06).**
+  `[docs](https://example.com/a_b_c)` keeps its URL, and `query_orders_v2` stays as written in `DxChat`
+  and `DxMarkdown`. As in GitHub's Markdown, an underscore starts or ends emphasis only next to a space
+  or punctuation. A link to `/<TAB>/host`, which the browser reads as `//host`, is dropped like `//host`.
+- **`WordHtml.ToHtml` escapes the font name, colors, shading and image type it writes into attributes, and
+  `DocxReader` keeps only http, https and mailto links (DX-49: DI-08).** A font name in a .docx could
+  close the `style` attribute and add an event handler, an image type from `FromHtml` could do the same
+  in `src`, and a `javascript:` hyperlink in a .docx came through as a link. `DocxReader` also drops a
+  font name with a character outside letters, digits, spaces and `-_,.'"`, so a name such as
+  `x;background-image:url(…)` can no longer add a CSS declaration to the run's `style`.
+- **`DxWordEditor` edits its own copy of the document (DX-50, DI-01).** It edited its `Document`
+  parameter, so a host that loaded a file through `DocxBytes` showed 0 words, and its Download,
+  `GetDocxBytes()` and first toolbar command (through `DocumentChanged` and `OnSave`) all gave an empty
+  document. A host that passed `Document` without `@bind` lost each edit, typing included, at the next
+  command. The editor now takes `Document` or `DocxBytes` again only when the host passes a new one,
+  and then shows it.
+- **`DxWordEditor` commands keep the formatting they do not change (DX-50, DI-02).** Replace reset the
+  alignment, line spacing and indent of every heading and paragraph, and the shading and merge of every
+  table cell, even when it found nothing. A character command such as Bold in a table cell dropped that
+  cell's shading and merge, and a list toggle dropped the line spacing and indent of every other
+  paragraph. Replace now leaves the document alone when nothing matches.
+- **`DxWordEditor` commands after a merged table cell act on what the user selected (DX-50, DI-03).** The
+  editor counted the cell a merge covers, which the page does not show. So after a merged cell, every
+  character, alignment, heading, list and indent command changed a different paragraph or cell, Cell
+  shading coloured the hidden cell, and inserting or deleting a column used the wrong column.
+- **An editable `DxSpreadsheetViewer` keeps the user's sheet and every sheet's edits (DX-50, DI-06).** It
+  applied `ActiveSheetIndex` again on every parent re-render, so in a host that did not bind it, such as
+  the `/excel-edit` demo, committing a cell on the second sheet jumped back to the first and dropped the
+  edit. It also kept only the open sheet's edits, so a tab switch lost them, in view and in the
+  download. `ActiveSheetIndex` now applies when its value changes, each sheet keeps its own edits until
+  the host passes a new workbook, and `BuildEditedWorkbook` returns them all.
+- **The generated `Validate()` checks what a model's DataAnnotations check (DX-55, IN-02).** It reads
+  `MinimumLength` on `[StringLength]`, and `[MinLength]`. A pattern must match the whole value, as
+  `RegularExpressionAttribute` requires: `[RegularExpression("[0-9]{5}")]` passed "abc12345xyz". An
+  attribute's `ErrorMessage` is kept, with its `{0}`, `{1}` and `{2}` filled in as DataAnnotations fills
+  them. AI tool and MCP arguments go through the same `Validate()`. A `[DxField]` `Pattern` must match the
+  whole value too. Any other validation attribute on a field (`[Url]`, `[Phone]`, `[Compare]`,
+  `[CreditCard]`, a custom one, a `[Range]` over a `Type`) used to be dropped without a word; it now runs
+  through DataAnnotations itself.
+- **A long value no longer holds the generated `Validate()` (DX-55, IN-05).** A field reports only its first
+  failing rule, so a value over its maximum length never reaches the pattern, and a pattern still running
+  after two seconds, `RegularExpressionAttribute`'s default timeout, fails the field. The email pattern took
+  half a second on 40,000 characters, and four times as long for each doubling.
+- **The AOT CI job runs AOT-compiled code (DX-54, TD-02).** Its one test loaded the home page, which is
+  static SSR, so the WebAssembly runtime never started and the AOT-compiled, trimmed client never ran.
+  It now also opens `/chart-tooltips` and drives a chart's keyboard tooltip, so a fault that shows only
+  at run time in the AOT or trimmed build fails the job.
+- **E2E fails in CI when it cannot test (DX-54, TD-15).** When the demo server did not answer or the
+  browser did not launch, every E2E test skipped and the job passed. Under `CI=true`, which GitHub and
+  Gitea Actions set, every test now fails and names the reason; outside CI they still skip. GitHub's
+  steps that start the demo also fail when nothing serves it after 2 minutes, where their wait loops used
+  to end without an error.
+- **CI type-checks the TypeScript bridge and runs its unit tests (DX-54).** esbuild strips the types
+  without checking them and no workflow ran `tsc` or vitest, so `tsc --noEmit` failed on 4 errors in the
+  tests and nobody saw. Both build-and-unit jobs now run `npm run typecheck` and `npm test` in
+  `src/BlazorDX.Interop.Ts`, and the 4 errors are fixed.
+- **A click on a chart's tooltip selects the mark behind it (DX-44).** The tooltip used to take the
+  click. It still stays while the pointer rests on it, and Escape closes it without opening the
+  tooltip of the mark behind it.
+- **A mouse click no longer leaves a focus ring on a chart's mark, or a dark frame around a chart or map
+  (DX-44).** The ring shows for the keyboard, also when a key follows a click. `DxPivotGrid` and
+  `DxTreeGrid` ring their active row, and `DxDataGrid` its active cell, only once they have focus.
+- **`DxDrillDown` no longer clears other controls' filters (DX-44).** A filter that a slicer, a chart, a
+  bookmark, the URL or a second drill-down sets on a level's field now stays. Climbing clears only
+  what drilling wrote.
+- **`DxFilterUrl` no longer undoes a quick second change on a slow Blazor Server connection (DX-44).**
+- **`DxMap` without bubbles fills its view (DX-44).** It kept room on every side for bubbles it did not
+  have.
+- **`DxTileMap` shows the whole border and focus outline of its outer tiles (DX-44).** Its viewBox is now
+  572 by 416.
+- **Labels on coloured marks are readable (DX-44).** A `DxTreemap` label is black on a light cell.
+  `DxHeatmap` values and `DxFunnelChart` labels take the text colour with an edge in the surface's, as
+  `DxTileMap`'s do; white on a pale cell was close to invisible.
+- **Chart and map legends keep their colours in forced colors (DX-44),** as their marks do.
+- **An exported `DxTileMap` has readable labels (DX-44).** The export painted their edges over the letters.
+- **`DxComboChart`'s value axis groups thousands in the current culture (DX-44),** as its bars' labels do.
+- **A horizontal `DxBarChart` keeps room for its longest value (DX-44).** It kept 40 px, so a wide font
+  such as DejaVu Sans cut the last digit of "24,931".
+- **The demo's code samples match the library (DX-32).** The read-only viewer on `/excel` reads
+  `XlsxReader.ReadValues`, so a copy shows the saved values, and the editable one reads
+  `XlsxReader.Read`. `/reports` names `ReportFormat.Html5`, `/htmx/doc` passes the workbook's bytes and
+  `/docs/markdown` passes its variable. In `blazordx-llms.md`, `DxDialog`, `DxAvatar`, `DxCard`,
+  `DxTreeView` and `DxTabs` get parameters that exist, `DxSplitter` gets its `First` and `Second` panes,
+  and the `DxEditorialTagList`, `DxEditorialStatRow` and `DxEditorialFootnotes` samples compile: their
+  lists now sit inside `@( )`, since Razor ends any other value at its next quote. `DemoSampleTests`
+  checks each sample on the site and in that guide against the library's types: each tag, its
+  parameters and what sits between its tags.
+- **A zoomed `DxAreaChart` keeps its size (DX-20).** Its svg had no `width` or `height`, so each zoom
+  step made it taller. The svg now carries both, as `DxLineChart`'s does, so a test that pins an area
+  chart's markup sees the two new attributes.
+- **A chart's first tooltip sits over the mark the keys moved to (DX-20).** Two quick arrow keys on a
+  page that had shown no tooltip yet could leave it over the first mark, showing the second mark's
+  text, until the next key.
+- **An open chart tooltip follows its mark when new data moves it (DX-20).** It stayed where it was
+  placed, so a cross-filter that changed a bar's height left the bar's tooltip high above it or over it.
+  A legend button that hid a series and renumbered the marks sent it to the viewport's top-left corner.
+- **The pointer on a box plot's median line, or on a combo chart's line where it crosses a bar, shows
+  the box's or the bar's tooltip (DX-20).** The line took the pointer, so no tooltip opened there and
+  an open one closed.
+- **A deeply nested formula in an `.xlsx` no longer crashes the process (DX-48, DI-04).** A 2 KB file
+  with 100,000 nested parentheses overflowed the stack when an editable `DxSpreadsheetViewer` opened
+  it or `XlsxWorkbookWriter` saved it, and a stack overflow ends the process, on Blazor Server every
+  user's circuit with it. The formula engine now keeps Excel's limits: a formula longer than 8,192
+  characters, or nested deeper than 64 levels, is `#NAME?`. A long flat chain such as `=A1+1+1+…`
+  is evaluated with a loop, so the longest one Excel allows fits in a 256 KB stack.
+- **A formula range costs only the cells the sheet has (DX-48, DI-07).** The engine walked every cell a
+  range names, so one `=SUM(B1:XFD1048576)` in an uploaded workbook held a core for about 20 seconds,
+  then threw when the cell count wrapped to a negative number; `=SUM(A1:A2147483647)` threw
+  `OutOfMemoryException`. Ranges are now clipped to the sheet before they are read, and a reference
+  past Excel's grid (column `XFD`, row 1,048,576) is a name, as in Excel, so the formula is `#NAME?`.
+  `AND` and `OR` now skip empty cells, as Excel does, so clipping cannot change their answer.
+- **A `.docx` or `.xlsx` of a few KB no longer expands to gigabytes (DX-48, DI-05).** `DocxReader` made
+  one cell per column a `gridSpan` covered, however many: 280 bytes asked for ten million cells, and
+  `int.MaxValue` ran out of memory. `XlsxReader` had a cell budget per sheet only, so four sheets, or
+  one part listed as four sheets, allocated 1 GB from 7 KB. A span is now clamped to 64 columns, as
+  the HTML path already did, a document may hold a million table cells and a workbook 16,777,216
+  cells in all, counting the blanks that pad each row to the sheet's width (10,000 empty rows and
+  one value at `XFD` were 914 bytes and 164 million cells), and two sheets cannot share a part.
+  Past a limit the reader throws `InvalidDataException`, as its other limits do.
+- **Cyclic data no longer crashes `DxTreeGrid` or `DxTreeView` (DX-48, GR-09).** A node that was its
+  own ancestor, with `InitiallyExpanded` set or the user opening the loop, recursed until the stack
+  overflowed, which ends the process, on Blazor Server every user's circuit with it. Both components
+  now leave such a node out under itself.
+- **Opening a `DxSelect` whose bound value is a disabled option no longer hangs the page (DX-52).** The
+  walk to the bound option skipped disabled options, so it never reached that one and never ended. The
+  list now opens on the first enabled option.
+- **`DxRichTextEditor` shows a `Value` the parent changes after it renders (DX-52).** It read `Value`
+  once, so content loaded after the first render never appeared, and a reset or a switch to another
+  record left the old text on screen for the next keystroke to write back over the parent's value.
+  Typing still keeps the caret: the value it reports comes back unchanged and is not pushed again.
+  `DxWordEditor` now shows a `Document` the host swaps in, for the same reason. A host that passes the
+  same `Document` or `DocxBytes` again when it re-renders, as one without `@bind-Document` does after
+  `OnSave`, or a new copy with the same content, as `Document="@WordHtml.FromHtml(stored)"` or
+  `DocxBytes="@Convert.FromBase64String(b64)"` does, no longer resets the editor to it, which wiped each
+  keystroke and cleared the undo history.
+- **`DxFileManager` takes more than ten files at once, and `DxFileUpload` keeps the first `MaxFiles` of a
+  larger selection (DX-52).** `GetMultipleFiles` throws past its limit, so both dropped the whole
+  selection without a word, and `DxFileUpload` also emptied its list.
+- **`DxLineChart` and `DxAreaChart` redraw when `Points` changes in place or `Threshold` changes (DX-52).**
+  They kept their drawing while `Points` was the same list object, so a list that grew or took new
+  values showed the old data, a list that shrank threw during render, and a new `Threshold` did
+  nothing. They now compare the points' values and draw from their own copy. `DxHistogram`, `DxBoxPlot`
+  and `DxNetworkGraph` had the same cache, so a new `Bins` or `Violin` did nothing, and a new `Width`,
+  `Height` or `Iterations` left the graph's nodes where the old size put them, some outside the new frame.
+  They now also redraw when those change.
+- **`DxScheduler` lays overlapping events side by side (DX-52).** Each block filled its day column, so
+  a later event covered an earlier one, and the demo's week hid four of its ten blocks, though the docs
+  promised an overlap-lane layout. Blocks that overlap now share the column in lanes. `ScheduledBlock`
+  gains `Lane` and `LaneCount`, and `Blocks()` returns each day's blocks in start order.
+- **Scheduler drag survives a re-render, and a cancelled pointer no longer moves an event (DX-52).** A
+  parent re-render during a drag dropped the gesture and left the block out of place. A touch pan that
+  the browser took over, which it ends with `pointercancel`, moved the event to the first day at the
+  first visible hour, or swept out a new one. Edge auto-scroll now works when the page scrolls and when
+  the time grid scrolls inside its own pane, and a drop on a right-to-left page lands on the day under
+  the pointer.
+- **`DxDataGrid`'s footer totals and group subtotals cover the rows that pass the filters (DX-51, GR-03).**
+  The footer summed every row in `Items`, and a filter rebuilt the groups but left their subtotals from
+  before it, so a header could show (1) next to a sum over two rows, and a group that a filter had
+  hidden came back with a 0. Both are recomputed whenever the filters, the data or a cell change.
+- **A new `Items` list in `DxDataGrid` is sorted and filtered as the grid is, and keeps no stale ticks
+  (DX-51, GR-07, CO-04).** The grid kept its sort and ticks by row index and reset them only when the
+  row count changed. A list of the same length showed its rows unsorted under an "ascending" header,
+  with the rows at the old ticked positions ticked, and a host's action on the selection got rows the
+  user never ticked. A list of another length threw away the user's sort and typed filters. Now any new
+  list (or a change in its length) is sorted and filtered again, and the ticks and open details move to
+  the same row objects in it; `SelectionChanged` reports the ticks of rows that went. `/slicers` and
+  `/filter-url/orders` no longer rebuild their grids on each filter change to work around it.
+- **`DxPivotGrid` adds up when keys differ only in case (DX-51, GR-05).** It bucketed rows by the exact
+  text but showed one header per spelling ignoring case, so of "East" 10 and "east" 5 only one row
+  showed, while the column and grand totals counted both. Rows, columns, cells and totals now compare
+  keys case-insensitively, as `DxDataGrid`'s groups do: "East" and "east" are one row of 15.
+- **An expanded server group in `DxDataGrid` shows only its own rows (DX-51, GR-01).** The grid asked
+  `GetRowsAsync` for a group's rows with its key as an ordinary column filter, which the sources read
+  as "contains", so group "Alpha" showed "Alphabet"'s rows, "1" showed "10"'s, and the blank group the
+  first rows of the table. The key now comes as a filter with the new `GridColumnFilter.Exact` set, which
+  a source matches by equality; `/remote` and the docs show how. A source that ignores `Exact` behaves
+  as before. The grid also keeps each server group's open state and rows under the server's own key,
+  so "East" and "east" from a case-sensitive source no longer share them.
+- **A sort or filter keeps a server group's rows showing in `DxDataGrid` (DX-51, GR-08).** It dropped
+  the fetched rows but left the groups open, so each open group read as expanded over no rows until it
+  was clicked twice, and a row fetch still out when the sort or filter came cached its rows in the old
+  order or under the old filter. The grid now fetches the open groups' rows again after every sort or
+  filter, and drops a group's rows that a newer sort or filter overtook.
+- **A `DxDataGrid` bound to a `DataSource` exports, copies and takes the keyboard (DX-51, GR-06).** Its
+  Export CSV, Excel and PDF buttons and Copy wrote only the header, as they read the in-memory rows a
+  remote grid does not hold, and keyboard navigation never found a row to stand on. The exports and
+  Copy now page through `GetRowsAsync` with the grid's sort and filters and write every matching row,
+  and the arrow keys move through a remote grid's rows and its server groups. Group headers are now
+  arrow-key stops in every grid: Right opens a group and Left closes it, as in the tree grid.
+- **Off the browser, BlazorDX's bridges log what they skip, and the grid's Copy button no longer reports
+  success (DX-56, GR-02).** The DOM features run only in the browser. Off it, each `Null*` bridge did
+  nothing and said nothing, so on Interactive Server a `DxDataGrid` of 1,000 rows showed its first 31
+  above blank space, its exports saved nothing and Copy copied nothing. Each bridge now logs a warning
+  the first time it skips a feature, once per circuit, naming the feature; it has a second constructor
+  that takes an `ILogger<T>`, which dependency injection picks. The grid's clipboard write returns
+  false, so Copy reports its `DxDataGrid.Clipboard` error. `DxDataGrid`, `DxTreeGrid`, `DxVirtualize`
+  and the editable `DxSpreadsheetViewer` leave the browser check to the bridge, so their scroll
+  subscription reaches it and is logged. Prerendering makes no bridge call, so it logs nothing. ADR 0003,
+  `COMPONENTS.md` and `blazordx-llms.md` said Interactive Server works. They, the README (a new "Render
+  mode" section that lists what does nothing there), ADR 0013, the docs home, the home page's quick
+  start and the FAQ now say the components need Interactive WebAssembly, or Auto once the page runs on
+  WebAssembly.
+- **A number typed with another culture's decimal point is refused, not read as ten or a thousand times
+  the value (DX-53).** .NET reads a group separator anywhere, so `DxNumeric` took a German "12.5" as 125
+  and an English "1,5" as 15, and a formatted `DxDataGrid` column did the same. Both now take a group
+  separator only where the culture writes one, and otherwise keep the last value. An unformatted grid
+  column and a generated form's `SetString` read invariant text without group separators, so "1,5" and
+  "(5)" are refused there, where they were 15 and -5. `DxNumeric.Culture` defaults to the current
+  culture, not the UI culture its docs named.
+- **The unit tests pass on a German, French or Turkish machine (DX-53).** 20 tests asserted English
+  numbers, dates or resources in the machine's culture; they pin the invariant culture with
+  `CultureScope`, as docs/localization.md asks. CI runs the unit tests a second time under de-DE.
+
 ## [0.7.0] — 2026-12-04
 
 ### Added

@@ -3,7 +3,6 @@ using System.Text;
 using BlazorDX.Primitives.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace BlazorDX.Components;
 
@@ -14,11 +13,14 @@ namespace BlazorDX.Components;
 /// named series. Drawn as SVG; styling via dx-chart.css.
 /// </summary>
 /// <remarks>
-/// Selection is a progressive enhancement (see <see cref="DxBarChart"/>'s remarks). A small vertex
-/// dot is drawn at each (series, axis) intersection as the interactive mark once
-/// <see cref="OnPointSelected"/> and/or <see cref="OnPointHovered"/> are wired. The legend is
-/// always click/keyboard-operable — clicking a series name hides its polygon and vertices and
-/// raises <see cref="OnLegendToggled"/>.
+/// A small vertex dot is drawn at each (series, axis) intersection as the chart's mark. The chart is
+/// one tab stop, as a Power BI visual is: the arrow keys, Home and End move between the vertices,
+/// series by series, and the active or hovered vertex shows its tooltip. Wiring
+/// <see cref="OnPointSelected"/> makes the vertices buttons that a click, Enter or Space select;
+/// otherwise each is a named image. Until the page is interactive (static rendering, or before
+/// hydration), and inside another chart's tooltip, the chart is an image whose vertices keep their SVG titles. The legend's buttons are
+/// tab stops of their own, after the chart's — clicking a series name hides its polygon and vertices
+/// and raises <see cref="OnLegendToggled"/>.
 /// </remarks>
 public sealed class DxRadarChart : ComponentBase
 {
@@ -47,6 +49,10 @@ public sealed class DxRadarChart : ComponentBase
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>
+    /// Raised on click or Enter/Space when a vertex is the active one; Ctrl+click, Ctrl+Enter and Ctrl+Space raise it with
+    /// <see cref="ChartPointEventArgs.MultiSelect"/>.
+    /// </summary>
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointSelected { get; set; }
 
     [Parameter] public EventCallback<ChartPointEventArgs> OnPointHovered { get; set; }
@@ -63,14 +69,47 @@ public sealed class DxRadarChart : ComponentBase
     /// <summary>The selected vertices, by axis or series name (see <see cref="DxBarChart.Selected"/>).</summary>
     [Parameter] public IReadOnlySet<string>? Selected { get; set; }
 
-    /// <inheritdoc cref="DxBarChart.TooltipTemplate"/>
+    /// <summary>
+    /// The tooltip's content for a vertex, over its point (see <see cref="DxBarChart.TooltipTemplate"/>). It opens on
+    /// hover, when the arrow keys make the vertex active, and on Ctrl+H; unset, the tooltip shows the vertex's series,
+    /// axis and value.
+    /// </summary>
     [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    /// <summary>
+    /// Whether a vertex shows its tooltip, and its SVG <c>title</c> until then (see <see cref="DxBarChart.ShowTooltips"/>).
+    /// False turns both off. On an interactive page, outside another chart's tooltip, the chart stays a tab stop
+    /// whose arrow keys move between its named vertices; elsewhere it is an image.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>
+    /// The names of the fields a vertex shows (see <see cref="DxBarChart.FieldNames"/>): <see cref="ChartField.Series"/>,
+    /// <see cref="ChartField.Category"/>, its axis, and <see cref="ChartField.Y"/>, its value ("Team: A, Skill: Speed, Score: 7").
+    /// Null (the default) shows the values ("A, Speed: 7").
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>
+    /// The .NET numeric format of the values the chart's data labels and default tooltips show, as
+    /// <see cref="double.ToString(string, IFormatProvider)"/> reads it: "P1" shows 0.764 as "76.4%", "C0" a whole
+    /// currency amount, "$#,0,,.0M" 1,200,000 as "$1.2M". Unset, <c>#,0.##</c>. A format .NET cannot read throws, as
+    /// ToString does.
+    /// </summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>The culture the chart's values and shares are written in; unset, <see cref="CultureInfo.CurrentCulture"/>.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    private string Num(double v) => ChartSeries.Num(v, ValueFormat, Culture);
+
+    // Inside another chart's tooltip, which never takes focus (WCAG 2.4.3): an image, not a tab stop, and its legend's
+    // buttons take no tab stop either.
+    [CascadingParameter] private ChartTooltip? InTooltip { get; set; }
 
     private readonly ChartTip<ChartPoint> tip;
 
     public DxRadarChart() => tip = new(selection, $"{chartId}-tip");
-
-    private bool Interactive => OnPointSelected.HasDelegate || OnPointHovered.HasDelegate || TooltipTemplate is not null;
 
     protected override void OnParametersSet() => selection.ClampTo(VisibleSeriesNames().Count * Axes.Count);
 
@@ -82,7 +121,6 @@ public sealed class DxRadarChart : ComponentBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        bool interactive = Interactive;
         int n = Axes.Count;
         IReadOnlyList<string> all = AllSeriesNames();
         IReadOnlyList<string> names = VisibleSeriesNames();
@@ -95,21 +133,10 @@ public sealed class DxRadarChart : ComponentBase
         builder.AddAttribute(1, "xmlns", "http://www.w3.org/2000/svg");
         builder.AddAttribute(2, "class", $"dx-chart-svg dx-radar {Class}".TrimEnd());
         builder.AddAttribute(3, "viewBox", Inv($"0 0 {Width} {Height}"));
-        builder.AddAttribute(4, "role", interactive ? "application" : "img");
-        builder.AddAttribute(5, "aria-label", S["RadarChartLabel", "Radar chart of {0} series over {1} axes", names.Count, n]);
-
-        if (interactive)
-        {
-            builder.AddAttribute(6, "tabindex", "0");
-            if (selection.HasActive)
-            {
-                builder.AddAttribute(7, "aria-activedescendant", PointId(selection.ActiveIndex));
-            }
-
-            builder.AddAttribute(8, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
-            builder.AddAttribute(9, "data-dx-nav-keys", string.Empty);
-            tip.Focus(builder, 10, this);
-        }
+        // Fewer than three axes draw no vertices.
+        tip.Target(builder, 4, this, () => RendererInfo, InTooltip, ShowTooltips, n >= 3 ? names.Count * n : 0, PointId,
+            OnPointSelected.HasDelegate ? SelectAsync : null, OnPointHovered.HasDelegate ? HoverAsync : null);
+        builder.AddAttribute(11, "aria-label", S["RadarChartLabel", "Radar chart of {0} series over {1} axes", names.Count, n]);
 
         if (n >= 3)
         {
@@ -130,10 +157,10 @@ public sealed class DxRadarChart : ComponentBase
             }
 
             // A highlighted axis holds a vertex of every series, so it fades no series: the vertices off it
-            // fade instead, and its label is bold and underlined (a radar without vertices shows only that).
+            // fade instead, and its label is bold and underlined.
             bool byAxis = Axes.Any(a => ChartSeries.Holds(Highlight, a));
 
-            // Series polygons + interactive vertex dots.
+            // Series polygons + vertex dots.
             for (int s = 0; s < names.Count; s++)
             {
                 string color = ColorOf(s, names[s]);
@@ -142,11 +169,9 @@ public sealed class DxRadarChart : ComponentBase
                 IReadOnlySet<string>? seriesHighlight = byAxis && !ChartSeries.Holds(Highlight, names[s]) ? null : Highlight;
                 builder.AddAttribute(180, "class", "dx-chart-drawin" + ChartSeries.Emphasis(seriesHighlight, null, names[s]));
                 builder.AddAttribute(181, "style", Inv($"animation-delay:{s * 60}ms"));
-                Polygon(builder, 82, SeriesPoints(cx, cy, radius, max, names[s], n), color, color, 2, 0.18);
-                if (interactive)
-                {
-                    BuildVertices(builder, cx, cy, radius, max, names[s], s, n);
-                }
+                // The pointer passes through to the earlier series' vertices that this fill lies over.
+                Polygon(builder, 82, SeriesPoints(cx, cy, radius, max, names[s], n), color, color, 2, 0.18, "none");
+                BuildVertices(builder, cx, cy, radius, max, names[s], s, n);
 
                 builder.CloseElement();
             }
@@ -167,35 +192,22 @@ public sealed class DxRadarChart : ComponentBase
             (double x, double y) = Point(cx, cy, radius * value / max, i, n);
             int index = (seriesIndex * n) + i;
 
-            string css = "dx-radar-vertex dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, Axes[i], series);
-            if (selection.IsActive(index))
-            {
-                css += " dx-chart-mark-active";
-            }
-
-            if (selection.IsHovered(index))
-            {
-                css += " dx-chart-mark-hovered";
-            }
-
-            string label = $"{series}, {Axes[i]}: {ChartSeries.Num(value)}";
-            int captured = index;
+            string label = ChartSeries.Label(S, FieldNames, (ChartField.Series, series), (ChartField.Category, Axes[i]), (ChartField.Y, Num(value)));
 
             builder.OpenElement(90, "circle");
             builder.SetKey(index);
-            builder.AddAttribute(91, "class", css);
+            builder.AddAttribute(91, "class", "dx-radar-vertex dx-chart-drawin" + ChartSeries.Emphasis(Highlight, Selected, Axes[i], series) + tip.State(index));
             builder.AddAttribute(92, "cx", Inv($"{x:0.#}"));
             builder.AddAttribute(93, "cy", Inv($"{y:0.#}"));
             builder.AddAttribute(94, "r", "4");
             builder.AddAttribute(194, "style", Inv($"animation-delay:{(seriesIndex * n + i) * 20}ms"));
-            builder.AddAttribute(95, "id", PointId(index));
-            builder.AddAttribute(196, "role", "button");
-            builder.AddAttribute(96, "aria-label", label);
-            ChartSeries.Pressed(builder, 296, Selected, Axes[i], series);
-            builder.AddAttribute(97, "onclick", EventCallback.Factory.Create(this, () => SelectAsync(captured)));
-            builder.AddAttribute(98, "onmouseover", EventCallback.Factory.Create(this, () => HoverAsync(captured)));
-            builder.AddAttribute(99, "onmouseout", EventCallback.Factory.Create(this, () => HoverAsync(-1)));
-            if (tip.Mark(builder, 199, index, new(Category: Axes[i], Y: value, Series: series), label, TooltipTemplate is not null))
+            bool titled = tip.Point(builder, 195, this, index, PointId(index), new(Category: Axes[i], Y: value, Series: series), label, TooltipTemplate is not null);
+            if (tip.Selects)
+            {
+                ChartSeries.Pressed(builder, 296, Selected, Axes[i], series);
+            }
+
+            if (titled)
             {
                 builder.OpenElement(100, "title");
                 builder.AddContent(101, label);
@@ -297,7 +309,8 @@ public sealed class DxRadarChart : ComponentBase
     private static void Append(StringBuilder sb, double x, double y) =>
         sb.Append(string.Create(CultureInfo.InvariantCulture, $"{x:0.#},{y:0.#} "));
 
-    private static void Polygon(RenderTreeBuilder builder, int seq, string points, string fill, string stroke, double strokeWidth, double fillOpacity)
+    private static void Polygon(
+        RenderTreeBuilder builder, int seq, string points, string fill, string stroke, double strokeWidth, double fillOpacity, string? pointerEvents = null)
     {
         builder.OpenElement(seq, "polygon");
         builder.AddAttribute(seq + 1, "points", points);
@@ -305,6 +318,7 @@ public sealed class DxRadarChart : ComponentBase
         builder.AddAttribute(seq + 3, "fill-opacity", Inv($"{fillOpacity}"));
         builder.AddAttribute(seq + 4, "stroke", stroke);
         builder.AddAttribute(seq + 5, "stroke-width", Inv($"{strokeWidth}"));
+        builder.AddAttribute(seq + 6, "pointer-events", pointerEvents);
         builder.CloseElement();
     }
 
@@ -322,14 +336,14 @@ public sealed class DxRadarChart : ComponentBase
     private static void Text(RenderTreeBuilder builder, int seq, double x, double y, string content, string? css)
     {
         builder.OpenElement(seq, "text");
-        builder.AddAttribute(seq + 8, "class", css);
-        builder.AddAttribute(seq + 1, "x", Inv($"{x:0.#}"));
-        builder.AddAttribute(seq + 2, "y", Inv($"{y:0.#}"));
-        builder.AddAttribute(seq + 3, "text-anchor", "middle");
-        builder.AddAttribute(seq + 4, "dominant-baseline", "middle");
-        builder.AddAttribute(seq + 5, "font-size", "11");
-        builder.AddAttribute(seq + 6, "fill", "var(--dx-muted, #64748b)");
-        builder.AddContent(seq + 7, content);
+        builder.AddAttribute(seq + 1, "class", css);
+        builder.AddAttribute(seq + 2, "x", Inv($"{x:0.#}"));
+        builder.AddAttribute(seq + 3, "y", Inv($"{y:0.#}"));
+        builder.AddAttribute(seq + 4, "text-anchor", "middle");
+        builder.AddAttribute(seq + 5, "dominant-baseline", "middle");
+        builder.AddAttribute(seq + 6, "font-size", "11");
+        builder.AddAttribute(seq + 7, "fill", "var(--dx-muted, #64748b)");
+        builder.AddContent(seq + 8, content);
         builder.CloseElement();
     }
 
@@ -351,6 +365,7 @@ public sealed class DxRadarChart : ComponentBase
             builder.AddAttribute(117, "aria-pressed", isHidden ? "false" : "true");
             string name = names[s];
             builder.AddAttribute(118, "onclick", EventCallback.Factory.Create(this, () => ToggleLegendAsync(name)));
+            ChartSeries.LegendButton(builder, 123, InTooltip is not null);
 
             builder.OpenElement(119, "span");
             builder.AddAttribute(120, "class", "dx-pie-legend-swatch");
@@ -370,68 +385,27 @@ public sealed class DxRadarChart : ComponentBase
 
     private string PointId(int index) => $"{chartId}-p{index}";
 
-    private async Task OnKeyDownAsync(KeyboardEventArgs args)
-    {
-        int count = VisibleSeriesNames().Count * Axes.Count;
-        if (tip.Escape(args) || selection.MoveActive(args.Key, count))
-        {
-            StateHasChanged();
-            return;
-        }
+    private Task SelectAsync(int index, bool multi) =>
+        VertexAt(index) is { } point
+            ? OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, point) { MultiSelect = multi })
+            : Task.CompletedTask;
 
-        if ((args.Key is "Enter" or " ") && selection.HasActive)
-        {
-            await SelectAsync(selection.ActiveIndex);
-        }
-    }
+    private Task HoverAsync(int index) =>
+        OnPointHovered.InvokeAsync(VertexAt(index) is { } point ? new ChartPointEventArgs(index, point) : new ChartPointEventArgs(-1, default));
 
-    private Task SelectAsync(int index)
+    // The vertex at a draw-order position (series by series, then axis), or null where none is drawn: the pointer
+    // leaving one (-1), or a series hidden since.
+    private ChartPoint? VertexAt(int index)
     {
         IReadOnlyList<string> names = VisibleSeriesNames();
-        selection.SetActive(index, names.Count * Axes.Count);
-        if (!OnPointSelected.HasDelegate || Axes.Count == 0)
+        if (index < 0 || Axes.Count == 0 || index / Axes.Count >= names.Count)
         {
-            return Task.CompletedTask;
+            return null;
         }
 
-        int s = index / Axes.Count;
-        int i = index % Axes.Count;
-        if (s < 0 || s >= names.Count)
-        {
-            return Task.CompletedTask;
-        }
-
-        string axis = Axes[i];
-        string series = names[s];
-        ChartPoint point = new(Category: axis, Y: ValueAt(series, axis), Series: series);
-        return OnPointSelected.InvokeAsync(new ChartPointEventArgs(index, point));
-    }
-
-    private Task HoverAsync(int index)
-    {
-        selection.SetHovered(index);
-        if (!OnPointHovered.HasDelegate)
-        {
-            return Task.CompletedTask;
-        }
-
-        IReadOnlyList<string> names = VisibleSeriesNames();
-        if (index < 0 || Axes.Count == 0)
-        {
-            return OnPointHovered.InvokeAsync(new ChartPointEventArgs(-1, default));
-        }
-
-        int s = index / Axes.Count;
-        int i = index % Axes.Count;
-        if (s < 0 || s >= names.Count)
-        {
-            return OnPointHovered.InvokeAsync(new ChartPointEventArgs(-1, default));
-        }
-
-        string axis = Axes[i];
-        string series = names[s];
-        ChartPoint point = new(Category: axis, Y: ValueAt(series, axis), Series: series);
-        return OnPointHovered.InvokeAsync(new ChartPointEventArgs(index, point));
+        string axis = Axes[index % Axes.Count];
+        string series = names[index / Axes.Count];
+        return new(Category: axis, Y: ValueAt(series, axis), Series: series);
     }
 
     private Task ToggleLegendAsync(string series)

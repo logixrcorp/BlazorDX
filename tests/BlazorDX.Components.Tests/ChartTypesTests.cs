@@ -1,5 +1,6 @@
 using BlazorDX.Components;
 using Bunit;
+using Microsoft.AspNetCore.Components.Web;
 using Xunit;
 
 namespace BlazorDX.Components.Tests;
@@ -28,6 +29,22 @@ public sealed class ChartTypesTests : AsyncBunitContext
         Assert.Equal(3, radar.FindAll("line").Count);        // one spoke per axis
         Assert.Equal(3, radar.FindAll("text").Count);        // one label per axis
         Assert.Equal(2, radar.FindAll(".dx-pie-legend-item").Count);
+    }
+
+    // DX-20: under three axes the radar draws no polygon and no vertex, so no key has a mark to make active, and it
+    // cancels none of the page's keys.
+    [Fact]
+    public void A_radar_under_three_axes_has_no_marks_and_cancels_no_key()
+    {
+        IRenderedComponent<DxRadarChart> radar = Render<DxRadarChart>(p => p
+            .Add(r => r.Axes, new[] { "Speed", "Power" })
+            .Add(r => r.Points, new List<ChartPoint> { new(Category: "Speed", Y: 3, Series: "A"), new(Category: "Power", Y: 5, Series: "A") }));
+
+        radar.Find("svg").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+
+        Assert.Empty(radar.FindAll(".dx-radar-vertex"));
+        Assert.Null(radar.Find("svg").GetAttribute("data-dx-nav-keys"));
+        Assert.Null(radar.Find("svg").GetAttribute("aria-activedescendant"));
     }
 
     [Fact]

@@ -226,6 +226,7 @@ public sealed class DxMultiSeriesChartsTests : AsyncBunitContext
     [Fact]
     public void Combo_chart_second_axis_scales_the_lines_on_their_own()
     {
+        using CultureScope scope = CultureScope.Invariant();
         IRenderedComponent<DxComboChart> chart = Render<DxComboChart>(p => p
             .Add(c => c.Points, Combo())
             .Add(c => c.LineSeries, new[] { "Margin" })
@@ -285,9 +286,23 @@ public sealed class DxMultiSeriesChartsTests : AsyncBunitContext
             m => Assert.True(double.Parse(m.GetAttribute("cy")!, System.Globalization.CultureInfo.InvariantCulture) >= 0));
     }
 
+    [Theory]
+    [InlineData("en-US", "6,000")]
+    [InlineData("de-DE", "6.000")]
+    public void Combo_chart_axis_groups_thousands_as_its_marks_do(string culture, string top)
+    {
+        using CultureScope _ = CultureScope.For(culture);
+        IRenderedComponent<DxComboChart> chart = Render<DxComboChart>(p => p
+            .Add(c => c.Points, new ChartPoint[] { new(Category: "2025", Y: 5400, Series: "Revenue") }));
+
+        Assert.Equal(top, chart.Find(".dx-combo-axis span").TextContent);
+        Assert.Equal("2025", chart.Find(".dx-combo-categories span").TextContent);   // a year is not a value
+    }
+
     [Fact]
     public void Combo_chart_axis_keeps_small_ticks_distinct()
     {
+        using CultureScope scope = CultureScope.Invariant();
         IRenderedComponent<DxComboChart> chart = Render<DxComboChart>(p => p
             .Add(c => c.Points, new ChartPoint[]
             {
@@ -354,6 +369,7 @@ public sealed class DxMultiSeriesChartsTests : AsyncBunitContext
     [Fact]
     public void Combo_chart_second_axis_keeps_its_own_steps_without_a_negative_value()
     {
+        using CultureScope scope = CultureScope.Invariant();
         IRenderedComponent<DxComboChart> chart = Render<DxComboChart>(p => p
             .Add(c => c.Points, new ChartPoint[]
             {
@@ -443,7 +459,7 @@ public sealed class DxMultiSeriesChartsTests : AsyncBunitContext
         // A static preventDefault on keydown swallowed Tab as well, so focus could never leave the
         // chart for its legend; the svg carries data-dx-nav-keys, whose one listener in
         // BlazorDX.Components.lib.module.js cancels only the keys the chart moves with.
-        Assert.False(still.Find("svg").HasAttribute("data-dx-nav-keys"));   // not keyboard-operable
+        Assert.True(still.Find("svg").HasAttribute("data-dx-nav-keys"));   // DX-20: every chart takes the arrow keys
         Assert.True(bar.Find("svg").HasAttribute("data-dx-nav-keys"));
         Assert.True(line.Find("svg").HasAttribute("data-dx-nav-keys"));
         Assert.DoesNotContain("onkeydown:preventDefault", bar.Markup, StringComparison.Ordinal);

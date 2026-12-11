@@ -1,43 +1,56 @@
+using Microsoft.Extensions.Logging;
+
 namespace BlazorDX.Interop;
 
 /// <summary>
-/// Off-browser no-op rich-text bridge (static SSR / Interactive Server prerender),
-/// where there is no DOM to format or read.
+/// Off-browser rich-text bridge (static SSR, prerendering, Interactive Server), where
+/// there is no DOM to format or read: reads return empty strings. With a logger, the
+/// first skipped call logs a warning.
 /// </summary>
 public sealed class NullRichTextInterop : IRichTextInterop
 {
+    private const string Edit =
+        "rich-text editing in DxRichTextEditor (formatting, links, images, find, and reading or setting its HTML)";
+
+    private readonly SkippedFeatureLog log;
+
+    /// <summary>A bridge that skips without logging.</summary>
+    public NullRichTextInterop() => log = new(null);
+
+    /// <summary>A bridge that logs one warning per feature it skips (dependency injection picks this one).</summary>
+    public NullRichTextInterop(ILogger<NullRichTextInterop> logger) => log = new(logger);
+
     public ValueTask EnsureLoadedAsync() => ValueTask.CompletedTask;
 
-    public ValueTask ExecAsync(string command, string value) => ValueTask.CompletedTask;
+    public ValueTask ExecAsync(string command, string value) => log.Skip(Edit);
 
-    public ValueTask CreateLinkAsync() => ValueTask.CompletedTask;
+    public ValueTask CreateLinkAsync() => log.Skip(Edit);
 
-    public ValueTask<string> PromptLinkAsync() => ValueTask.FromResult(string.Empty);
+    public ValueTask<string> PromptLinkAsync() => log.Skip(Edit, string.Empty);
 
-    public ValueTask ApplyColorAsync(string command, string color) => ValueTask.CompletedTask;
+    public ValueTask ApplyColorAsync(string command, string color) => log.Skip(Edit);
 
     public ValueTask<int> FindInEditorAsync(string elementId, string query, bool forward, bool caseSensitive) =>
-        ValueTask.FromResult(0);
+        log.Skip(Edit, 0);
 
-    public ValueTask<string> GetTableCellAsync(string elementId) => ValueTask.FromResult(string.Empty);
+    public ValueTask<string> GetTableCellAsync(string elementId) => log.Skip(Edit, string.Empty);
 
-    public ValueTask<string> GetSelectionRangeAsync(string elementId) => ValueTask.FromResult(string.Empty);
+    public ValueTask<string> GetSelectionRangeAsync(string elementId) => log.Skip(Edit, string.Empty);
 
     public ValueTask SetSelectionRangeAsync(string elementId, int containerIndex, int start, int end) =>
-        ValueTask.CompletedTask;
+        log.Skip(Edit);
 
-    public ValueTask<string> PickImageAsync() => ValueTask.FromResult(string.Empty);
+    public ValueTask<string> PickImageAsync() => log.Skip(Edit, string.Empty);
 
-    public ValueTask<string> GetHtmlAsync(string elementId) => ValueTask.FromResult(string.Empty);
+    public ValueTask<string> GetHtmlAsync(string elementId) => log.Skip(Edit, string.Empty);
 
-    public ValueTask SetHtmlAsync(string elementId, string html) => ValueTask.CompletedTask;
+    public ValueTask SetHtmlAsync(string elementId, string html) => log.Skip(Edit);
 
-    public ValueTask FocusAsync(string elementId) => ValueTask.CompletedTask;
+    public ValueTask FocusAsync(string elementId) => log.Skip(Edit);
 
-    public ValueTask SubscribeShortcutsAsync(string elementId, Action<string> onShortcut) => ValueTask.CompletedTask;
+    public ValueTask SubscribeShortcutsAsync(string elementId, Action<string> onShortcut) => log.Skip(Edit);
 
-    public ValueTask<string> GetFormatStateAsync() => ValueTask.FromResult(string.Empty);
+    public ValueTask<string> GetFormatStateAsync() => log.Skip(Edit, string.Empty);
 
-    public ValueTask SubscribeSelectionAsync(string elementId, Action<string> onSelectionChange) =>
-        ValueTask.CompletedTask;
+    public ValueTask SubscribeSelectionAsync(string elementId, Action<string> onSelectionChange) => log.Skip(Edit);
 }

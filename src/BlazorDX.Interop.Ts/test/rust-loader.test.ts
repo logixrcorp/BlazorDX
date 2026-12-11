@@ -7,21 +7,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 describe("rust-loader wasm fetch validation", () => {
-  const originalFetch = global.fetch;
-
   beforeEach(() => {
     vi.resetModules();
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
     vi.unstubAllGlobals();
   });
 
   it("ensureGridWasm rejects with a clear, diagnosable error on a 404", async () => {
-    global.fetch = vi.fn(async () =>
+    vi.stubGlobal("fetch", vi.fn(async () =>
       new Response("<!DOCTYPE html><title>Not Found</title>", { status: 404, statusText: "Not Found" }),
-    ) as unknown as typeof fetch;
+    ));
 
     const { ensureGridWasm } = await import("../src/rust-loader");
 

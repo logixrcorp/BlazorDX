@@ -62,6 +62,7 @@ public sealed class DxAlertTests : AsyncBunitContext
     [Fact]
     public void Dismiss_falls_back_to_the_invariant_resource_when_no_translation_is_registered()
     {
+        using CultureScope scope = CultureScope.Invariant();
         // The real IStringLocalizerFactory (not a fake) -- proves DxAlert.resx's own
         // invariant-culture value round-trips through the actual resource pipeline,
         // not just that a registered fake happens to return "Dismiss".

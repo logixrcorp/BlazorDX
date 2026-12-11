@@ -134,6 +134,17 @@ public sealed class DxSmallMultiplesTests : AsyncBunitContext
     }
 
     [Fact]
+    public void Horizontal_bar_charts_with_one_Min_and_Max_share_a_scale_whatever_their_own_values()
+    {
+        using CultureScope _ = CultureScope.For("en-US");
+        double[] Of(double other) => Bar(Render<DxBarChart>(p => p
+            .Add(c => c.Horizontal, true).Add(c => c.Width, 300).Add(c => c.Min, -1_234.5).Add(c => c.Max, 10_000)
+            .Add(c => c.Points, [new ChartPoint(Category: "A", Y: other), new ChartPoint(Category: "B", Y: 5_000)])).Find("svg"), "B: 5,000");
+
+        Assert.Equal(Of(-9), Of(-1_234.5));   // a longer value of its own takes no room from the shared scale
+    }
+
+    [Fact]
     public void A_line_charts_Min_and_Max_set_its_Y_scale()
     {
         IRenderedComponent<DxLineChart> scaled = Render<DxLineChart>(p => p

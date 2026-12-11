@@ -42,11 +42,36 @@ public sealed class DxGlobalizationTests : AsyncBunitContext
         Assert.Equal(9.5m, bound);
     }
 
+    // .NET reads a group separator anywhere before the decimal point, so a German "12.5" was 125 and an English "1,5"
+    // 15 (DX-53). A separator is taken only where the culture writes one: groups of its sizes, India's 3 then 2s.
+    [Theory]
+    [InlineData("de-DE", "12.5", null)]
+    [InlineData("de-DE", "1.2345", null)]
+    [InlineData("en-US", "1,5", null)]
+    [InlineData("de-AT", "12.5", null)]           // '.' groups an Austrian price, so .NET reads it in any number
+    [InlineData("de-DE", "1.234,5", 1234.5)]      // N2's own text edits back
+    [InlineData("en-US", "1,234.5", 1234.5)]
+    [InlineData("hi-IN", "1,00,000.5", 100000.5)]
+    [InlineData("fr-FR", "1 234,5", 1234.5)]      // a typed space for the narrow no-break one
+    [InlineData("en-DE", "1,5", 1.5)]             // a price's group separator that is the number's decimal point
+    public void Numeric_refuses_a_group_separator_where_the_culture_writes_none(string culture, string typed, double? expected)
+    {
+        using CultureScope scope = CultureScope.For(culture);
+        decimal? bound = null;
+        IRenderedComponent<DxNumeric<decimal>> num = Render<DxNumeric<decimal>>(parameters => parameters
+            .Add(n => n.Value, 7m)
+            .Add(n => n.Format, "N2")
+            .Add(n => n.ValueChanged, v => bound = v));
+
+        num.Find(".dx-num-input").Change(typed);
+        Assert.Equal(expected is { } value ? (decimal)value : 7m, bound);   // refused: the last value stays
+    }
+
     [Fact]
     public void Numeric_defaults_to_invariant_friendly_current_culture()
     {
-        // Without a Culture, the invariant '.' decimal still round-trips under the
-        // test host's default culture.
+        // Without a Culture, the invariant '.' decimal round-trips under the invariant culture.
+        using CultureScope scope = CultureScope.Invariant();
         decimal? bound = null;
         IRenderedComponent<DxNumeric<decimal>> num = Render<DxNumeric<decimal>>(parameters => parameters
             .Add(n => n.ValueChanged, v => bound = v));

@@ -99,10 +99,10 @@ sample app (`samples/BlazorDX.Demo`).
 | `DxHistogram` | Bins values via the Rust histogram kernel | `/charts` |
 | `DxSparkline` | Inline line/bar trend | `/charts` |
 | `DxRadialGauge` / `DxLinearGauge` | Meter gauges (270° arc / zoned bar) | `/charts` |
-| `DxScatterChart` / `DxStackedBarChart` | XY scatter plot + stacked/grouped series bars | `/charts` |
+| `DxScatterChart` / `DxStackedBarChart` | XY scatter plot + stacked/grouped series bars (`ShowValues` prints each column's total, or each grouped bar's value) | `/charts` |
 | `DxRadarChart` / `DxFunnelChart` | Spider chart over shared axes + conversion funnel | `/charts` |
 | `DxCandlestickChart` | OHLC candlesticks coloured by direction | `/charts` |
-| `DxWaterfallChart` | Running-total bars; a point with `Y2` set is an absolute total that resets the running total | `/charts` |
+| `DxWaterfallChart` | Running-total bars; a point with `Y2` set is an absolute total that resets the running total; `ShowValues` prints each change above its bar | `/charts` |
 | `DxBubbleChart` | Scatter plot with a third dimension (`Y2`) encoded as radius | `/charts` |
 | `DxHeatmap` | Row (`Series`) x column (`Category`) grid, intensity via fill-opacity | `/charts` |
 | `DxKpiCard` | Dashboard KPI tile: a culture-formatted value, the change against the previous value by icon and text (`HigherIsBetter` decides good or bad, colour only as a third cue), an optional target with progress and sparkline, and an optional drill-down button | `/kpi` |
@@ -117,7 +117,7 @@ sample app (`samples/BlazorDX.Demo`).
 | `DxComboChart` (and multi-series `DxBarChart` / `DxLineChart`) | Bars and lines over one category axis, lines optionally on a second value axis at the inline-end side; signed axes, negative bars grow down from a zero line; two or more `Series` names cluster `DxBarChart`'s bars and give `DxLineChart` one downsampled line each; every legend entry toggles its series | `/charts-multi` |
 | `DxFilterScope` / `DxFilterBar` | Linked filtering: one `FilterState` (field -> selected values) shared by the charts and grids inside the scope, each filtered by every field but its own; the bar shows the active filters as dismissible chips with Clear all | `/dashboard` |
 | `DxSlicer` | One `FilterState` field's picker inside a `DxFilterScope`: a native checkbox list with search, a `DxMultiSelect` dropdown, or a native date or number range; Select all, Clear and an "n of m selected" count; a chart click or filter-bar chip shows in it | `/slicers` |
-| Cross-highlighting (`Highlight` / `Selected` on every discrete-mark chart, `DxGraph` and the maps; not the box plot or histogram, whose marks sum rows no key names) | `Highlight` fades the marks a set of keys leaves out and outlines the rest (two cues, not colour alone); `Selected` outlines marks, sets `aria-pressed` (a map's status says it) and announces the selection politely; `FilterState.Highlighting` and `FilterState.Highlight(rows, keys, field)` let a `DxFilterScope` highlight instead of filter | `/dashboard` |
+| Cross-highlighting (`Highlight` / `Selected` on every discrete-mark chart, the box plot by group label, `DxGraph` and the maps; not the histogram, whose bins no row's value names) | `Highlight` fades the marks a set of keys leaves out and outlines the rest (two cues, not colour alone); `Selected` outlines marks, sets `aria-pressed` on marks a click selects (with no selection callback, as on a box plot, only the status says it) and announces the selection politely; `FilterState.Highlighting` and `FilterState.Highlight(rows, keys, field)` let a `DxFilterScope` highlight instead of filter | `/dashboard` |
 | `DxMap` | GeoJSON map: regions shaded by value with a legend (choropleth), a bubble layer by latitude/longitude, equirectangular / Web Mercator / Albers projections and a US composite with Alaska and Hawaii insets, keyboard focus and typeahead per region, a data table; `Zoomable`: wheel, buttons, keys and drag zoom and pan, zoom to the focused region | `/maps` |
 | `DxTileMap` | The 50 US states and DC as equal tiles on a fixed grid, shaded by value and labelled with code and value; arrow keys move across the grid; needs no boundary data | `/maps` |
 | `DxChartExport` | Wraps a chart with Download SVG (computed styles inlined, so it renders on its own) and Download PNG (canvas at the device pixel ratio); downloads through blob URLs. Given the chart's `Points`, one "More options" menu as on a Power BI visual: Download CSV and Download Excel (DxDataGrid's writers), Show as table (caption, headed rows, culture-formatted numbers) and the image downloads | `/export` |
@@ -125,7 +125,7 @@ sample app (`samples/BlazorDX.Demo`).
 | `DxDrillDown<TRow>` | Chart drill-down: aggregates rows into one point per value of the current level (Year > Quarter > Month), the child chart's selection drills in, a breadcrumb trail climbs back, each level change is announced; inside a `DxFilterScope` the path filters the other visuals | `/drilldown` |
 | `DxFilterUrl` / `DxFilterBookmarks` | A `DxFilterScope`'s filters in the URL query (replaced on every change, read on load and on a same-page navigation; bounded and field-checked, since a link is untrusted), `DxFilterUrl.Link` for a drill-through link the target page reads back, and named bookmarks that save, restore and delete; `FilterState.ToQuery` / `LoadQuery` / `SetRange`; an app-level `FilterState` (`AddScoped<FilterState>()`) keeps slicers on several pages in sync | `/filter-url`, `/filter-url/orders` |
 | `DxSmallMultiples<TRow>` | Small multiples: one chart per facet under its heading, on one shared value scale (`DxBarChart`/`DxLineChart` `Min`/`Max`), in a responsive grid whose reading and Tab order follow the layout | `/small-multiples` |
-| Chart tooltips (`TooltipTemplate` on every chart) | A tooltip next to the hovered mark or the one the keyboard reached: the template over its data (`ChartPoint`, or the chart's own mark: `BulletPoint`, `BoxPlotGroup`, a tree node and path, a Sankey, chord or network node, a parallel-coordinates row, a word; any component, a chart included: Power BI's report-page tooltip), else the mark's label (on an interactive chart and the line, area, combo, box plot and histogram; a plain chart keeps its `<title>`); hoverable, kept while hovered or focused, closed by Escape, never focused (WCAG 1.4.13) | `/chart-tooltips` |
+| Chart keys and tooltips (every chart and map but the gauges, the KPI card and the sparkline; `TooltipTemplate`, `FieldNames`, `ShowTooltips`) | As a Power BI visual: each chart is one tab stop whose arrow keys move between its marks, Ctrl+H shows or hides the tooltip, Escape leaves the marks, Enter or Space selects and Ctrl+Enter, Ctrl+Space or Ctrl+click raise the callback with `MultiSelect`. A tooltip next to the hovered or active mark: the template over its data (`ChartPoint`, or the chart's own mark: `BulletPoint`, `BoxPlotGroup`, a tree node and path, a Sankey, chord or network node, a parallel-coordinates row, a word, a map's `MapSelectionEventArgs`; any component, a chart included: Power BI's report-page tooltip), else the mark's label, its values named by `FieldNames`; `ShowTooltips="false"` turns it off. Hoverable, kept while hovered or focused, closed by Escape, never focused (WCAG 1.4.13); a static page and a chart inside a tooltip draw an image with SVG titles | `/chart-tooltips` |
 | `DxStackedBarChart` `Percent` / `DxAreaChart` series | 100% stacked bars with a culture-formatted percent axis; stacked and 100% stacked areas (series aligned by X, each band's top edge dashed), with toggle legends | `/charts-stacked` |
 
 ## Scheduling
@@ -225,7 +225,11 @@ Two stylesheets: `dx-editorial.css` (core layout) and `dx-editorial-extras.css`
 
 - **Rust → wasm kernels** (`dx_grid`): `sort_indices`, `filter_indices_gte`,
   `aggregate` (count/sum/min/max/mean), `histogram` (binning), `downsample_lttb` —
-  each with a managed C# fallback, so every component works in SSR and on the server.
+  each with a managed C# fallback, used in static SSR and prerendering. The components
+  need Interactive WebAssembly (or Interactive Auto once the page runs on WebAssembly): on
+  Interactive Server the DOM bridges below do nothing, so the grids show only their first
+  window of rows and exports, overlays' focus handling, editors and drag do nothing (the
+  README's "Render mode" section lists them).
 - **Source generators**: `[GridRow]`/`[GridColumn]` emit a reflection-free
   `IGridRowAccessor<TRow>` (read **and** write-back) — no `PropertyInfo`. `[DxFormModel]`
   emits an `IFormModel<T>` that `DxForm` renders **and** projects into an AI tool (JSON-Schema

@@ -51,7 +51,7 @@ public sealed class DxFieldAttribute : Attribute
     /// <summary>Maximum length for text fields (0 = unset).</summary>
     public int MaxLength { get; set; }
 
-    /// <summary>Validation/format regex for text fields.</summary>
+    /// <summary>Validation/format regex for text fields. The whole value must match, as with <c>[RegularExpression]</c>.</summary>
     public string? Pattern { get; set; }
 
     /// <summary>Placeholder text for the rendered input.</summary>

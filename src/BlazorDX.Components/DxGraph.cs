@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 
@@ -125,7 +126,7 @@ public sealed class DxGraph : ComponentBase
     /// <summary>Used by <see cref="GraphKind.StackedBar"/>: stacked (default) or grouped.</summary>
     [Parameter] public bool Stacked { get; set; } = true;
 
-    /// <summary>Used by <see cref="GraphKind.Heatmap"/>.</summary>
+    /// <summary>Used by <see cref="GraphKind.Heatmap"/>, <see cref="GraphKind.StackedBar"/> and <see cref="GraphKind.Waterfall"/>.</summary>
     [Parameter] public bool ShowValues { get; set; }
 
     /// <summary>Used by <see cref="GraphKind.Sparkline"/>: "line" (default) or "bar".</summary>
@@ -152,6 +153,30 @@ public sealed class DxGraph : ComponentBase
 
     /// <summary>The selected marks, passed as <see cref="Highlight"/> is: see <see cref="DxBarChart.Selected"/>.</summary>
     [Parameter] public IReadOnlySet<string>? Selected { get; set; }
+
+    /// <summary>
+    /// Whether a mark shows its tooltip, passed to every kind but the sparkline and the gauges, which show none: see
+    /// <see cref="DxBarChart.ShowTooltips"/>.
+    /// </summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    /// <summary>The names of the fields a mark shows, passed as <see cref="ShowTooltips"/> is: see <see cref="DxBarChart.FieldNames"/>.</summary>
+    [Parameter] public IReadOnlyDictionary<ChartField, string>? FieldNames { get; set; }
+
+    /// <summary>Every chart kind's <c>ValueFormat</c> (see <see cref="DxBarChart.ValueFormat"/>); the gauges take <see cref="Format"/>.</summary>
+    [Parameter] public string? ValueFormat { get; set; }
+
+    /// <summary>Every chart kind's <c>Culture</c>: the culture its values are written in; unset, the current culture.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    /// <summary>
+    /// The tooltip's content for a mark, passed to the kinds that read <see cref="Points"/> or <see cref="RawValues"/>
+    /// (not the sparkline): see <see cref="DxBarChart.TooltipTemplate"/>.
+    /// </summary>
+    [Parameter] public RenderFragment<ChartPoint>? TooltipTemplate { get; set; }
+
+    /// <summary>Used by <see cref="GraphKind.Treemap"/> and <see cref="GraphKind.Sunburst"/>: the tooltip's content for a node (see <see cref="DxTreemap.TooltipTemplate"/>).</summary>
+    [Parameter] public RenderFragment<ChartTreeNodeEventArgs>? TreeTooltipTemplate { get; set; }
 
     /// <summary>Used by <see cref="GraphKind.Line"/> and <see cref="GraphKind.Area"/>: opts into wheel/drag/keyboard zoom-pan.</summary>
     [Parameter] public bool Zoomable { get; set; }
@@ -210,6 +235,16 @@ public sealed class DxGraph : ComponentBase
         }
     }
 
+    // Every kind with tooltips takes these five (ADR 0022's three, then DX-58's format), after its own parameters.
+    private void Tips<T>(RenderTreeBuilder builder, RenderFragment<T>? template)
+    {
+        builder.AddComponentParameter(20, "ShowTooltips", ShowTooltips);
+        builder.AddComponentParameter(21, "FieldNames", FieldNames);
+        builder.AddComponentParameter(22, "TooltipTemplate", template);
+        builder.AddComponentParameter(23, "ValueFormat", ValueFormat);
+        builder.AddComponentParameter(24, "Culture", Culture);
+    }
+
     private void RenderBar(RenderTreeBuilder builder)
     {
         builder.OpenComponent<DxBarChart>(0);
@@ -223,6 +258,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(8, "OnPointHovered", OnPointHovered);
         builder.AddComponentParameter(9, "Highlight", Highlight);
         builder.AddComponentParameter(10, "Selected", Selected);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -235,6 +271,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(4, "Class", Class);
         builder.AddComponentParameter(5, "Zoomable", Zoomable);
         builder.AddComponentParameter(6, "OnZoomChanged", OnZoomChanged);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -247,6 +284,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(4, "Class", Class);
         builder.AddComponentParameter(5, "Zoomable", Zoomable);
         builder.AddComponentParameter(6, "OnZoomChanged", OnZoomChanged);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -261,6 +299,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(6, "OnPointHovered", OnPointHovered);
         builder.AddComponentParameter(7, "Highlight", Highlight);
         builder.AddComponentParameter(8, "Selected", Selected);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -277,6 +316,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(8, "OnZoomChanged2D", OnZoomChanged2D);
         builder.AddComponentParameter(9, "Highlight", Highlight);
         builder.AddComponentParameter(10, "Selected", Selected);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -293,6 +333,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(8, "OnPointHovered", OnPointHovered);
         builder.AddComponentParameter(9, "Highlight", Highlight);
         builder.AddComponentParameter(10, "Selected", Selected);
+        builder.AddComponentParameter(11, "ShowValues", ShowValues);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -309,6 +351,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(8, "OnPointHovered", OnPointHovered);
         builder.AddComponentParameter(9, "Highlight", Highlight);
         builder.AddComponentParameter(10, "Selected", Selected);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -323,6 +366,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(6, "OnPointHovered", OnPointHovered);
         builder.AddComponentParameter(7, "Highlight", Highlight);
         builder.AddComponentParameter(8, "Selected", Selected);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -337,6 +381,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(6, "OnPointHovered", OnPointHovered);
         builder.AddComponentParameter(7, "Highlight", Highlight);
         builder.AddComponentParameter(8, "Selected", Selected);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -352,6 +397,8 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(7, "OnPointHovered", OnPointHovered);
         builder.AddComponentParameter(8, "Highlight", Highlight);
         builder.AddComponentParameter(9, "Selected", Selected);
+        builder.AddComponentParameter(10, "ShowValues", ShowValues);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -368,6 +415,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(8, "OnZoomChanged2D", OnZoomChanged2D);
         builder.AddComponentParameter(9, "Highlight", Highlight);
         builder.AddComponentParameter(10, "Selected", Selected);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -383,6 +431,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(7, "OnPointHovered", OnPointHovered);
         builder.AddComponentParameter(8, "Highlight", Highlight);
         builder.AddComponentParameter(9, "Selected", Selected);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -406,6 +455,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(4, "Class", Class);
         builder.AddComponentParameter(5, "Highlight", Highlight);
         builder.AddComponentParameter(6, "Selected", Selected);
+        Tips(builder, TreeTooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -417,6 +467,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(3, "Class", Class);
         builder.AddComponentParameter(4, "Highlight", Highlight);
         builder.AddComponentParameter(5, "Selected", Selected);
+        Tips(builder, TreeTooltipTemplate);
         builder.CloseComponent();
     }
 
@@ -456,6 +507,7 @@ public sealed class DxGraph : ComponentBase
         builder.AddComponentParameter(3, "Width", Width);
         builder.AddComponentParameter(4, "Height", Height);
         builder.AddComponentParameter(5, "Class", Class);
+        Tips(builder, TooltipTemplate);
         builder.CloseComponent();
     }
 }

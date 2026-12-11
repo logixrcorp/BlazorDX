@@ -95,7 +95,7 @@ public sealed class AriaNamingTests : AsyncBunitContext
             .Add(c => c.Axes, ["X", "Y"]).Add(c => c.Rows, [new ParallelCoordinateRow("R1", [1, 2]), new ParallelCoordinateRow("R2", [2, 1])])
             .Add(c => c.OnRowSelected, _ => { })), "polyline.dx-parallel-line");
         Check(Render<DxSunburst>(p => p.Add(c => c.Root, Tree).Add(c => c.OnNodeSelected, _ => { })), "path.dx-sunburst-arc");
-        Check(Render<DxTreemap>(p => p.Add(c => c.Root, Tree).Add(c => c.OnNodeSelected, _ => { })), "rect[tabindex]");
+        Check(Render<DxTreemap>(p => p.Add(c => c.Root, Tree).Add(c => c.OnNodeSelected, _ => { })), "rect[role=button]");
         Check(Render<DxNetworkGraph>(p => p
             .Add(c => c.Nodes, [new GraphNode("a", "A"), new GraphNode("b", "B")]).Add(c => c.Edges, [new GraphEdge("a", "b")])
             .Add(c => c.OnNodeSelected, _ => { })), "circle.dx-network-node");

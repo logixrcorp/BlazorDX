@@ -74,8 +74,8 @@ public readonly record struct Recurrence(
 /// Null means a single one-off interval.
 /// </param>
 /// <remarks>
-/// The overlap-lane layout is computed in pure C# (the planned Rust overlap-lane kernel is not
-/// wired up; the date math does not need it).
+/// Events that overlap in time are laid out side by side in lanes, computed in pure C# (see
+/// <see cref="ScheduledBlock.Lane"/>; the planned Rust overlap-lane kernel is not wired up and is not needed).
 /// </remarks>
 public readonly record struct SchedulerEvent(
     string Title,
@@ -111,7 +111,15 @@ public readonly record struct ScheduledBlock(
     int DayIndex,
     double OffsetHours,
     double LengthHours,
-    int SourceIndex);
+    int SourceIndex)
+{
+    /// <summary>Zero-based overlap lane in the day column: blocks that overlap in time sit side by side.</summary>
+    public int Lane { get; init; }
+
+    /// <summary>Lanes in this block's group of overlapping blocks (1 when it overlaps none); it takes 1/LaneCount of the
+    /// column's width.</summary>
+    public int LaneCount { get; init; } = 1;
+}
 
 /// <summary>
 /// Tier 1 headless scheduler. Computes the visible cells for the Week, Month, and
@@ -398,9 +406,54 @@ public class SchedulerPrimitive : ComponentBase
     /// Lays every event into one block per visible day it touches (Week/Day). A
     /// multi-day or midnight-crossing event yields a separate block on each day
     /// column it overlaps, with start/end clamped to that day's visible hour range.
-    /// Recurring seeds are expanded into their visible occurrences first.
+    /// Recurring seeds are expanded into their visible occurrences first. Blocks that
+    /// overlap in time get side-by-side lanes (<see cref="ScheduledBlock.Lane"/>), per day in start order.
     /// </summary>
     protected IEnumerable<ScheduledBlock> Blocks()
+    {
+        // Per day, blocks that overlap directly or through a chain form a group. Each takes the first lane free at its
+        // start, and the whole group shares its lane count, so no block covers another (GR-04).
+        List<ScheduledBlock> laid = [];
+        foreach (IGrouping<int, ScheduledBlock> day in DayBlocks().GroupBy(b => b.DayIndex))
+        {
+            List<double> laneEnds = [];   // where each lane of the current group is free again
+            int groupStart = laid.Count;
+            foreach (ScheduledBlock block in day.OrderBy(b => b.OffsetHours))
+            {
+                if (laneEnds.Count > 0 && block.OffsetHours >= laneEnds.Max())
+                {
+                    CloseGroup();
+                }
+
+                int lane = laneEnds.FindIndex(end => end <= block.OffsetHours);
+                if (lane < 0)
+                {
+                    lane = laneEnds.Count;
+                    laneEnds.Add(0);
+                }
+
+                laneEnds[lane] = block.OffsetHours + block.LengthHours;
+                laid.Add(block with { Lane = lane });
+            }
+
+            CloseGroup();
+
+            void CloseGroup()
+            {
+                for (int i = groupStart; i < laid.Count; i++)
+                {
+                    laid[i] = laid[i] with { LaneCount = laneEnds.Count };
+                }
+
+                laneEnds.Clear();
+                groupStart = laid.Count;
+            }
+        }
+
+        return laid;
+    }
+
+    private IEnumerable<ScheduledBlock> DayBlocks()
     {
         DateOnly first = ViewStart;
         int dayCount = ViewDayCount;
