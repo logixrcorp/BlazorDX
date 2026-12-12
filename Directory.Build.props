@@ -36,7 +36,7 @@
     <RepositoryUrl>https://github.com/logixrcorp/BlazorDX.git</RepositoryUrl>
     <PackageProjectUrl>https://blazordx.com</PackageProjectUrl>
     <RepositoryType>git</RepositoryType>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <Description>Headless Blazor components for .NET 10, styled through CSS variables. Written in C#, Rust and TypeScript. Beta and AI-generated; not for production use.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>blazor;components;datagrid;headless;aot;trimming;wasm;rust;ui;dotnet</PackageTags>

@@ -9,6 +9,8 @@ All notable changes to BlazorDX are documented here. The format is loosely based
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-12
+
 ### Added
 
 - **`ValueFormat` and `Culture` on every chart and map (DX-58).** A .NET numeric format writes the values
